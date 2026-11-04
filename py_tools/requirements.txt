@@ -1,0 +1,7 @@
+# 运行时（抓 key + 解密）
+frida>=17.0
+psutil>=5.9
+cryptography>=41.0
+
+# 仅 probes/scan_aes.py 需要
+numpy>=1.24

@@ -1,0 +1,7 @@
+# 密钥与明文数据
+keys/
+decrypted/
+
+# Python
+__pycache__/
+*.py[cod]
