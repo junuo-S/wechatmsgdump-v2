@@ -1,0 +1,3 @@
+LIBRARY msgui.dll
+EXPORTS
+	MsgMainExec
