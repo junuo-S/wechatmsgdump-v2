@@ -1,7 +1,7 @@
 function(wechatmsgdump_add_module_tests module)
     junuo_package(${module}_tests CONSOLE)
     junuo_sources(${ARGN})
-    junuo_include_directories(${PROJECT_SOURCE_DIR}/${module}/src)
+    junuo_include_directories(${PROJECT_SOURCE_DIR}/${module}/src ${PROJECT_SOURCE_DIR}/include)
     junuo_use_packages(gtest)
     junuo_link_packages(${module})
     junuo_compile_options(/W4 /permissive- /utf-8)
