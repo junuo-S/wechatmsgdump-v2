@@ -1,0 +1,11 @@
+function(wechatmsgdump_add_module_tests module)
+    junuo_package(${module}_tests CONSOLE)
+    junuo_sources(${ARGN})
+    junuo_include_directories(${PROJECT_SOURCE_DIR}/${module}/src)
+    junuo_use_packages(gtest)
+    junuo_link_packages(${module})
+    junuo_compile_options(/W4 /permissive- /utf-8)
+    add_test(NAME ${module}_tests COMMAND ${module}_tests)
+endfunction()
+
+add_subdirectory(msgcore)

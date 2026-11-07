@@ -1,0 +1,1 @@
+wechatmsgdump_add_module_tests(msgcore build/version_test.cpp)

@@ -1,7 +1,13 @@
-# 密钥与明文数据
-keys/
-decrypted/
-
-# Python
+/build/
+/keys/
+/decrypted/
 __pycache__/
 *.py[cod]
+*.db
+*.db-wal
+*.db-shm
+*.wal
+*.material
+*.kvdb
+*.kvdb-wal
+*.mmkv

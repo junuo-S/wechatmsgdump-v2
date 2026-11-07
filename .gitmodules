@@ -1,0 +1,3 @@
+[submodule "Coding/cmake"]
+	path = Coding/cmake
+	url = git@github.com:junuo-S/cmake.git
