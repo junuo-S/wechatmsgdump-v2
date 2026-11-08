@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $repoRoot = (& git rev-parse --show-toplevel).Trim()
 $relativeFiles = & git -C $repoRoot ls-files 'Coding/*.h' 'Coding/*.hpp' 'Coding/*.cpp'
 $relativeFiles = $relativeFiles | Where-Object { $_ -notmatch '^Coding/third_party/' }
@@ -14,9 +14,9 @@ foreach ($relativeFile in $relativeFiles)
         $line = $lines[$index]
         $lineNumber = $index + 1
         $expanded = $line.Replace("`t", '    ')
-        if ($expanded.Length -gt 120)
+        if ($expanded.Length -gt 160)
         {
-            $violations.Add("${relativeFile}:${lineNumber}: line exceeds 120 columns")
+            $violations.Add("${relativeFile}:${lineNumber}: line exceeds 160 columns")
         }
         if ($line.Trim().Length -eq 0)
         {
@@ -111,3 +111,4 @@ if ($violations.Count -gt 0)
     exit 1
 }
 Write-Output 'style check passed'
+

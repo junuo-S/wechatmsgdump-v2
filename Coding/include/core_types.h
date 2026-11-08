@@ -1,7 +1,8 @@
 #pragma once
 
+#include <QString>
+
 #include <cstdint>
-#include <string>
 
 enum class WeChatVersion : std::uint16_t
 {
@@ -46,13 +47,14 @@ struct DecryptOptions
 
 struct AccountInfo
 {
-	std::string wxid;
-	std::string nickName;
-	std::string userName;
-	std::string phoneNumber;
-	std::string dataPath;
-	std::string exePath;
-	std::string versionText;
+	QString wxid;
+	QString nickName;
+	QString userName;
+	QString phoneNumber;
+	QString dataPath;
+	QString exePath;
+	QString installPath;
+	QString versionText;
 	std::uint64_t processId = 0;
 	WeChatVersion version = WeChatVersion::UnknownVersion;
 };

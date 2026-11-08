@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <atomic>
 #include <combaseapi.h>
@@ -6,28 +6,29 @@
 
 using Microsoft::WRL::ComPtr;
 
-#define BEGIN_INTERFACE_MAP()                                                                                          \
-	HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **object) override                                      \
-	{                                                                                                                  \
-		if (!object) return E_POINTER;                                                                                 \
+#define BEGIN_INTERFACE_MAP()                                                                                                                                  \
+	HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **object) override                                                                              \
+	{                                                                                                                                                          \
+		if (!object)                                                                                                                                           \
+			return E_POINTER;                                                                                                                                  \
 		*object = nullptr;
 
-#define INTERFACE_ENTRY(InterfaceType)                                                                                 \
-	if (riid == __uuidof(InterfaceType))                                                                               \
-	{                                                                                                                  \
-		*object = static_cast<InterfaceType *>(this);                                                                  \
-		AddRef();                                                                                                      \
-		return S_OK;                                                                                                   \
+#define INTERFACE_ENTRY(InterfaceType)                                                                                                                         \
+	if (riid == __uuidof(InterfaceType))                                                                                                                       \
+	{                                                                                                                                                          \
+		*object = static_cast<InterfaceType *>(this);                                                                                                          \
+		AddRef();                                                                                                                                              \
+		return S_OK;                                                                                                                                           \
 	}
 
-#define END_INTERFACE_MAP()                                                                                            \
-	if (riid == __uuidof(IUnknown))                                                                                    \
-	{                                                                                                                  \
-		*object = static_cast<IUnknown *>(this);                                                                       \
-		AddRef();                                                                                                      \
-		return S_OK;                                                                                                   \
-	}                                                                                                                  \
-	return E_NOINTERFACE;                                                                                              \
+#define END_INTERFACE_MAP()                                                                                                                                    \
+	if (riid == __uuidof(IUnknown))                                                                                                                            \
+	{                                                                                                                                                          \
+		*object = static_cast<IUnknown *>(this);                                                                                                               \
+		AddRef();                                                                                                                                              \
+		return S_OK;                                                                                                                                           \
+	}                                                                                                                                                          \
+	return E_NOINTERFACE;                                                                                                                                      \
 	}
 
 template <typename T> class JunuoComAgent : public T
@@ -41,7 +42,8 @@ public:
 	ULONG STDMETHODCALLTYPE Release() override
 	{
 		ULONG referenceCount = --m_referenceCount;
-		if (referenceCount == 0) delete this;
+		if (referenceCount == 0)
+			delete this;
 		return referenceCount;
 	}
 

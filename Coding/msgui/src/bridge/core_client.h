@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <QObject>
 #include <QString>
@@ -20,7 +20,7 @@ public:
 
 	Q_INVOKABLE bool startReadWeChatProcess();
 
-	bool OnCoreEvent(IJCoreEvent *event) override;
+	bool onCoreEvent(IJCoreEvent *event) override;
 
 signals:
 	void eventReceived(QString summary);

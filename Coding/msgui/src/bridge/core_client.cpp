@@ -1,4 +1,4 @@
-#include "bridge/core_client.h"
+﻿#include "bridge/core_client.h"
 
 #include <QMetaObject>
 
@@ -7,19 +7,23 @@
 JCoreClient::JCoreClient(QObject *parent)
     : QObject(parent)
 {
-	IJCoreEntry *entry = GetCoreEntry();
-	if (!entry) return;
-	m_application = entry->GetCoreApplication();
-	if (!m_application) return;
-	const char *versionText = m_application->GetVersion();
+	ComPtr<IJCoreEntry> entry(GetCoreEntry());
+	if (!entry)
+		return;
+	m_application = entry->getCoreApplication();
+	if (!m_application)
+		return;
+	const char *versionText = m_application->getVersion();
 	m_version = versionText ? QString::fromUtf8(versionText) : QString();
-	m_manager = m_application->GetDecryptManager();
-	if (m_manager) m_manager->AttachObserver(this);
+	m_manager = m_application->getDecryptManager();
+	if (m_manager)
+		m_manager->attachObserver(this);
 }
 
 JCoreClient::~JCoreClient()
 {
-	if (m_manager) m_manager->DetachObserver(this);
+	if (m_manager)
+		m_manager->detachObserver(this);
 }
 
 QString JCoreClient::version() const
@@ -34,15 +38,15 @@ bool JCoreClient::startReadWeChatProcess()
 		emit eventReceived(QStringLiteral("manager is not available"));
 		return false;
 	}
-	const bool started = m_manager->StartReadWeChatProcess();
-	emit eventReceived(
-	    QStringLiteral("StartReadWeChatProcess -> %1").arg(started ? QStringLiteral("true") : QStringLiteral("false")));
+	const bool started = m_manager->startReadWeChatProcess();
+	emit eventReceived(QStringLiteral("StartReadWeChatProcess -> %1").arg(started ? QStringLiteral("true") : QStringLiteral("false")));
 	return started;
 }
 
-bool JCoreClient::OnCoreEvent(IJCoreEvent *event)
+bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 {
-	if (!event) return false;
+	if (!event)
+		return false;
 	QString summary;
 	switch (event->Type())
 	{
@@ -60,9 +64,9 @@ bool JCoreClient::OnCoreEvent(IJCoreEvent *event)
 	{
 		const auto *accountEvent = static_cast<const JAccountEvent *>(event);
 		summary = QStringLiteral("account wxid=%1 nick=%2 data=%3")
-		              .arg(QString::fromStdString(accountEvent->account.wxid))
-		              .arg(QString::fromStdString(accountEvent->account.nickName))
-		              .arg(QString::fromStdString(accountEvent->account.dataPath));
+		              .arg(accountEvent->account.wxid)
+		              .arg(accountEvent->account.nickName)
+		              .arg(accountEvent->account.dataPath);
 		break;
 	}
 	case EventType::ErrorEvent:
@@ -71,7 +75,7 @@ bool JCoreClient::OnCoreEvent(IJCoreEvent *event)
 		summary = QStringLiteral("error code=%1 stage=%2 message=%3")
 		              .arg(static_cast<int>(errorEvent->code))
 		              .arg(static_cast<int>(errorEvent->stage))
-		              .arg(QString::fromStdString(errorEvent->message));
+		              .arg(errorEvent->message);
 		break;
 	}
 	default:

@@ -1,7 +1,8 @@
 #pragma once
 
+#include <QString>
+
 #include <cstdint>
-#include <string>
 
 #include "core_types.h"
 
@@ -33,7 +34,7 @@ struct JStageEvent final : IJCoreEvent
 	StageSubType subType = StageSubType::UnknownSubType;
 	std::uint32_t done = 0;
 	std::uint32_t total = 0;
-	std::string message;
+	QString message;
 
 	EventType Type() const override
 	{
@@ -55,7 +56,7 @@ struct JErrorEvent final : IJCoreEvent
 {
 	CoreError code = CoreError::UnknownError;
 	DecryptStage stage = DecryptStage::UnknownStage;
-	std::string message;
+	QString message;
 
 	EventType Type() const override
 	{

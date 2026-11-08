@@ -1,4 +1,4 @@
-#include <gtest/gtest.h>
+﻿#include <gtest/gtest.h>
 
 #include <windows.h>
 
@@ -12,11 +12,14 @@ static std::vector<std::string> ReadExportNames(HMODULE module)
 	const auto *ntHeaders = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dosHeader->e_lfanew);
 	const IMAGE_DATA_DIRECTORY &directory = ntHeaders->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
 	std::vector<std::string> names;
-	if (directory.VirtualAddress == 0) return names;
+	if (directory.VirtualAddress == 0)
+		return names;
 	const auto *exportDirectory = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY *>(base + directory.VirtualAddress);
 	const auto *nameTable = reinterpret_cast<const DWORD *>(base + exportDirectory->AddressOfNames);
 	for (DWORD i = 0; i < exportDirectory->NumberOfNames; ++i)
+	{
 		names.emplace_back(reinterpret_cast<const char *>(base + nameTable[i]));
+	}
 	return names;
 }
 

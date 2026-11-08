@@ -1,9 +1,9 @@
-BasedOnStyle: LLVM
+﻿BasedOnStyle: LLVM
 Language: Cpp
 UseTab: ForIndentation
 TabWidth: 4
 IndentWidth: 4
-ColumnLimit: 120
+ColumnLimit: 160
 BreakBeforeBraces: Allman
 NamespaceIndentation: None
 FixNamespaceComments: false
@@ -11,7 +11,7 @@ AccessModifierOffset: -4
 PointerAlignment: Right
 ReferenceAlignment: Right
 AllowShortFunctionsOnASingleLine: None
-AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 IndentCaseLabels: false
 SpaceBeforeParens: ControlStatements
@@ -22,3 +22,5 @@ ConstructorInitializerIndentWidth: 4
 AlignAfterOpenBracket: Align
 AllowAllArgumentsOnNextLine: true
 AllowAllParametersOfDeclarationOnNextLine: true
+
+

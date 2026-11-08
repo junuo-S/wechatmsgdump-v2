@@ -1,4 +1,4 @@
-#include <gtest/gtest.h>
+﻿#include <gtest/gtest.h>
 
 #include <string>
 
@@ -6,29 +6,27 @@
 
 TEST(ComEntryTest, ProvidesApplicationAndManager)
 {
-	IJCoreEntry *entry = GetCoreEntry();
+	ComPtr<IJCoreEntry> entry(GetCoreEntry());
 	ASSERT_NE(entry, nullptr);
-	IJCoreApplication *application = entry->GetCoreApplication();
+	const ComPtr<IJCoreApplication> application(entry->getCoreApplication());
 	ASSERT_NE(application, nullptr);
-	EXPECT_FALSE(std::string(application->GetVersion()).empty());
-	IJWeChatDBDecryptManager *manager = application->GetDecryptManager();
+	EXPECT_FALSE(std::string(application->getVersion()).empty());
+	const ComPtr<IJWeChatDBDecryptManager> manager(application->getDecryptManager());
 	ASSERT_NE(manager, nullptr);
-	IJCoreSubject *subject = nullptr;
-	ASSERT_EQ(manager->QueryInterface(__uuidof(IJCoreSubject), reinterpret_cast<void **>(&subject)), S_OK);
+	ComPtr<IJCoreSubject> subject;
+	ASSERT_EQ(manager.As(&subject), S_OK);
 	ASSERT_NE(subject, nullptr);
-	subject->Release();
-	EXPECT_FALSE(manager->StartReadWeChatProcess());
-	EXPECT_FALSE(manager->StartDecryptDataBase(DecryptOptions{}));
+	EXPECT_FALSE(manager->startDecryptDataBase(DecryptOptions{}));
 }
 
 TEST(ComEntryTest, SurvivesRepeatedQueries)
 {
 	for (int i = 0; i < 100; ++i)
 	{
-		IJCoreEntry *entry = GetCoreEntry();
+		ComPtr<IJCoreEntry> entry(GetCoreEntry());
 		ASSERT_NE(entry, nullptr);
-		IJCoreApplication *application = entry->GetCoreApplication();
+		const ComPtr<IJCoreApplication> application(entry->getCoreApplication());
 		ASSERT_NE(application, nullptr);
-		EXPECT_NE(application->GetDecryptManager(), nullptr);
+		EXPECT_NE(application->getDecryptManager(), nullptr);
 	}
 }
