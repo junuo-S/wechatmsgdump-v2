@@ -13,10 +13,8 @@ junuo_sources(
     src/main.cpp
     src/runtime/event_hub.cpp
 )
-junuo_include_directories(. ./src)
-target_include_directories(msgcore PUBLIC ${PROJECT_SOURCE_DIR}/include)
+junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core)
 junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}")
 junuo_compile_options(/W4 /permissive- /utf-8)
 target_link_libraries(msgcore PRIVATE version)
-

@@ -1,7 +1,12 @@
-﻿#include <QGuiApplication>
+﻿#include <QCoreApplication>
+#include <QDir>
+#include <QGuiApplication>
+#include <QLocale>
+#include <QImage>
 #include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <QTranslator>
 #include <QUrl>
-#include <QVariant>
 
 #include <qqml.h>
 
@@ -12,6 +17,12 @@
 extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
 {
 	QGuiApplication application(argc, argv);
+	QTranslator translator;
+	const QString translationDirectory = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../translation"));
+	const bool translated = translator.load(QLocale(), QStringLiteral("msgui"), QStringLiteral("_"), translationDirectory);
+	const bool fallbackTranslated = translated || translator.load(QDir(translationDirectory).absoluteFilePath(QStringLiteral("msgui_zh_CN.qm")));
+	if (fallbackTranslated)
+		application.installTranslator(&translator);
 	qmlRegisterType<JCoreClient>("WeChatMsgDump", 1, 0, "CoreClient");
 	QQmlApplicationEngine engine;
 	engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
@@ -23,6 +34,13 @@ extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
 		{
 			QObject *root = engine.rootObjects().constFirst();
 			return root->property("coreVersion").toString().isEmpty() ? 4 : 0;
+		}
+		if (std::string_view(argv[i]) == "--screenshot" && i + 1 < argc)
+		{
+			QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+			if (!window)
+				return 6;
+			return window->grabWindow().save(QString::fromLocal8Bit(argv[i + 1])) ? 0 : 7;
 		}
 	}
 	return application.exec();
