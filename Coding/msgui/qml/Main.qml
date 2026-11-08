@@ -1,14 +1,20 @@
 ﻿import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Window
 import WeChatMsgDump 1.0
 
 ApplicationWindow {
     id: window
-    width: 980
-    height: 720
-    minimumWidth: 860
-    minimumHeight: 620
+    property bool resultVisible: false
+    property bool resultSuccess: false
+    property string resultMessage: ""
+    property string resultPath: ""
+    width: 680
+    height: 600
+    minimumWidth: 620
+    minimumHeight: 500
     visible: true
     onClosing: (close) => {
         close.accepted = true
@@ -16,7 +22,8 @@ ApplicationWindow {
         Qt.quit()
     }
     title: qsTr("WeChatMsgDump")
-    color: "#FFF7FB"
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: "transparent"
     property string coreVersion: core.version
     property bool needsRestart: core.versionText.startsWith("4.")
 
@@ -69,11 +76,183 @@ ApplicationWindow {
         }
     }
 
-    background: Rectangle {
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#FFF1F7" }
-            GradientStop { position: 0.55; color: "#F7F2FF" }
-            GradientStop { position: 1.0; color: "#EEF6FF" }
+    component WindowButton: Rectangle {
+        id: windowButton
+        property string kind: "close"
+        property bool danger: false
+        signal clicked()
+        width: 32
+        height: 32
+        radius: 8
+        color: area.containsMouse ? (windowButton.danger ? "#E05A7A" : "#F3E6F0") : "transparent"
+        readonly property color strokeColor: windowButton.danger && area.containsMouse ? "#FFFFFF" : "#8B7A95"
+
+        Item {
+            anchors.centerIn: parent
+            width: 12
+            height: 12
+
+            Rectangle {
+                visible: windowButton.kind === "min"
+                anchors.centerIn: parent
+                width: 10
+                height: 1.4
+                color: windowButton.strokeColor
+            }
+
+            Rectangle {
+                visible: windowButton.kind === "max"
+                anchors.centerIn: parent
+                width: 10
+                height: 10
+                radius: 2
+                color: "transparent"
+                border.color: windowButton.strokeColor
+                border.width: 1.4
+            }
+
+            Rectangle {
+                visible: windowButton.kind === "restore"
+                x: 1
+                y: 3
+                width: 8
+                height: 7
+                radius: 1
+                color: "transparent"
+                border.color: windowButton.strokeColor
+                border.width: 1.2
+            }
+
+            Rectangle {
+                visible: windowButton.kind === "restore"
+                x: 4
+                y: 1
+                width: 8
+                height: 7
+                radius: 1
+                color: "transparent"
+                border.color: windowButton.strokeColor
+                border.width: 1.2
+            }
+
+            Rectangle {
+                visible: windowButton.kind === "close"
+                anchors.centerIn: parent
+                width: 12
+                height: 1.4
+                color: windowButton.strokeColor
+                rotation: 45
+            }
+
+            Rectangle {
+                visible: windowButton.kind === "close"
+                anchors.centerIn: parent
+                width: 12
+                height: 1.4
+                color: windowButton.strokeColor
+                rotation: -45
+            }
+        }
+
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: windowButton.clicked()
+        }
+    }
+
+    Rectangle {
+        id: titleBar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        anchors.topMargin: 10
+        height: 48
+        color: "transparent"
+        z: 10
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: window.startSystemMove()
+            onDoubleClicked: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
+        }
+
+        RowLayout {
+            anchors.left: parent.left
+            anchors.leftMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+
+            Image {
+                source: "qrc:/icons/wechat.png"
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                fillMode: Image.PreserveAspectFit
+            }
+
+            Label {
+                text: qsTr("WeChatMsgDump")
+                color: "#7C6A88"
+                font.pixelSize: 13
+                font.bold: true
+            }
+        }
+
+        RowLayout {
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+
+            WindowButton {
+                kind: "min"
+                onClicked: window.showMinimized()
+            }
+
+            WindowButton {
+                kind: window.visibility === Window.Maximized ? "restore" : "max"
+                onClicked: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
+            }
+
+            WindowButton {
+                kind: "close"
+                danger: true
+                onClicked: window.close()
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: 16
+        height: 16
+        cursorShape: Qt.SizeFDiagCursor
+        onPressed: window.startSystemResize(Qt.RightEdge | Qt.BottomEdge)
+    }
+
+    background: Item {
+        Rectangle {
+            id: windowCard
+            anchors.fill: parent
+            anchors.margins: 10
+            radius: 20
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#FFF1F7" }
+                GradientStop { position: 0.55; color: "#F7F2FF" }
+                GradientStop { position: 1.0; color: "#EEF6FF" }
+            }
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: "#40000000"
+                shadowBlur: 0.9
+                shadowVerticalOffset: 6
+            }
         }
     }
 
@@ -81,8 +260,9 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 28
-        spacing: 16
+        anchors.margins: 24
+        anchors.topMargin: 60
+        spacing: 12
 
         ColumnLayout {
             Layout.alignment: Qt.AlignHCenter
@@ -91,16 +271,21 @@ ApplicationWindow {
             Label {
                 Layout.alignment: Qt.AlignHCenter
                 text: qsTr("WeChatMsgDump")
-                font.pixelSize: 30
+                font.pixelSize: 28
                 font.bold: true
                 color: "#4B3B57"
             }
 
             Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Detect the running WeChat and prepare for decryption")
+                Layout.maximumWidth: 520
+                text: window.resultVisible ? (window.resultSuccess ? qsTr("Decryption succeeded") : window.resultMessage) : qsTr("Detect the running WeChat and prepare for decryption")
                 font.pixelSize: 13
-                color: "#9C8AA5"
+                color: window.resultVisible ? (window.resultSuccess ? "#2E7D5B" : "#B23A55") : "#9C8AA5"
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideMiddle
+                horizontalAlignment: Text.AlignHCenter
             }
         }
 
@@ -253,7 +438,10 @@ ApplicationWindow {
                 primary: true
                 enabled: core.environmentReady && !core.busy
                 fontSize: 15
-                onClicked: core.startDecrypt()
+                onClicked: {
+                    window.resultVisible = false
+                    core.startDecrypt()
+                }
             }
 
             PillButton {
@@ -268,12 +456,42 @@ ApplicationWindow {
             }
         }
 
-        ProgressBar {
+        RowLayout {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            Layout.maximumWidth: 860
+            Layout.maximumWidth: 420
             visible: core.busy
-            value: core.progress
+            spacing: 10
+
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 10
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: "#F1E4F6"
+                }
+
+                Rectangle {
+                    width: parent.width * Math.max(0.02, Math.min(1, core.progress))
+                    height: parent.height
+                    radius: height / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#FF9DC0" }
+                        GradientStop { position: 1.0; color: "#B99CFF" }
+                    }
+                    Behavior on width {
+                        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                    }
+                }
+            }
+
+            Label {
+                text: Math.round(core.progress * 100) + "%"
+                color: "#8B7A95"
+                font.pixelSize: 12
+            }
         }
 
         Label {
@@ -282,18 +500,6 @@ ApplicationWindow {
             text: core.stageText
             color: "#8B7A95"
             font.pixelSize: 13
-        }
-
-        Label {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.fillWidth: true
-            Layout.maximumWidth: 860
-            visible: core.outputPath.length > 0
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideMiddle
-            color: "#7C6A88"
-            font.pixelSize: 12
-            text: qsTr("Output: ") + core.outputPath
         }
 
         Rectangle {
@@ -320,52 +526,19 @@ ApplicationWindow {
             }
         }
 
-        Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.fillWidth: true
-            Layout.maximumWidth: 860
-            Layout.fillHeight: true
-            radius: 20
-            color: "#FFFFFF"
-            border.color: "#F1E4F6"
-            border.width: 1
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 18
-                spacing: 10
-
-                Label {
-                    text: qsTr("Event log")
-                    font.pixelSize: 14
-                    font.bold: true
-                    color: "#6B5A76"
-                }
-
-                ListView {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    model: logModel
-                    delegate: Label {
-                        text: model.text
-                        font.family: "Consolas"
-                        font.pixelSize: 12
-                        color: "#8B7A95"
-                    }
-                }
-            }
-        }
-    }
-
-    ListModel {
-        id: logModel
     }
 
     CoreClient {
         id: core
-        onEventReceived: function (summary) {
-            logModel.append({ text: summary })
+        onSucceeded: function (outputPath) {
+            window.resultMessage = ""
+            window.resultSuccess = true
+            window.resultVisible = true
+        }
+        onFailed: function (message) {
+            window.resultSuccess = false
+            window.resultMessage = message
+            window.resultVisible = true
         }
     }
 }

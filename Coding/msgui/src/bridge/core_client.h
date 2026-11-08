@@ -46,6 +46,8 @@ public:
 
 signals:
 	void eventReceived(QString summary);
+	void succeeded(const QString &outputPath);
+	void failed(const QString &message);
 	void environmentChanged();
 	void busyChanged();
 	void stageChanged();

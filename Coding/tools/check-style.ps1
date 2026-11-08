@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $repoRoot = (& git rev-parse --show-toplevel).Trim()
 $relativeFiles = & git -C $repoRoot ls-files 'Coding/*.h' 'Coding/*.hpp' 'Coding/*.cpp'
 $relativeFiles = $relativeFiles | Where-Object { $_ -notmatch '^Coding/third_party/' }
@@ -100,6 +100,42 @@ foreach ($relativeFile in $relativeFiles)
         {
             $violations.Add("${relativeFile}:${lineNumber}: forbidden allocation")
         }
+    }
+}
+$textFiles = & git -C $repoRoot ls-files
+foreach ($relativeFile in $textFiles)
+{
+    if ($relativeFile -match '\.(png|jpg|jpeg|ico|svg|gif|webp|pdf|dll|lib|exe|pdb|qm|db|zip|bin)$')
+    {
+        continue
+    }
+    $fullPath = Join-Path $repoRoot $relativeFile
+    if (-not (Test-Path $fullPath -PathType Leaf))
+    {
+        continue
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+    if ($bytes.Length -eq 0)
+    {
+        continue
+    }
+    $trailingNewlines = 0
+    for ($position = $bytes.Length - 1; $position -ge 0; $position--)
+    {
+        if ($bytes[$position] -eq 10)
+        {
+            $trailingNewlines++
+            continue
+        }
+        if ($bytes[$position] -eq 13)
+        {
+            continue
+        }
+        break
+    }
+    if ($trailingNewlines -ne 1)
+    {
+        $violations.Add("${relativeFile}: file must end with exactly one newline")
     }
 }
 if ($violations.Count -gt 0)

@@ -1,12 +1,10 @@
-#include <QCoreApplication>
+﻿#include <QCoreApplication>
 #include <QDir>
 #include <QGuiApplication>
 #include <QLocale>
-#include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QTranslator>
-#include <QTimer>
 #include <QUrl>
 
 #include <qqml.h>
@@ -19,6 +17,7 @@ extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
 {
 	QGuiApplication application(argc, argv);
 	application.setQuitOnLastWindowClosed(true);
+	application.setWindowIcon(QIcon(QStringLiteral("qrc:/icons/wechat.ico")));
 	QTranslator translator;
 	const QString translationDirectory = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../translation"));
 	const bool translated = translator.load(QLocale(), QStringLiteral("msgui"), QStringLiteral("_"), translationDirectory);
@@ -35,6 +34,8 @@ extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
 		QObject::connect(window, &QQuickWindow::closing, &application, [&application](QQuickCloseEvent *) { application.quit(); });
 	for (int i = 1; i < argc; ++i)
 	{
+		if (std::string_view(argv[i]) == "--screenshot" && i + 1 < argc && window)
+			return window->grabWindow().save(QString::fromLocal8Bit(argv[i + 1])) ? 0 : 7;
 		if (std::string_view(argv[i]) == "--self-test")
 		{
 			QObject *root = engine.rootObjects().constFirst();

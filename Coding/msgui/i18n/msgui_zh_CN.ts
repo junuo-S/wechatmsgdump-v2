@@ -111,8 +111,20 @@
         <translation>取消</translation>
     </message>
     <message>
+        <source>Decryption succeeded</source>
+        <translation>解密成功</translation>
+    </message>
+    <message>
+        <source>Decryption failed</source>
+        <translation>解密失败</translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>打开目录</translation>
+    </message>
+    <message>
         <source>Output: </source>
-        <translation>输出：</translation>
+        <translation type="vanished">输出：</translation>
     </message>
     <message>
         <source>WeChat 4.x detected. Restart WeChat, sign in again, then click Start decryption.</source>
@@ -120,7 +132,7 @@
     </message>
     <message>
         <source>Event log</source>
-        <translation>事件日志</translation>
+        <translation type="vanished">事件日志</translation>
     </message>
 </context>
 </TS>

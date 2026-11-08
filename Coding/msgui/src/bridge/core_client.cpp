@@ -178,6 +178,11 @@ bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 		const QString message = stageEvent->message;
 		QMetaObject::invokeMethod(
 		    this, [this, stage, subType, done, total, message]() { applyStage(stage, subType, done, total, message); }, Qt::QueuedConnection);
+		if (subType == static_cast<int>(StageSubType::EndSubType) && stage == static_cast<int>(DecryptStage::MergeStage))
+		{
+			const QString outputPath = message;
+			QMetaObject::invokeMethod(this, [this, outputPath]() { emit succeeded(outputPath); }, Qt::QueuedConnection);
+		}
 		summary = tr("Stage %1, %2/%3").arg(stage).arg(done).arg(total);
 		break;
 	}
@@ -192,6 +197,8 @@ bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 	case EventType::ErrorEvent:
 	{
 		const auto *errorEvent = static_cast<const JErrorEvent *>(event);
+		const QString message = errorEvent->message;
+		QMetaObject::invokeMethod(this, [this, message]() { emit failed(message); }, Qt::QueuedConnection);
 		summary = tr("Error %1: %2").arg(static_cast<int>(errorEvent->code)).arg(errorEvent->message);
 		break;
 	}
