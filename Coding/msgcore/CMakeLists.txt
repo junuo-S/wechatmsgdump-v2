@@ -1,4 +1,4 @@
-junuo_package(msgcore SHARED)
+﻿junuo_package(msgcore SHARED)
 junuo_sources(
     def/msgcore.def
     ../include/core_events.h
@@ -25,6 +25,8 @@ junuo_sources(
     src/decrypt/decryptor/wechatdbdecryptorv3.h
     src/decrypt/decryptor/wechatdbdecryptorv4.cpp
     src/decrypt/decryptor/wechatdbdecryptorv4.h
+    src/decrypt/keycapture/keycapture.cpp
+    src/decrypt/keycapture/keycapture.h
     src/decrypt/merger/wechatdbmerger.cpp
     src/decrypt/merger/wechatdbmerger.h
     src/decrypt/processreader/abstractwechatprocessreader.cpp
