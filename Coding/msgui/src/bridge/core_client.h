@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <QObject>
 #include <QString>
@@ -18,6 +18,9 @@ class JCoreClient : public QObject, public IJCoreObserver
 	Q_PROPERTY(qulonglong processId READ processId NOTIFY environmentChanged)
 	Q_PROPERTY(bool environmentReady READ environmentReady NOTIFY environmentChanged)
 	Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+	Q_PROPERTY(double progress READ progress NOTIFY stageChanged)
+	Q_PROPERTY(QString stageText READ stageText NOTIFY stageChanged)
+	Q_PROPERTY(QString outputPath READ outputPath NOTIFY stageChanged)
 
 public:
 	explicit JCoreClient(QObject *parent = nullptr);
@@ -31,9 +34,13 @@ public:
 	qulonglong processId() const;
 	bool environmentReady() const;
 	bool busy() const;
+	double progress() const;
+	QString stageText() const;
+	QString outputPath() const;
 
 	Q_INVOKABLE bool readWeChatProcess();
 	Q_INVOKABLE bool startDecrypt();
+	Q_INVOKABLE void cancelDecrypt();
 
 	bool onCoreEvent(IJCoreEvent *event) override;
 
@@ -41,9 +48,11 @@ signals:
 	void eventReceived(QString summary);
 	void environmentChanged();
 	void busyChanged();
+	void stageChanged();
 
 private:
 	void applyAccount(const AccountInfo &account);
+	void applyStage(int stage, int subType, int done, int total, const QString &message);
 
 	Microsoft::WRL::ComPtr<IJCoreApplication> m_application;
 	Microsoft::WRL::ComPtr<IJWeChatDBDecryptManager> m_manager;
@@ -54,4 +63,7 @@ private:
 	QString m_dataPath;
 	qulonglong m_processId = 0;
 	bool m_busy = false;
+	double m_progress = 0.0;
+	QString m_stageText;
+	QString m_outputPath;
 };

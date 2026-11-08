@@ -1,4 +1,4 @@
-﻿#include <QCoreApplication>
+#include <QCoreApplication>
 #include <QDir>
 #include <QGuiApplication>
 #include <QLocale>
@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QTranslator>
+#include <QTimer>
 #include <QUrl>
 
 #include <qqml.h>
@@ -17,6 +18,7 @@
 extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
 {
 	QGuiApplication application(argc, argv);
+	application.setQuitOnLastWindowClosed(true);
 	QTranslator translator;
 	const QString translationDirectory = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../translation"));
 	const bool translated = translator.load(QLocale(), QStringLiteral("msgui"), QStringLiteral("_"), translationDirectory);
@@ -28,19 +30,15 @@ extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
 	engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 	if (engine.rootObjects().isEmpty())
 		return 3;
+	QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+	if (window)
+		QObject::connect(window, &QQuickWindow::closing, &application, [&application](QQuickCloseEvent *) { application.quit(); });
 	for (int i = 1; i < argc; ++i)
 	{
 		if (std::string_view(argv[i]) == "--self-test")
 		{
 			QObject *root = engine.rootObjects().constFirst();
 			return root->property("coreVersion").toString().isEmpty() ? 4 : 0;
-		}
-		if (std::string_view(argv[i]) == "--screenshot" && i + 1 < argc)
-		{
-			QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
-			if (!window)
-				return 6;
-			return window->grabWindow().save(QString::fromLocal8Bit(argv[i + 1])) ? 0 : 7;
 		}
 	}
 	return application.exec();

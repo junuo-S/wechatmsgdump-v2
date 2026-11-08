@@ -1,4 +1,4 @@
-﻿#include <windows.h>
+#include <windows.h>
 #include <shellapi.h>
 
 #include <string>
@@ -45,6 +45,5 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		return 3;
 	}
 	const int result = entry(static_cast<int>(rawArguments.size()), rawArguments.data());
-	FreeLibrary(module);
 	return result;
 }

@@ -1,0 +1,5 @@
+﻿<RCC>
+    <qresource prefix="/configs">
+        <file>offsetv3.json</file>
+    </qresource>
+</RCC>

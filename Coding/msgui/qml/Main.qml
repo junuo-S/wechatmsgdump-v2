@@ -1,4 +1,4 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import WeChatMsgDump 1.0
@@ -10,10 +10,64 @@ ApplicationWindow {
     minimumWidth: 860
     minimumHeight: 620
     visible: true
+    onClosing: (close) => {
+        close.accepted = true
+        core.cancelDecrypt()
+        Qt.quit()
+    }
     title: qsTr("WeChatMsgDump")
     color: "#FFF7FB"
     property string coreVersion: core.version
     property bool needsRestart: core.versionText.startsWith("4.")
+
+    component PillButton: Item {
+        id: control
+        property string label
+        property bool primary: true
+        property int fontSize: primary ? 15 : 13
+        signal clicked()
+        implicitWidth: 200
+        implicitHeight: 46
+        opacity: enabled ? 1.0 : 0.45
+
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            antialiasing: true
+            visible: control.primary
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: area.pressed ? "#F06FA0" : (area.containsMouse ? "#FF8DB5" : "#FF9DC0") }
+                GradientStop { position: 1.0; color: area.pressed ? "#8F6FE6" : (area.containsMouse ? "#A98CFF" : "#B99CFF") }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            antialiasing: true
+            visible: !control.primary
+            color: area.pressed ? "#FFE3F0" : (area.containsMouse ? "#FFF0F6" : "#FFFFFF")
+            border.color: "#F3BFD6"
+            border.width: 1
+        }
+
+        Text {
+            anchors.centerIn: parent
+            text: control.label
+            color: control.primary ? "#FFFFFF" : "#D4689B"
+            font.pixelSize: control.fontSize
+            font.bold: control.primary
+        }
+
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            enabled: control.enabled
+            onClicked: control.clicked()
+        }
+    }
 
     background: Rectangle {
         gradient: Gradient {
@@ -97,36 +151,14 @@ ApplicationWindow {
                         Layout.preferredHeight: 24
                     }
 
-                    Button {
-                        id: refreshButton
-                        text: qsTr("Refresh")
-                        enabled: !core.busy
-                        hoverEnabled: true
-                        focusPolicy: Qt.NoFocus
-                        flat: true
-                        Layout.preferredHeight: 32
+                    PillButton {
                         Layout.preferredWidth: 104
-                        leftPadding: 0
-                        rightPadding: 0
-                        topPadding: 0
-                        bottomPadding: 0
+                        Layout.preferredHeight: 32
+                        label: qsTr("Refresh")
+                        primary: false
+                        enabled: !core.busy
+                        fontSize: 13
                         onClicked: core.readWeChatProcess()
-
-                        background: Rectangle {
-                            radius: height / 2
-                            antialiasing: true
-                            color: refreshButton.hovered ? "#FFEFF6" : "#FFFFFF"
-                            border.color: "#F3BFD6"
-                            border.width: 1
-                        }
-
-                        contentItem: Text {
-                            text: refreshButton.text
-                            color: "#D4689B"
-                            font.pixelSize: 13
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
                     }
                 }
 
@@ -210,39 +242,58 @@ ApplicationWindow {
             }
         }
 
-        Button {
-            id: decryptButton
+        RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            text: qsTr("Start decryption")
-            enabled: core.environmentReady && !core.busy
-            hoverEnabled: true
-            focusPolicy: Qt.NoFocus
-            flat: true
-            Layout.preferredWidth: 200
-            Layout.preferredHeight: 46
-            leftPadding: 0
-            rightPadding: 0
-            topPadding: 0
-            bottomPadding: 0
-            onClicked: core.startDecrypt()
+            spacing: 14
 
-            background: Rectangle {
-                radius: height / 2
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: decryptButton.enabled ? (decryptButton.hovered ? "#FF8DB5" : "#FF9DC0") : "#EADDE7" }
-                    GradientStop { position: 1.0; color: decryptButton.enabled ? (decryptButton.hovered ? "#A98CFF" : "#B99CFF") : "#EADDE7" }
-                }
+            PillButton {
+                Layout.preferredWidth: 200
+                Layout.preferredHeight: 46
+                label: qsTr("Start decryption")
+                primary: true
+                enabled: core.environmentReady && !core.busy
+                fontSize: 15
+                onClicked: core.startDecrypt()
             }
 
-            contentItem: Text {
-                text: decryptButton.text
-                color: decryptButton.enabled ? "#FFFFFF" : "#B9A8B4"
-                font.pixelSize: 15
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            PillButton {
+                Layout.preferredWidth: 110
+                Layout.preferredHeight: 46
+                label: qsTr("Cancel")
+                primary: false
+                visible: core.busy
+                enabled: core.busy
+                fontSize: 14
+                onClicked: core.cancelDecrypt()
             }
+        }
+
+        ProgressBar {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            Layout.maximumWidth: 860
+            visible: core.busy
+            value: core.progress
+        }
+
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            visible: core.busy
+            text: core.stageText
+            color: "#8B7A95"
+            font.pixelSize: 13
+        }
+
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            Layout.maximumWidth: 860
+            visible: core.outputPath.length > 0
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideMiddle
+            color: "#7C6A88"
+            font.pixelSize: 12
+            text: qsTr("Output: ") + core.outputPath
         }
 
         Rectangle {
@@ -318,5 +369,3 @@ ApplicationWindow {
         }
     }
 }
-
-

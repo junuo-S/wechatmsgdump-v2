@@ -33,4 +33,3 @@ jobs:
       - name: secrets
         shell: pwsh
         run: ./Coding/tools/check-secrets.ps1
-

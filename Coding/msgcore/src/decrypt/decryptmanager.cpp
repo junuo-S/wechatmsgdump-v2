@@ -1,12 +1,10 @@
 ﻿#include "decrypt/decryptmanager.h"
 
-#include <optional>
-
 #include "core_events.h"
 
 STDMETHODIMP_(bool) JWeChatDBDecryptManager::startReadWeChatProcess()
 {
-	const std::optional<WeChatProcessInfo> processInfo = m_pipeline.read();
+	const std::optional<WeChatProcessInfo> processInfo = m_pipeline.readEnvironment();
 	if (!processInfo)
 	{
 		JErrorEvent errorEvent;
@@ -16,6 +14,7 @@ STDMETHODIMP_(bool) JWeChatDBDecryptManager::startReadWeChatProcess()
 		m_eventHub.notify(&errorEvent);
 		return false;
 	}
+	m_environment = processInfo;
 	JAccountEvent accountEvent;
 	accountEvent.account.wxid = processInfo->wxid;
 	accountEvent.account.exePath = processInfo->executable;
@@ -30,11 +29,35 @@ STDMETHODIMP_(bool) JWeChatDBDecryptManager::startReadWeChatProcess()
 
 STDMETHODIMP_(bool) JWeChatDBDecryptManager::startDecryptDataBase(const DecryptOptions &)
 {
-	return false;
+	if (!m_running.testAndSetOrdered(0, 1))
+	{
+		JErrorEvent errorEvent;
+		errorEvent.code = CoreError::DecryptFailed;
+		errorEvent.stage = DecryptStage::DecryptPageStage;
+		errorEvent.message = QStringLiteral("A decryption task is already running");
+		m_eventHub.notify(&errorEvent);
+		return false;
+	}
+	if (!m_environment)
+	{
+		m_running.storeRelaxed(0);
+		JErrorEvent errorEvent;
+		errorEvent.code = CoreError::ProcessNotFound;
+		errorEvent.stage = DecryptStage::LocateStage;
+		errorEvent.message = QStringLiteral("WeChat environment is not ready");
+		m_eventHub.notify(&errorEvent);
+		return false;
+	}
+	const JPipelineCallbacks callbacks = createCallbacks();
+	const bool started = m_pipeline.startDecrypt(*m_environment, callbacks);
+	if (!started)
+		m_running.storeRelaxed(0);
+	return started;
 }
 
 STDMETHODIMP_(void) JWeChatDBDecryptManager::cancel()
 {
+	m_pipeline.cancel();
 }
 
 STDMETHODIMP_(void) JWeChatDBDecryptManager::attachObserver(IJCoreObserver *observer)
@@ -45,4 +68,37 @@ STDMETHODIMP_(void) JWeChatDBDecryptManager::attachObserver(IJCoreObserver *obse
 STDMETHODIMP_(void) JWeChatDBDecryptManager::detachObserver(IJCoreObserver *observer)
 {
 	m_eventHub.detach(observer);
+}
+
+JPipelineCallbacks JWeChatDBDecryptManager::createCallbacks()
+{
+	JPipelineCallbacks callbacks;
+	callbacks.progress = [this](DecryptStage stage, int done, int total, const QString &message)
+	{
+		JStageEvent progressEvent;
+		progressEvent.stage = stage;
+		progressEvent.subType = StageSubType::ProgressSubType;
+		progressEvent.done = done;
+		progressEvent.total = total;
+		progressEvent.message = message;
+		m_eventHub.notify(&progressEvent);
+	};
+	callbacks.error = [this](CoreError code, DecryptStage stage, const QString &message)
+	{
+		JErrorEvent errorEvent;
+		errorEvent.code = code;
+		errorEvent.stage = stage;
+		errorEvent.message = message;
+		m_eventHub.notify(&errorEvent);
+	};
+	callbacks.finished = [this](DecryptStage stage, const QString &message)
+	{
+		m_running.storeRelaxed(0);
+		JStageEvent endEvent;
+		endEvent.stage = stage;
+		endEvent.subType = StageSubType::EndSubType;
+		endEvent.message = message;
+		m_eventHub.notify(&endEvent);
+	};
+	return callbacks;
 }

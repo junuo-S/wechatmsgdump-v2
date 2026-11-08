@@ -1,8 +1,15 @@
 ﻿#pragma once
 
+#include <memory>
+#include <optional>
+
+#include <QAtomicInt>
+
 #include "base/com_base.h"
 #include "core_interface.h"
+
 #include "decrypt/pipeline/pipeline.h"
+#include "decrypt/processreader/iwechatprocessreader.h"
 #include "runtime/event_hub.h"
 
 class JWeChatDBDecryptManager : public IJWeChatDBDecryptManager
@@ -20,6 +27,10 @@ public:
 	STDMETHODIMP_(void) detachObserver(IJCoreObserver *observer) override;
 
 private:
+	JPipelineCallbacks createCallbacks();
+
 	JPipeline m_pipeline;
 	JEventHub m_eventHub;
+	std::optional<WeChatProcessInfo> m_environment;
+	QAtomicInt m_running{0};
 };

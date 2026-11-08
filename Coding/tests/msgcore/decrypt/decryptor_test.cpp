@@ -1,0 +1,199 @@
+#include <gtest/gtest.h>
+#include <openssl/evp.h>
+#include <QAtomicInt>
+#include <QByteArray>
+#include <QDir>
+#include <QCryptographicHash>
+#include <QFile>
+#include <QHash>
+#include <QMessageAuthenticationCode>
+#include <QSemaphore>
+#include <QTemporaryDir>
+#include "decrypt/decryptor/decryptorfactory.h"
+static constexpr int PageSize = 4096;
+static constexpr int ReserveSize = 48;
+static QByteArray Pbkdf2(const QByteArray &password, const QByteArray &salt, int iterations, int length)
+{
+	QByteArray key(length, 0);
+	const int result = PKCS5_PBKDF2_HMAC(password.constData(), password.size(), reinterpret_cast<const unsigned char *>(salt.constData()), salt.size(),
+	                                     iterations, EVP_sha1(), length, reinterpret_cast<unsigned char *>(key.data()));
+	if (result != 1)
+		return QByteArray();
+	return key;
+}
+static QByteArray EncryptCbc(const QByteArray &key, const QByteArray &iv, const QByteArray &plainText)
+{
+	QByteArray cipherText(plainText.size() + 16, 0);
+	EVP_CIPHER_CTX *context = EVP_CIPHER_CTX_new();
+	int written = 0;
+	int finalWritten = 0;
+	EVP_EncryptInit_ex(context, EVP_aes_256_cbc(), nullptr, reinterpret_cast<const unsigned char *>(key.constData()),
+	                   reinterpret_cast<const unsigned char *>(iv.constData()));
+	EVP_CIPHER_CTX_set_padding(context, 0);
+	EVP_EncryptUpdate(context, reinterpret_cast<unsigned char *>(cipherText.data()), &written, reinterpret_cast<const unsigned char *>(plainText.constData()),
+	                  plainText.size());
+	EVP_EncryptFinal_ex(context, reinterpret_cast<unsigned char *>(cipherText.data()) + written, &finalWritten);
+	EVP_CIPHER_CTX_free(context);
+	cipherText.resize(written + finalWritten);
+	return cipherText;
+}
+static QByteArray BuildEncryptedDatabase(const QByteArray &key)
+{
+	const QByteArray salt = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+	QByteArray macSalt(salt.size(), 0);
+	for (qsizetype i = 0; i < salt.size(); ++i)
+		macSalt[i] = static_cast<char>(salt[i] ^ 58);
+	const QByteArray encryptionKey = Pbkdf2(key, salt, 64000, 32);
+	const QByteArray macKey = Pbkdf2(encryptionKey, macSalt, 2, 32);
+	const QByteArray content(PageSize - 16 - ReserveSize, 0);
+	const QByteArray iv(16, 0x2A);
+	const QByteArray cipher = EncryptCbc(encryptionKey, iv, content);
+	QMessageAuthenticationCode mac(QCryptographicHash::Sha1);
+	mac.setKey(macKey);
+	mac.addData(cipher + iv);
+	mac.addData(QByteArray::fromHex("01000000"));
+	return salt + cipher + iv + mac.result() + QByteArray(12, 0);
+}
+static QByteArray BuildTwoPageDatabase(const QByteArray &key, QByteArray &page0Content, QByteArray &page1Content, QByteArray &page0Reserve,
+                                       QByteArray &page1Reserve)
+{
+	const QByteArray salt = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+	QByteArray macSalt(salt.size(), 0);
+	for (qsizetype i = 0; i < salt.size(); ++i)
+		macSalt[i] = static_cast<char>(salt[i] ^ 58);
+	const QByteArray encryptionKey = Pbkdf2(key, salt, 64000, 32);
+	const QByteArray macKey = Pbkdf2(encryptionKey, macSalt, 2, 32);
+	page0Content = QByteArray(PageSize - 16 - ReserveSize, 0);
+	for (qsizetype i = 0; i < page0Content.size(); ++i)
+		page0Content[i] = static_cast<char>(i % 251);
+	page1Content = QByteArray(PageSize - ReserveSize, 0);
+	for (qsizetype i = 0; i < page1Content.size(); ++i)
+		page1Content[i] = static_cast<char>((i + 7) % 251);
+	const QByteArray iv0(16, 0x2A);
+	const QByteArray iv1(16, 0x35);
+	const QByteArray cipher0 = EncryptCbc(encryptionKey, iv0, page0Content);
+	const QByteArray cipher1 = EncryptCbc(encryptionKey, iv1, page1Content);
+	QMessageAuthenticationCode mac(QCryptographicHash::Sha1);
+	mac.setKey(macKey);
+	mac.addData(cipher0 + iv0);
+	mac.addData(QByteArray::fromHex("01000000"));
+	page0Reserve = iv0 + mac.result() + QByteArray(12, 0);
+	page1Reserve = iv1 + QByteArray(20, 0) + QByteArray(12, 0);
+	return salt + cipher0 + page0Reserve + cipher1 + page1Reserve;
+}
+class JTestKeyProvider final : public IDatabaseKeyProvider
+{
+public:
+	explicit JTestKeyProvider(QHash<QString, QByteArray> keys)
+	    : m_keys(std::move(keys))
+	{
+	}
+	QByteArray keyFor(const QString &relativePath) const override
+	{
+		return m_keys.value(relativePath);
+	}
+	void clear() override
+	{
+		for (auto iterator = m_keys.begin(); iterator != m_keys.end(); ++iterator)
+			iterator.value().fill(0);
+		m_keys.clear();
+		m_cleared = true;
+	}
+	bool cleared() const
+	{
+		return m_cleared;
+	}
+
+private:
+	QHash<QString, QByteArray> m_keys;
+	bool m_cleared = false;
+};
+TEST(WeChatDBDecryptorTest, DecryptsSyntheticDatabase)
+{
+	const QByteArray key(32, 0x11);
+	QByteArray page0Content;
+	QByteArray page1Content;
+	QByteArray page0Reserve;
+	QByteArray page1Reserve;
+	const QByteArray encrypted = BuildTwoPageDatabase(key, page0Content, page1Content, page0Reserve, page1Reserve);
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	const QString outputPath = directory.filePath(QStringLiteral("output.db"));
+	QFile sourceFile(sourcePath);
+	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
+	sourceFile.write(encrypted);
+	sourceFile.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	ASSERT_TRUE(decryptor->decryptFile(sourcePath, outputPath, key.toHex()));
+	QFile outputFile(outputPath);
+	ASSERT_TRUE(outputFile.open(QIODevice::ReadOnly));
+	const QByteArray decrypted = outputFile.readAll();
+	outputFile.close();
+	const QByteArray header = QByteArray::fromHex("53514c69746520666f726d6174203300");
+	const QByteArray expected = header + page0Content + page0Reserve + page1Content + page1Reserve;
+	EXPECT_EQ(decrypted, expected);
+}
+TEST(WeChatDBDecryptorTest, DecryptsDatabasesWithDifferentKeys)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot + QStringLiteral("/nested")));
+	const QByteArray keyA(32, 0x11);
+	const QByteArray keyB(32, 0x22);
+	QFile fileA(dataRoot + QStringLiteral("/a.db"));
+	ASSERT_TRUE(fileA.open(QIODevice::WriteOnly));
+	fileA.write(BuildEncryptedDatabase(keyA));
+	fileA.close();
+	QFile fileB(dataRoot + QStringLiteral("/nested/b.db"));
+	ASSERT_TRUE(fileB.open(QIODevice::WriteOnly));
+	fileB.write(BuildEncryptedDatabase(keyB));
+	fileB.close();
+	QHash<QString, QByteArray> keys;
+	keys.insert(QStringLiteral("a.db"), keyA.toHex());
+	keys.insert(QStringLiteral("nested/b.db"), keyB.toHex());
+	auto provider = std::make_shared<JTestKeyProvider>(keys);
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	QAtomicInt progressCount(0);
+	QAtomicInt succeeded(-1);
+	QSemaphore finished;
+	decryptor->setCallbacks([&progressCount](int, int, const QString &) { progressCount.ref(); }, [](const QString &, const QString &) {},
+	                        [&](int done, int total)
+	                        {
+		                        succeeded.storeRelaxed(done);
+		                        finished.release(total);
+	                        });
+	ASSERT_TRUE(decryptor->start(dataRoot, outputRoot, provider));
+	ASSERT_TRUE(finished.tryAcquire(1, 5000));
+	EXPECT_EQ(succeeded.loadRelaxed(), 2);
+	EXPECT_EQ(progressCount.loadRelaxed(), 2);
+	EXPECT_TRUE(provider->cleared());
+	const QByteArray header = QByteArray::fromHex("53514c69746520666f726d6174203300");
+	for (const QString &relativePath : {QStringLiteral("a.db"), QStringLiteral("nested/b.db")})
+	{
+		QFile outputFile(QDir(outputRoot).absoluteFilePath(relativePath));
+		ASSERT_TRUE(outputFile.open(QIODevice::ReadOnly));
+		EXPECT_EQ(outputFile.read(16), header);
+	}
+}
+TEST(WeChatDBDecryptorTest, RejectsWrongKey)
+{
+	const QByteArray key(32, 0x22);
+	const QByteArray salt = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+	const QByteArray page(PageSize, 0);
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	const QString outputPath = directory.filePath(QStringLiteral("output.db"));
+	QFile sourceFile(sourcePath);
+	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
+	sourceFile.write(salt + page);
+	sourceFile.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	EXPECT_FALSE(decryptor->decryptFile(sourcePath, outputPath, key.toHex()));
+}

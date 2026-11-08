@@ -1,4 +1,4 @@
-#include "decrypt/processreader/wechatprocessreaderv4.h"
+﻿#include "decrypt/processreader/wechatprocessreaderv4.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -92,6 +92,11 @@ QString JWeChatProcessReaderV4::resolveDataRoot(const ProcessCapture &capture) c
 QString JWeChatProcessReaderV4::resolveAccountId(const QString &dataRoot) const
 {
 	return StripAccountSuffix(QFileInfo(dataRoot).fileName());
+}
+
+std::optional<QByteArray> JWeChatProcessReaderV4::readKey(const ProcessCapture &) const
+{
+	return std::nullopt;
 }
 
 DECLAREFACTORY_PROCESS_READER(WeChatVersion::V41Version, JWeChatProcessReaderV4, JWeChatProcessReaderV4ForV41);

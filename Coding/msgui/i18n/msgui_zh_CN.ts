@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN">
 <context>
@@ -20,8 +20,24 @@
         <translation>请先检测微信环境</translation>
     </message>
     <message>
+        <source>Starting decryption</source>
+        <translation>正在开始解密</translation>
+    </message>
+    <message>
+        <source>Cancellation requested</source>
+        <translation>已请求取消</translation>
+    </message>
+    <message>
+        <source>Merging databases</source>
+        <translation>正在合并数据库</translation>
+    </message>
+    <message>
+        <source>Decrypting databases</source>
+        <translation>正在解密数据库</translation>
+    </message>
+    <message>
         <source>Start decryption requested</source>
-        <translation>已请求开始解密</translation>
+        <translation type="vanished">已请求开始解密</translation>
     </message>
     <message>
         <source>Stage %1, %2/%3</source>
@@ -89,6 +105,14 @@
     <message>
         <source>Start decryption</source>
         <translation>开始解密</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Output: </source>
+        <translation>输出：</translation>
     </message>
     <message>
         <source>WeChat 4.x detected. Restart WeChat, sign in again, then click Start decryption.</source>

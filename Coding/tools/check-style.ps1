@@ -111,4 +111,3 @@ if ($violations.Count -gt 0)
     exit 1
 }
 Write-Output 'style check passed'
-

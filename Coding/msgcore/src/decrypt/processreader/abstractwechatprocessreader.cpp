@@ -1,6 +1,7 @@
 ﻿#include "decrypt/processreader/abstractwechatprocessreader.h"
 
 #include <windows.h>
+#include <psapi.h>
 #include <tlhelp32.h>
 #include <winver.h>
 
@@ -31,14 +32,18 @@ using NtQuerySystemInformationFunction = LONG(WINAPI *)(ULONG, void *, ULONG, UL
 
 static QString QueryExecutablePath(DWORD pid)
 {
-	HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+	HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
 	if (!process)
 		return QString();
-	wchar_t buffer[32768];
-	DWORD size = static_cast<DWORD>(_countof(buffer));
+	HMODULE module = nullptr;
+	DWORD needed = 0;
 	QString executable;
-	if (QueryFullProcessImageNameW(process, 0, buffer, &size))
-		executable = QString::fromWCharArray(buffer, static_cast<int>(size));
+	if (EnumProcessModules(process, &module, sizeof(module), &needed))
+	{
+		wchar_t buffer[MAX_PATH]{};
+		if (GetModuleFileNameExW(process, module, buffer, MAX_PATH))
+			executable = QString::fromWCharArray(buffer);
+	}
 	CloseHandle(process);
 	return executable;
 }
@@ -106,7 +111,7 @@ static std::vector<std::byte> QuerySystemHandles()
 static QStringList QueryOpenFiles(DWORD pid)
 {
 	QStringList paths;
-	HANDLE process = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+	HANDLE process = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_INFORMATION, FALSE, pid);
 	if (!process)
 		return paths;
 	const std::vector<std::byte> buffer = QuerySystemHandles();
@@ -140,34 +145,40 @@ static QStringList QueryOpenFiles(DWORD pid)
 	return paths;
 }
 
-std::optional<AbstractWeChatProcessReader::ProcessCapture> AbstractWeChatProcessReader::capture() const
+static DWORD GetProcessIdByName(const wchar_t *processName)
 {
 	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
 	if (snapshot == INVALID_HANDLE_VALUE)
-		return std::nullopt;
+		return 0;
 	PROCESSENTRY32W entry{};
 	entry.dwSize = sizeof(entry);
-	std::optional<ProcessCapture> result;
-	if (Process32FirstW(snapshot, &entry))
+	DWORD processId = 0;
+	for (BOOL result = Process32FirstW(snapshot, &entry); result; result = Process32NextW(snapshot, &entry))
 	{
-		do
+		if (_wcsicmp(entry.szExeFile, processName) == 0)
 		{
-			if (_wcsicmp(entry.szExeFile, processFileName()) != 0)
-				continue;
-			QString executable = QueryExecutablePath(entry.th32ProcessID);
-			if (executable.isEmpty())
-				continue;
-			ProcessCapture capture;
-			capture.pid = entry.th32ProcessID;
-			capture.executable = std::move(executable);
-			capture.fileVersion = QueryFileVersion(capture.executable);
-			capture.openFiles = QueryOpenFiles(entry.th32ProcessID);
-			result = std::move(capture);
+			processId = entry.th32ProcessID;
 			break;
-		} while (Process32NextW(snapshot, &entry));
+		}
 	}
 	CloseHandle(snapshot);
-	return result;
+	return processId;
+}
+
+std::optional<AbstractWeChatProcessReader::ProcessCapture> AbstractWeChatProcessReader::capture() const
+{
+	DWORD processId = GetProcessIdByName(processFileName());
+	if (processId == 0)
+		return std::nullopt;
+	QString executable = QueryExecutablePath(processId);
+	if (executable.isEmpty())
+		return std::nullopt;
+	ProcessCapture capture;
+	capture.pid = processId;
+	capture.executable = std::move(executable);
+	capture.fileVersion = QueryFileVersion(capture.executable);
+	capture.openFiles = QueryOpenFiles(processId);
+	return capture;
 }
 
 std::optional<WeChatProcessInfo> AbstractWeChatProcessReader::read() const
@@ -189,6 +200,14 @@ std::optional<WeChatProcessInfo> AbstractWeChatProcessReader::read() const
 		info.wxid = resolveAccountId(dataRoot);
 	}
 	return info;
+}
+
+std::optional<QByteArray> AbstractWeChatProcessReader::readKey() const
+{
+	const std::optional<ProcessCapture> processCapture = capture();
+	if (!processCapture)
+		return std::nullopt;
+	return readKey(*processCapture);
 }
 
 WeChatVersion AbstractWeChatProcessReader::parseVersion(const QString &text)

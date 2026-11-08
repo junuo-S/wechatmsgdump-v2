@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <QByteArray>
+#include <functional>
 #include <QString>
 
 #include <cstdint>
@@ -24,4 +26,5 @@ public:
 	virtual ~IWeChatProcessReader() = default;
 
 	virtual std::optional<WeChatProcessInfo> read() const = 0;
+	virtual std::optional<QByteArray> readKey() const = 0;
 };

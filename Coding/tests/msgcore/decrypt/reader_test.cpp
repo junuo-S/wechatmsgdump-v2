@@ -6,6 +6,11 @@
 
 #include "decrypt/processreader/processreaderfactory.h"
 #include "decrypt/processreader/wechatprocessreaderv3.h"
+#include <windows.h>
+#include <tlhelp32.h>
+
+#include <QStringList>
+
 #include "decrypt/processreader/wechatprocessreaderv4.h"
 
 class JTestProcessReaderV4 final : public JWeChatProcessReaderV4
