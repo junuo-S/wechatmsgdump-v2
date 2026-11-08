@@ -7,6 +7,7 @@
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/abstractwechatdbdecryptor.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/decryptorfactory.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/wechatdbdecryptorv3.cpp
+    ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/wechatdbdecryptorv4.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/processreader/abstractwechatprocessreader.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/processreader/processreaderfactory.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/processreader/wechatprocessreaderv3.cpp

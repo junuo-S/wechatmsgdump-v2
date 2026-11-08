@@ -10,6 +10,7 @@ junuo_sources(
     src/decrypt/decryptor/abstractwechatdbdecryptor.cpp
     src/decrypt/decryptor/decryptorfactory.cpp
     src/decrypt/decryptor/wechatdbdecryptorv3.cpp
+    src/decrypt/decryptor/wechatdbdecryptorv4.cpp
     src/decrypt/merger/wechatdbmerger.cpp
     src/decrypt/processreader/abstractwechatprocessreader.cpp
     src/decrypt/processreader/processreaderfactory.cpp

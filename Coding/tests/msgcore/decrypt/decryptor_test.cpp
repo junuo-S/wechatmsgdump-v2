@@ -1,4 +1,4 @@
-#include <gtest/gtest.h>
+﻿#include <gtest/gtest.h>
 #include <openssl/evp.h>
 #include <QAtomicInt>
 #include <QByteArray>
@@ -196,4 +196,46 @@ TEST(WeChatDBDecryptorTest, RejectsWrongKey)
 	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
 	ASSERT_NE(decryptor, nullptr);
 	EXPECT_FALSE(decryptor->decryptFile(sourcePath, outputPath, key.toHex()));
+}
+
+static QByteArray BuildV4Database(const QByteArray &key, QByteArray &page0Content, QByteArray &page1Content)
+{
+	const QByteArray salt = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+	page0Content = QByteArray(4000, 0);
+	for (qsizetype i = 0; i < page0Content.size(); ++i)
+		page0Content[i] = static_cast<char>((i + 3) % 251);
+	page0Content.replace(0, 8, QByteArray::fromHex("1000020250402020"));
+	page1Content = QByteArray(4016, 0);
+	for (qsizetype i = 0; i < page1Content.size(); ++i)
+		page1Content[i] = static_cast<char>((i + 11) % 251);
+	const QByteArray iv0(16, 0x2A);
+	const QByteArray iv1(16, 0x35);
+	const QByteArray cipher0 = EncryptCbc(key, iv0, page0Content);
+	const QByteArray cipher1 = EncryptCbc(key, iv1, page1Content);
+	return salt + cipher0 + iv0 + QByteArray(64, 0) + cipher1 + iv1 + QByteArray(64, 0);
+}
+TEST(WeChatDBDecryptorTest, DecryptsV4SyntheticDatabase)
+{
+	const QByteArray key(32, 0x11);
+	QByteArray page0Content;
+	QByteArray page1Content;
+	const QByteArray encrypted = BuildV4Database(key, page0Content, page1Content);
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-v4-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	const QString outputPath = directory.filePath(QStringLiteral("output.db"));
+	QFile sourceFile(sourcePath);
+	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
+	sourceFile.write(encrypted);
+	sourceFile.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V42Version);
+	ASSERT_NE(decryptor, nullptr);
+	ASSERT_TRUE(decryptor->decryptFile(sourcePath, outputPath, key.toHex()));
+	QFile outputFile(outputPath);
+	ASSERT_TRUE(outputFile.open(QIODevice::ReadOnly));
+	const QByteArray decrypted = outputFile.readAll();
+	outputFile.close();
+	const QByteArray header = QByteArray::fromHex("53514c69746520666f726d6174203300");
+	const QByteArray expected = header + page0Content + QByteArray(80, 0) + page1Content + QByteArray(80, 0);
+	EXPECT_EQ(decrypted, expected);
 }
