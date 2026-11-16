@@ -5,7 +5,9 @@
 #
 #   wechat_keyhook  SHARED 库  →  wechat_keyhook.dll
 #       注入目标进程后，DllMain 里对 AES_set_encrypt_key 打 inline hook，
-#       用每个候选 key 试解 page1，抓到真 key 后打印并自动卸载自己。
+#       用每个候选 key 试解 page1，抓到真 key 后打印、当场还原入口、自动卸载自己。
+#       detour 是运行期生成的一小段机器码桩（尾跳回原函数），保证原函数留在
+#       EDX 的轮数原样传回微信（见源码顶部的反汇编说明）。
 #
 #   wechat_inject   控制台程序  →  wechat_inject.exe
 #       RemoteThread + LoadLibraryW，把上面那个 DLL 注入到指定进程。
