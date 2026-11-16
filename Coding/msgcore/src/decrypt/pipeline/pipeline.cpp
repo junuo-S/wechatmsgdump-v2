@@ -1,23 +1,24 @@
-﻿#include "decrypt/pipeline/pipeline.h"
+#include "decrypt/pipeline/pipeline.h"
 
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QList>
+#include <QHash>
+#include <QRunnable>
 #include <QStandardPaths>
+#include <QThreadPool>
 
 #include <memory>
+#include <mutex>
+#include <optional>
 
 #include "decrypt/decryptor/decryptorfactory.h"
+#include "decrypt/environment/wechatenvironmentlocator.h"
+#include "decrypt/hook/hookcapture.h"
+#include "decrypt/hook/hooktarget.h"
 #include "decrypt/merger/wechatdbmerger.h"
 #include "decrypt/processreader/processreaderfactory.h"
-
-static const QList<WeChatVersion> &CandidateVersions()
-{
-	static const QList<WeChatVersion> s_versions = {WeChatVersion::V39Version, WeChatVersion::V41Version, WeChatVersion::V42Version};
-	return s_versions;
-}
 
 class JSingleKeyProvider final : public IDatabaseKeyProvider
 {
@@ -26,51 +27,103 @@ public:
 	    : m_key(std::move(key))
 	{
 	}
-
 	QByteArray keyFor(const QString &) const override
 	{
 		return m_key;
 	}
-
 	void clear() override
 	{
 		m_key.fill(0);
 		m_key.clear();
+	}
+	~JSingleKeyProvider() override
+	{
+		clear();
 	}
 
 private:
 	QByteArray m_key;
 };
 
-std::optional<WeChatProcessInfo> JPipeline::readEnvironment() const
+class JMultiKeyProvider final : public IDatabaseKeyProvider
 {
-	for (const WeChatVersion version : CandidateVersions())
+public:
+	explicit JMultiKeyProvider(QHash<QString, QByteArray> keys)
+	    : m_keys(std::move(keys))
 	{
-		const std::unique_ptr<IWeChatProcessReader> processReader = JWeChatProcessReaderFactory::createInstance(version);
-		if (!processReader)
-			continue;
-		std::optional<WeChatProcessInfo> processInfo = processReader->read();
-		if (processInfo)
-			return processInfo;
 	}
-	return std::nullopt;
+	QByteArray keyFor(const QString &relativePath) const override
+	{
+		return m_keys.value(relativePath);
+	}
+	void clear() override
+	{
+		for (auto iterator = m_keys.begin(); iterator != m_keys.end(); ++iterator)
+			iterator.value().fill(0);
+		m_keys.clear();
+	}
+	~JMultiKeyProvider() override
+	{
+		clear();
+	}
+
+private:
+	QHash<QString, QByteArray> m_keys;
+};
+
+static QString OutputRootFor(const QString &wxid)
+{
+	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).absoluteFilePath(wxid + QStringLiteral("/decrypted"));
 }
 
-bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const JPipelineCallbacks &callbacks)
+static void WipeCaptureKeys(JHookCaptureResult &capture)
 {
-	if (environment.version != WeChatVersion::V39Version)
+	for (auto iterator = capture.keys.begin(); iterator != capture.keys.end(); ++iterator)
+		iterator.value().fill(0);
+	capture.keys.clear();
+}
+
+static std::shared_ptr<IDatabaseKeyProvider> BuildKeyProvider(JHookCaptureResult &capture)
+{
+	QHash<QString, QByteArray> hexKeys;
+	for (auto iterator = capture.keys.begin(); iterator != capture.keys.end(); ++iterator)
 	{
-		if (callbacks.error)
-			callbacks.error(CoreError::UnsupportedVersion, DecryptStage::DecryptPageStage, QStringLiteral("Only WeChat 3.9 is supported now"));
-		return false;
+		hexKeys.insert(iterator.key(), iterator.value().toHex());
+		iterator.value().fill(0);
 	}
+	capture.keys.clear();
+	return std::make_shared<JMultiKeyProvider>(std::move(hexKeys));
+}
+
+bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks)
+{
+	m_cancelled.store(false);
+	if (environment.version == WeChatVersion::V39Version)
+	{
+		startDecryptV3(environment, callbacks);
+		return true;
+	}
+	if (environment.version == WeChatVersion::V4Version)
+	{
+		QThreadPool::globalInstance()->start(QRunnable::create([this, environment, options, callbacks]() { startDecryptV4(environment, options, callbacks); }));
+		return true;
+	}
+	if (callbacks.error)
+		callbacks.error(CoreError::UnsupportedVersion, DecryptStage::LocateStage, QStringLiteral("Unsupported WeChat version"));
+	return false;
+}
+
+void JPipeline::startDecryptV3(const WeChatProcessInfo &environment, const JPipelineCallbacks &callbacks)
+{
 	const std::unique_ptr<IWeChatProcessReader> processReader = JWeChatProcessReaderFactory::createInstance(environment.version);
 	std::optional<QByteArray> key = processReader ? processReader->readKey() : std::nullopt;
 	if (!key)
 	{
 		if (callbacks.error)
 			callbacks.error(CoreError::KeyUnavailable, DecryptStage::KeyCaptureStage, QStringLiteral("Failed to read the database key"));
-		return false;
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
 	}
 	std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(environment.version);
 	if (!decryptor)
@@ -78,10 +131,80 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const JPipeli
 		key->fill(0);
 		if (callbacks.error)
 			callbacks.error(CoreError::UnsupportedVersion, DecryptStage::DecryptPageStage, QStringLiteral("No database decryptor for this version"));
-		return false;
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
 	}
-	const QString outputRoot =
-	    QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).absoluteFilePath(environment.wxid + QStringLiteral("/decrypted"));
+	QByteArray keyCopy = *key;
+	key->fill(0);
+	auto provider = std::make_shared<JSingleKeyProvider>(std::move(keyCopy));
+	if (!startDecryptor(OutputRootFor(environment.wxid), environment.dataPath, std::move(decryptor), provider, callbacks) && callbacks.error)
+		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
+}
+
+void JPipeline::startDecryptV4(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks)
+{
+	if (callbacks.progress)
+		callbacks.progress(DecryptStage::KeyCaptureStage, 0, 0, QString());
+	const std::optional<JHookTarget> target = JHookTargetResolver::resolve(environment.versionText);
+	if (!target)
+	{
+		const QString versionText = environment.versionText.isEmpty() ? QStringLiteral("unknown") : environment.versionText;
+		if (callbacks.error)
+			callbacks.error(CoreError::UnsupportedVersion, DecryptStage::KeyCaptureStage,
+			                QStringLiteral("No AES offset for WeChat %1. Add this exact version to offsetv4.json.").arg(versionText));
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
+	}
+	JHookCaptureRequest request;
+	request.environment = environment;
+	request.target = *target;
+	request.idleTimeoutMs = static_cast<int>(options.captureTimeoutMs);
+	JHookCaptureCallbacks captureCallbacks;
+	captureCallbacks.cancelled = [this]() { return m_cancelled.load(); };
+	captureCallbacks.progress = [callbacks](int matched, int total)
+	{
+		if (callbacks.progress)
+			callbacks.progress(DecryptStage::KeyCaptureStage, matched, total, QString());
+	};
+	JHookCaptureError captureError;
+	std::optional<JHookCaptureResult> capture = JHookCapture().run(request, captureCallbacks, &captureError);
+	if (!capture)
+	{
+		if (callbacks.error)
+			callbacks.error(captureError.code, DecryptStage::KeyCaptureStage, captureError.message);
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
+	}
+	WeChatProcessInfo current = environment;
+	const std::optional<WeChatProcessInfo> refreshed = JWeChatEnvironmentLocator::locate();
+	if (refreshed && !refreshed->dataPath.isEmpty())
+		current = *refreshed;
+	if (!capture->dataPath.isEmpty())
+		current.dataPath = capture->dataPath;
+	if (current.wxid.isEmpty() && !current.dataPath.isEmpty())
+		current.wxid = QFileInfo(current.dataPath).fileName();
+	std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V4Version);
+	if (!decryptor)
+	{
+		WipeCaptureKeys(*capture);
+		if (callbacks.error)
+			callbacks.error(CoreError::UnsupportedVersion, DecryptStage::DecryptPageStage, QStringLiteral("No database decryptor for this version"));
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
+	}
+	const QString outputRoot = OutputRootFor(current.wxid);
+	auto provider = BuildKeyProvider(*capture);
+	if (!startDecryptor(outputRoot, current.dataPath, std::move(decryptor), provider, callbacks) && callbacks.error)
+		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
+}
+
+bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
+                               std::shared_ptr<IDatabaseKeyProvider> keyProvider, const JPipelineCallbacks &callbacks)
+{
 	QFile::remove(QDir(outputRoot).absoluteFilePath(QStringLiteral("merged_db.db")));
 	decryptor->setCallbacks(
 	    [callbacks](int done, int total, const QString &relativePath)
@@ -95,12 +218,13 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const JPipeli
 			    callbacks.error(CoreError::DecryptFailed, DecryptStage::DecryptPageStage,
 			                    reason.isEmpty() ? relativePath : relativePath + QStringLiteral(": ") + reason);
 	    },
-	    [this, callbacks, outputRoot](int succeeded, int) { finishDecrypt(outputRoot, succeeded, callbacks); });
-	QByteArray keyCopy = *key;
-	key->fill(0);
-	auto keyProvider = std::make_shared<JSingleKeyProvider>(std::move(keyCopy));
-	m_decryptor = std::move(decryptor);
-	const bool started = m_decryptor->start(environment.dataPath, outputRoot, keyProvider);
+	    [this, callbacks, outputRoot](int succeeded, int total) { finishDecrypt(outputRoot, succeeded, total, callbacks); });
+	bool started = false;
+	{
+		std::lock_guard<std::mutex> lock(m_decryptorMutex);
+		m_decryptor = std::move(decryptor);
+		started = m_decryptor->start(dataRoot, outputRoot, std::move(keyProvider));
+	}
 	if (!started && callbacks.error)
 		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
 	return started;
@@ -108,16 +232,18 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const JPipeli
 
 void JPipeline::cancel()
 {
+	m_cancelled.store(true);
+	std::lock_guard<std::mutex> lock(m_decryptorMutex);
 	if (m_decryptor)
 		m_decryptor->cancel();
 }
 
-void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, const JPipelineCallbacks &callbacks)
+void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int total, const JPipelineCallbacks &callbacks)
 {
 	if (succeeded == 0)
 	{
 		if (callbacks.finished)
-			callbacks.finished(DecryptStage::DecryptPageStage, outputRoot);
+			callbacks.finished(DecryptStage::DecryptPageStage, succeeded, total, outputRoot);
 		return;
 	}
 	QStringList decryptedPaths;
@@ -129,12 +255,15 @@ void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, const JP
 			decryptedPaths.append(path);
 	}
 	const QString mergedPath = QDir(outputRoot).absoluteFilePath(QStringLiteral("merged_db.db"));
-	JWeChatDBMerger::merge(decryptedPaths, mergedPath,
-	                       [callbacks](int done, int mergeTotal)
-	                       {
-		                       if (callbacks.progress)
-			                       callbacks.progress(DecryptStage::MergeStage, done, mergeTotal, QString());
-	                       });
+	const JMergeReport mergeReport = JWeChatDBMerger::merge(decryptedPaths, mergedPath,
+	                                                        [callbacks](int done, int mergeTotal)
+	                                                        {
+		                                                        if (callbacks.progress)
+			                                                        callbacks.progress(DecryptStage::MergeStage, done, mergeTotal, QString());
+	                                                        });
+	const bool merged = mergeReport.created && mergeReport.mergedDatabases > 0;
+	if (!merged && callbacks.error)
+		callbacks.error(CoreError::DecryptFailed, DecryptStage::MergeStage, QStringLiteral("Failed to merge databases"));
 	if (callbacks.finished)
-		callbacks.finished(DecryptStage::MergeStage, mergedPath);
+		callbacks.finished(merged ? DecryptStage::MergeStage : DecryptStage::DecryptPageStage, succeeded, total, merged ? mergedPath : outputRoot);
 }

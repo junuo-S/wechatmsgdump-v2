@@ -228,7 +228,7 @@ TEST(WeChatDBDecryptorTest, DecryptsV4SyntheticDatabase)
 	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
 	sourceFile.write(encrypted);
 	sourceFile.close();
-	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V42Version);
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V4Version);
 	ASSERT_NE(decryptor, nullptr);
 	ASSERT_TRUE(decryptor->decryptFile(sourcePath, outputPath, key.toHex()));
 	QFile outputFile(outputPath);

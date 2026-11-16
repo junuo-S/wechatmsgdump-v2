@@ -8,8 +8,7 @@ enum class WeChatVersion : std::uint16_t
 {
 	UnknownVersion = 0,
 	V39Version = 0x0309,
-	V41Version = 0x0401,
-	V42Version = 0x0402
+	V4Version = 0x0400
 };
 
 enum class CoreError : std::uint16_t
@@ -19,19 +18,15 @@ enum class CoreError : std::uint16_t
 	UnsupportedVersion,
 	DataDirNotFound,
 	KeyUnavailable,
-	KeyRejected,
+	HookUnavailable,
 	DecryptFailed,
-	CaptureBlocked,
-	Cancelled,
-	IoError,
-	NotImplemented
+	Cancelled
 };
 
 enum class DecryptStage : std::uint16_t
 {
 	UnknownStage = 0,
 	LocateStage,
-	AccountStage,
 	CatalogStage,
 	KeyCaptureStage,
 	DecryptPageStage,
@@ -40,8 +35,6 @@ enum class DecryptStage : std::uint16_t
 
 struct DecryptOptions
 {
-	bool allowRestart = false;
-	bool decryptWal = true;
 	std::uint32_t captureTimeoutMs = 60000;
 };
 

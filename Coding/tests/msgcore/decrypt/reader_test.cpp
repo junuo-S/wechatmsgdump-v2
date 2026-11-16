@@ -72,8 +72,7 @@ private:
 TEST(WeChatProcessReaderFactoryTest, RegistersVersionReaders)
 {
 	EXPECT_NE(JWeChatProcessReaderFactory::createInstance(WeChatVersion::V39Version), nullptr);
-	EXPECT_NE(JWeChatProcessReaderFactory::createInstance(WeChatVersion::V41Version), nullptr);
-	EXPECT_NE(JWeChatProcessReaderFactory::createInstance(WeChatVersion::V42Version), nullptr);
+	EXPECT_NE(JWeChatProcessReaderFactory::createInstance(WeChatVersion::V4Version), nullptr);
 	EXPECT_EQ(JWeChatProcessReaderFactory::createInstance(WeChatVersion::UnknownVersion), nullptr);
 }
 
@@ -83,7 +82,7 @@ TEST(WeChatProcessReaderTest, ReadsVersion4Environment)
 	                                                               {QStringLiteral("C:\\xwechat_files\\wxid_abc123_1a2b\\db_storage\\message\\message_0.db")});
 	const std::optional<WeChatProcessInfo> info = reader.read();
 	ASSERT_TRUE(info.has_value());
-	EXPECT_EQ(info->version, WeChatVersion::V42Version);
+	EXPECT_EQ(info->version, WeChatVersion::V4Version);
 	EXPECT_EQ(info->versionText, QStringLiteral("4.2.0.9"));
 	EXPECT_EQ(info->installPath, QStringLiteral("C:\\Tencent\\Weixin"));
 	EXPECT_EQ(info->dataPath, QStringLiteral("C:\\xwechat_files\\wxid_abc123_1a2b"));

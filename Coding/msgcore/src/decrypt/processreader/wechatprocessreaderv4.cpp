@@ -18,7 +18,7 @@ static bool IsVersionText(const QString &text)
 		}
 		if (ch == QLatin1Char('.'))
 		{
-			if (!digital)
+			if (!digital || partCount >= 3)
 				return false;
 			++partCount;
 			digital = false;
@@ -26,7 +26,7 @@ static bool IsVersionText(const QString &text)
 		}
 		return false;
 	}
-	return digital && partCount == 3;
+	return digital && partCount >= 2;
 }
 
 static QString FindVersionInPath(const QString &path)
@@ -99,5 +99,4 @@ std::optional<QByteArray> JWeChatProcessReaderV4::readKey(const ProcessCapture &
 	return std::nullopt;
 }
 
-DECLAREFACTORY_PROCESS_READER(WeChatVersion::V41Version, JWeChatProcessReaderV4, JWeChatProcessReaderV4ForV41);
-DECLAREFACTORY_PROCESS_READER(WeChatVersion::V42Version, JWeChatProcessReaderV4, JWeChatProcessReaderV4ForV42);
+DECLAREFACTORY_PROCESS_READER(WeChatVersion::V4Version, JWeChatProcessReaderV4, JWeChatProcessReaderV4ForV4);

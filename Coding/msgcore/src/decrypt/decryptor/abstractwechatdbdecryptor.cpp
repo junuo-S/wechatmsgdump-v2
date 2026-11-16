@@ -34,16 +34,15 @@ public:
 		{
 			const QString outputPath = QDir(context.outputRoot).absoluteFilePath(relativePath);
 			QByteArray key = context.keyProvider ? context.keyProvider->keyFor(relativePath) : QByteArray();
+			const bool hasKey = !key.isEmpty();
 			QString reason;
 			bool decrypted = false;
-			if (key.isEmpty())
-				reason = QStringLiteral("missing database key");
-			else
+			if (hasKey)
 				decrypted = context.owner->decryptFile(m_sourcePath, outputPath, key, &reason);
 			key.fill(0);
 			if (decrypted)
 				context.succeeded.ref();
-			else if (context.error)
+			else if (hasKey && context.error)
 				context.error(relativePath, reason);
 		}
 		const int done = context.completed.fetchAndAddRelaxed(1) + 1;

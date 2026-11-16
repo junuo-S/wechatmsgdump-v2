@@ -80,40 +80,39 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 	QSqlQuery attach(database);
 	if (!attach.exec(QStringLiteral("ATTACH DATABASE %1 AS src").arg(QuoteLiteral(databasePath))))
 		return false;
-	bool succeeded = true;
+	bool merged = false;
 	for (const QString &table : ListTables(database))
 	{
-		if (!MergeTable(database, table))
-			succeeded = false;
+		if (MergeTable(database, table))
+			merged = true;
 	}
 	QSqlQuery detach(database);
 	detach.exec(QStringLiteral("DETACH DATABASE src"));
-	return succeeded;
+	return merged;
 }
 
-bool JWeChatDBMerger::merge(const QStringList &databasePaths, const QString &outputPath, const std::function<void(int, int)> &progress)
+JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QString &outputPath, const std::function<void(int, int)> &progress)
 {
+	JMergeReport report;
 	QDir().mkpath(QFileInfo(outputPath).absolutePath());
 	QFile::remove(outputPath);
 	const QString connectionName = QStringLiteral("wmd_merge_%1").arg(reinterpret_cast<quintptr>(QThread::currentThreadId()));
-	bool succeeded = true;
 	{
 		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
 		database.setDatabaseName(outputPath);
-		if (database.open())
+		report.created = database.open();
+		if (report.created)
 		{
 			for (qsizetype index = 0; index < databasePaths.size(); ++index)
 			{
-				if (!MergeOneDatabase(database, databasePaths.at(index)))
-					succeeded = false;
+				if (MergeOneDatabase(database, databasePaths.at(index)))
+					++report.mergedDatabases;
 				if (progress)
 					progress(static_cast<int>(index + 1), static_cast<int>(databasePaths.size()));
 			}
 			database.close();
 		}
-		else
-			succeeded = false;
 	}
 	QSqlDatabase::removeDatabase(connectionName);
-	return succeeded;
+	return report;
 }

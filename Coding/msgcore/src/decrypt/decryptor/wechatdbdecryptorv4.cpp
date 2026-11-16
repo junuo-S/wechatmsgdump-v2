@@ -2,19 +2,17 @@
 
 #include <openssl/evp.h>
 
+#include <cstring>
+
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 
 #include "decrypt/decryptor/decryptorfactory.h"
+#include "decrypt/decryptor/wechat4page.h"
 
-static constexpr int gs_keySize = 32;
-static constexpr int gs_pageSize = 4096;
-static constexpr int gs_reserveSize = 80;
-static constexpr int gs_ivOffset = gs_pageSize - gs_reserveSize;
 static constexpr const char *const gs_sqliteFileHeaderHex = "53514c69746520666f726d6174203300";
-static constexpr const char *const gs_pageHeaderHex = "1000020250402020";
 
 static QByteArray AesCbcDecrypt(const QByteArray &key, const QByteArray &iv, const QByteArray &cipherText)
 {
@@ -39,26 +37,10 @@ static QByteArray AesCbcDecrypt(const QByteArray &key, const QByteArray &iv, con
 	return plainBytes;
 }
 
-static bool OpenAndMap(const QString &sourcePath, QFile &inputFile, uchar *&mappedData, qint64 &fileSize, QString *errorMessage)
-{
-	if (!QFileInfo::exists(sourcePath) || !inputFile.open(QIODevice::ReadOnly))
-	{
-		if (errorMessage)
-			*errorMessage = QStringLiteral("cannot open source file");
-		return false;
-	}
-	fileSize = inputFile.size();
-	mappedData = inputFile.map(0, fileSize);
-	inputFile.close();
-	if (!mappedData && errorMessage)
-		*errorMessage = QStringLiteral("cannot map source file");
-	return mappedData != nullptr;
-}
-
 static bool DecryptPage(const QByteArray &page, const QByteArray &key, bool firstPage, QByteArray &plainText)
 {
-	const QByteArray cipherText = firstPage ? page.mid(16, gs_ivOffset - 16) : page.left(gs_ivOffset);
-	const QByteArray iv = page.mid(gs_ivOffset, 16);
+	const QByteArray cipherText = firstPage ? page.mid(wechat4page::SaltSize, wechat4page::IvOffset - wechat4page::SaltSize) : page.left(wechat4page::IvOffset);
+	const QByteArray iv = page.mid(wechat4page::IvOffset, wechat4page::IvSize);
 	plainText = AesCbcDecrypt(key, iv, cipherText);
 	return !plainText.isEmpty();
 }
@@ -72,11 +54,14 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	QFile inputFile(sourcePath);
-	uchar *inputFileMapPtr = nullptr;
-	qint64 inputFileSize = 0;
-	if (!OpenAndMap(sourcePath, inputFile, inputFileMapPtr, inputFileSize, errorMessage))
+	if (!inputFile.open(QIODevice::ReadOnly))
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot open source file");
 		return false;
-	if (inputFileSize < gs_pageSize || inputFileSize % gs_pageSize != 0)
+	}
+	const qint64 inputFileSize = inputFile.size();
+	if (inputFileSize < wechat4page::PageSize || inputFileSize % wechat4page::PageSize != 0)
 	{
 		if (errorMessage)
 			*errorMessage = QStringLiteral("invalid database size");
@@ -93,16 +78,23 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	bool written = true;
-	for (int pageIndex = 0; pageIndex < inputFileSize / gs_pageSize && written; ++pageIndex)
+	for (qint64 pageIndex = 0; pageIndex < inputFileSize / wechat4page::PageSize && written; ++pageIndex)
 	{
-		const QByteArray page = QByteArray::fromRawData(reinterpret_cast<const char *>(inputFileMapPtr + pageIndex * gs_pageSize), gs_pageSize);
+		const QByteArray page = inputFile.read(wechat4page::PageSize);
+		if (page.size() != wechat4page::PageSize)
+		{
+			written = false;
+			if (errorMessage)
+				*errorMessage = QStringLiteral("cannot read source page");
+			break;
+		}
 		QByteArray plainText;
 		written = DecryptPage(page, keyBytes, pageIndex == 0, plainText);
 		if (!written)
 			break;
 		if (pageIndex == 0)
 		{
-			if (plainText.left(8) != QByteArray::fromHex(gs_pageHeaderHex))
+			if (std::memcmp(plainText.constData(), wechat4page::Header, sizeof(wechat4page::Header)) != 0)
 			{
 				written = false;
 				if (errorMessage)
@@ -111,15 +103,18 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 			}
 			outputFile.write(QByteArray::fromHex(gs_sqliteFileHeaderHex));
 		}
-		outputFile.write(plainText);
-		outputFile.write(QByteArray(gs_reserveSize, 0));
+		if (outputFile.write(plainText) != plainText.size() || outputFile.write(QByteArray(wechat4page::ReserveSize, 0)) != wechat4page::ReserveSize)
+		{
+			written = false;
+			if (errorMessage)
+				*errorMessage = QStringLiteral("cannot write output file");
+			break;
+		}
 	}
 	outputFile.close();
+	inputFile.close();
 	keyBytes.fill(0);
-	if (!written && errorMessage && errorMessage->isEmpty())
-		*errorMessage = QStringLiteral("cannot write output file");
 	return written;
 }
 
-DECLAREFACTORY_DB_DECRYPTOR(WeChatVersion::V41Version, JWeChatDBDecryptorV4, JWeChatDBDecryptorV4ForV41);
-DECLAREFACTORY_DB_DECRYPTOR(WeChatVersion::V42Version, JWeChatDBDecryptorV4, JWeChatDBDecryptorV4ForV42);
+DECLAREFACTORY_DB_DECRYPTOR(WeChatVersion::V4Version, JWeChatDBDecryptorV4, JWeChatDBDecryptorV4);

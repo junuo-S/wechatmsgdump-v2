@@ -1,8 +1,5 @@
 ﻿#pragma once
 
-#include <memory>
-#include <optional>
-
 #include <QAtomicInt>
 
 #include "base/com_base.h"
@@ -20,6 +17,9 @@ public:
 	INTERFACE_ENTRY(IJCoreSubject)
 	END_INTERFACE_MAP()
 
+	JWeChatDBDecryptManager() = default;
+	~JWeChatDBDecryptManager() override = default;
+
 	STDMETHODIMP_(bool) startReadWeChatProcess() override;
 	STDMETHODIMP_(bool) startDecryptDataBase(const DecryptOptions &options) override;
 	STDMETHODIMP_(void) cancel() override;
@@ -28,9 +28,10 @@ public:
 
 private:
 	JPipelineCallbacks createCallbacks();
+	void notifyAccount(const WeChatProcessInfo &environment);
+	void notifyError(CoreError code, DecryptStage stage, const QString &message);
 
 	JPipeline m_pipeline;
 	JEventHub m_eventHub;
-	std::optional<WeChatProcessInfo> m_environment;
 	QAtomicInt m_running{0};
 };

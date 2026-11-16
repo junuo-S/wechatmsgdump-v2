@@ -1,5 +1,7 @@
-﻿<RCC>
+<RCC>
     <qresource prefix="/configs">
+        <file>capture.json</file>
         <file>offsetv3.json</file>
+        <file>offsetv4.json</file>
     </qresource>
 </RCC>

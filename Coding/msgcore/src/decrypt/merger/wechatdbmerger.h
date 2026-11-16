@@ -5,8 +5,14 @@
 
 #include <functional>
 
+struct JMergeReport
+{
+	bool created = false;
+	int mergedDatabases = 0;
+};
+
 class JWeChatDBMerger
 {
 public:
-	static bool merge(const QStringList &databasePaths, const QString &outputPath, const std::function<void(int, int)> &progress);
+	static JMergeReport merge(const QStringList &databasePaths, const QString &outputPath, const std::function<void(int, int)> &progress);
 };
