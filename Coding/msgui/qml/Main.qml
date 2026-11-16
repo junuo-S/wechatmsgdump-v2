@@ -1,4 +1,4 @@
-﻿import QtQuick
+import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -279,7 +279,7 @@ ApplicationWindow {
             Label {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: 520
-                text: window.resultVisible ? (window.resultSuccess ? qsTr("Decryption succeeded") : window.resultMessage) : qsTr("Detect the running WeChat and prepare for decryption")
+                text: window.resultVisible ? window.resultMessage : qsTr("Detect the running WeChat and prepare for decryption")
                 font.pixelSize: 13
                 color: window.resultVisible ? (window.resultSuccess ? "#2E7D5B" : "#B23A55") : "#9C8AA5"
                 wrapMode: Text.Wrap
@@ -507,7 +507,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.maximumWidth: 860
             implicitHeight: restartHint.implicitHeight + 24
-            visible: window.needsRestart && core.environmentReady
+            visible: !core.busy && (!core.environmentReady || window.needsRestart)
             radius: 14
             color: "#FFF8EC"
             border.color: "#F7D9A8"
@@ -522,7 +522,7 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 color: "#B07A2A"
                 font.pixelSize: 13
-                text: qsTr("WeChat 4.x detected. Restart WeChat, sign in again, then click Start decryption.")
+                text: core.environmentReady ? qsTr("WeChat 4.x detected. Restart WeChat and stay on the login page; click Start decryption before signing in.") : qsTr("WeChat not detected. Start WeChat 4.x and stay on the login page.")
             }
         }
 
@@ -530,8 +530,8 @@ ApplicationWindow {
 
     CoreClient {
         id: core
-        onSucceeded: function (outputPath) {
-            window.resultMessage = ""
+        onSucceeded: function (outputPath, done, total) {
+            window.resultMessage = qsTr("Decryption succeeded %1/%2").arg(done).arg(total)
             window.resultSuccess = true
             window.resultVisible = true
         }

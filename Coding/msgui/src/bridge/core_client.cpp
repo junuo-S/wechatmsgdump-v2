@@ -10,12 +10,12 @@ JCoreClient::JCoreClient(QObject *parent)
 	ComPtr<IJCoreEntry> entry(GetCoreEntry());
 	if (!entry)
 		return;
-	m_application = entry->getCoreApplication();
-	if (!m_application)
+	const ComPtr<IJCoreApplication> application = entry->getCoreApplication();
+	if (!application)
 		return;
-	const char *versionText = m_application->getVersion();
+	const char *versionText = application->getVersion();
 	m_version = versionText ? QString::fromUtf8(versionText) : QString();
-	m_manager = m_application->getDecryptManager();
+	m_manager = application->getDecryptManager();
 	if (m_manager)
 		m_manager->attachObserver(this);
 }
@@ -76,44 +76,37 @@ QString JCoreClient::stageText() const
 	return m_stageText;
 }
 
-QString JCoreClient::outputPath() const
-{
-	return m_outputPath;
-}
-
 bool JCoreClient::readWeChatProcess()
 {
 	if (!m_manager)
 	{
-		emit eventReceived(tr("Core manager is not available"));
+		emit failed(tr("Core manager is not available"));
 		return false;
 	}
 	if (m_busy)
 		return false;
 	m_busy = true;
 	emit busyChanged();
-	const bool started = m_manager->startReadWeChatProcess();
+	const bool detected = m_manager->startReadWeChatProcess();
 	m_busy = false;
 	emit busyChanged();
-	emit eventReceived(started ? tr("WeChat environment detected") : tr("Failed to read WeChat environment"));
-	return started;
+	return detected;
 }
 
 bool JCoreClient::startDecrypt()
 {
 	if (!m_manager)
 	{
-		emit eventReceived(tr("Core manager is not available"));
+		emit failed(tr("Core manager is not available"));
 		return false;
 	}
 	if (!environmentReady())
 	{
-		emit eventReceived(tr("Please detect the WeChat environment first"));
+		emit failed(tr("Please detect the WeChat environment first"));
 		return false;
 	}
 	m_progress = 0.0;
 	m_stageText = tr("Starting decryption");
-	m_outputPath.clear();
 	emit stageChanged();
 	m_busy = true;
 	emit busyChanged();
@@ -131,7 +124,6 @@ void JCoreClient::cancelDecrypt()
 	if (!m_manager)
 		return;
 	m_manager->cancel();
-	emit eventReceived(tr("Cancellation requested"));
 }
 
 void JCoreClient::applyAccount(const AccountInfo &account)
@@ -144,18 +136,23 @@ void JCoreClient::applyAccount(const AccountInfo &account)
 	emit environmentChanged();
 }
 
-void JCoreClient::applyStage(int stage, int subType, int done, int total, const QString &message)
+void JCoreClient::applyStage(DecryptStage stage, StageSubType subType, int done, int total, const QString &)
 {
-	m_progress = total > 0 ? static_cast<double>(done) / static_cast<double>(total) : 0.0;
-	if (stage == static_cast<int>(DecryptStage::MergeStage))
-		m_stageText = tr("Merging databases");
+	if (stage == DecryptStage::KeyCaptureStage)
+	{
+		m_progress = total > 0 ? static_cast<double>(done) / static_cast<double>(total) : 0.0;
+		m_stageText = total > 0 ? tr("Capturing database keys %1/%2").arg(done).arg(total) : tr("Waiting for WeChat sign-in");
+	}
 	else
-		m_stageText = tr("Decrypting databases");
-	if (subType == static_cast<int>(StageSubType::EndSubType))
+	{
+		m_progress = total > 0 ? static_cast<double>(done) / static_cast<double>(total) : 0.0;
+		m_stageText = stage == DecryptStage::MergeStage ? tr("Merging databases %1/%2").arg(done).arg(total)
+		                                               : tr("Decrypting databases %1/%2").arg(done).arg(total);
+	}
+	if (subType == StageSubType::EndSubType)
 	{
 		m_busy = false;
-		m_progress = 1.0;
-		m_outputPath = message;
+		m_progress = done > 0 ? 1.0 : 0.0;
 		emit busyChanged();
 	}
 	emit stageChanged();
@@ -165,25 +162,23 @@ bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 {
 	if (!event)
 		return false;
-	QString summary;
 	switch (event->Type())
 	{
 	case EventType::StageEvent:
 	{
 		const auto *stageEvent = static_cast<const JStageEvent *>(event);
-		const int stage = static_cast<int>(stageEvent->stage);
-		const int subType = static_cast<int>(stageEvent->subType);
+		const DecryptStage stage = stageEvent->stage;
+		const StageSubType subType = stageEvent->subType;
 		const int done = static_cast<int>(stageEvent->done);
 		const int total = static_cast<int>(stageEvent->total);
 		const QString message = stageEvent->message;
 		QMetaObject::invokeMethod(
 		    this, [this, stage, subType, done, total, message]() { applyStage(stage, subType, done, total, message); }, Qt::QueuedConnection);
-		if (subType == static_cast<int>(StageSubType::EndSubType) && stage == static_cast<int>(DecryptStage::MergeStage))
+		if (subType == StageSubType::EndSubType && stage == DecryptStage::MergeStage)
 		{
 			const QString outputPath = message;
-			QMetaObject::invokeMethod(this, [this, outputPath]() { emit succeeded(outputPath); }, Qt::QueuedConnection);
+			QMetaObject::invokeMethod(this, [this, outputPath, done, total]() { emit succeeded(outputPath, done, total); }, Qt::QueuedConnection);
 		}
-		summary = tr("Stage %1, %2/%3").arg(stage).arg(done).arg(total);
 		break;
 	}
 	case EventType::AccountEvent:
@@ -191,7 +186,6 @@ bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 		const auto *accountEvent = static_cast<const JAccountEvent *>(event);
 		const AccountInfo account = accountEvent->account;
 		QMetaObject::invokeMethod(this, [this, account]() { applyAccount(account); }, Qt::QueuedConnection);
-		summary = tr("Account %1, version %2").arg(account.wxid).arg(account.versionText);
 		break;
 	}
 	case EventType::ErrorEvent:
@@ -199,13 +193,10 @@ bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 		const auto *errorEvent = static_cast<const JErrorEvent *>(event);
 		const QString message = errorEvent->message;
 		QMetaObject::invokeMethod(this, [this, message]() { emit failed(message); }, Qt::QueuedConnection);
-		summary = tr("Error %1: %2").arg(static_cast<int>(errorEvent->code)).arg(errorEvent->message);
 		break;
 	}
 	default:
-		summary = tr("Event type %1").arg(static_cast<int>(event->Type()));
 		break;
 	}
-	QMetaObject::invokeMethod(this, [this, summary]() { emit eventReceived(summary); }, Qt::QueuedConnection);
 	return false;
 }
