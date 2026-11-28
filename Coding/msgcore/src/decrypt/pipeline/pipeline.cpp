@@ -1,8 +1,6 @@
 #include "decrypt/pipeline/pipeline.h"
 
 #include <QDir>
-#include <QDirIterator>
-#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QRunnable>
@@ -16,7 +14,6 @@
 #include "decrypt/decryptor/decryptorfactory.h"
 #include "decrypt/environment/wechatenvironmentlocator.h"
 #include "decrypt/hook/hookcapture.h"
-#include "decrypt/hook/hooktarget.h"
 #include "decrypt/merger/wechatdbmerger.h"
 #include "decrypt/processreader/processreaderfactory.h"
 
@@ -146,20 +143,8 @@ void JPipeline::startDecryptV4(const WeChatProcessInfo &environment, const Decry
 {
 	if (callbacks.progress)
 		callbacks.progress(DecryptStage::KeyCaptureStage, 0, 0, QString());
-	const std::optional<JHookTarget> target = JHookTargetResolver::resolve(environment.versionText);
-	if (!target)
-	{
-		const QString versionText = environment.versionText.isEmpty() ? QStringLiteral("unknown") : environment.versionText;
-		if (callbacks.error)
-			callbacks.error(CoreError::UnsupportedVersion, DecryptStage::KeyCaptureStage,
-			                QStringLiteral("No AES offset for WeChat %1. Add this exact version to offsetv4.json.").arg(versionText));
-		if (callbacks.finished)
-			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
-		return;
-	}
 	JHookCaptureRequest request;
 	request.environment = environment;
-	request.target = *target;
 	request.idleTimeoutMs = static_cast<int>(options.captureTimeoutMs);
 	JHookCaptureCallbacks captureCallbacks;
 	captureCallbacks.cancelled = [this]() { return m_cancelled.load(); };
@@ -205,7 +190,6 @@ void JPipeline::startDecryptV4(const WeChatProcessInfo &environment, const Decry
 bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
                                std::shared_ptr<IDatabaseKeyProvider> keyProvider, const JPipelineCallbacks &callbacks)
 {
-	QFile::remove(QDir(outputRoot).absoluteFilePath(QStringLiteral("merged_db.db")));
 	decryptor->setCallbacks(
 	    [callbacks](int done, int total, const QString &relativePath)
 	    {
@@ -218,7 +202,10 @@ bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoo
 			    callbacks.error(CoreError::DecryptFailed, DecryptStage::DecryptPageStage,
 			                    reason.isEmpty() ? relativePath : relativePath + QStringLiteral(": ") + reason);
 	    },
-	    [this, callbacks, outputRoot](int succeeded, int total) { finishDecrypt(outputRoot, succeeded, total, callbacks); });
+	    [this, callbacks, outputRoot](int succeeded, int total, const QStringList &outputs)
+	    {
+		    finishDecrypt(outputRoot, succeeded, total, outputs, callbacks);
+	    });
 	bool started = false;
 	{
 		std::lock_guard<std::mutex> lock(m_decryptorMutex);
@@ -238,24 +225,18 @@ void JPipeline::cancel()
 		m_decryptor->cancel();
 }
 
-void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int total, const JPipelineCallbacks &callbacks)
+void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int total, const QStringList &outputs, const JPipelineCallbacks &callbacks)
 {
-	if (succeeded == 0)
+	if (succeeded == 0 || outputs.isEmpty())
 	{
+		if (callbacks.error)
+			callbacks.error(CoreError::DecryptFailed, DecryptStage::DecryptPageStage, QStringLiteral("No database was decrypted"));
 		if (callbacks.finished)
 			callbacks.finished(DecryptStage::DecryptPageStage, succeeded, total, outputRoot);
 		return;
 	}
-	QStringList decryptedPaths;
-	QDirIterator iterator(outputRoot, QStringList{QStringLiteral("*.db")}, QDir::Files, QDirIterator::Subdirectories);
-	while (iterator.hasNext())
-	{
-		const QString path = iterator.next();
-		if (QFileInfo(path).fileName().compare(QStringLiteral("merged_db.db"), Qt::CaseInsensitive) != 0)
-			decryptedPaths.append(path);
-	}
 	const QString mergedPath = QDir(outputRoot).absoluteFilePath(QStringLiteral("merged_db.db"));
-	const JMergeReport mergeReport = JWeChatDBMerger::merge(decryptedPaths, mergedPath,
+	const JMergeReport mergeReport = JWeChatDBMerger::merge(outputs, mergedPath,
 	                                                        [callbacks](int done, int mergeTotal)
 	                                                        {
 		                                                        if (callbacks.progress)

@@ -2,8 +2,6 @@
 
 #include <cstring>
 
-#include "keysink.h"
-
 static constexpr std::uint8_t kStubCode[] = {
     0x48, 0x83, 0xEC, 0x38, 0x48, 0x89, 0x4C, 0x24, 0x20, 0x48, 0x89, 0x54, 0x24, 0x28, 0x4C, 0x89, 0x44, 0x24, 0x30, 0xFF, 0x15, 0x1F, 0x00, 0x00, 0x00,
     0x48, 0x8B, 0x4C, 0x24, 0x20, 0x48, 0x8B, 0x54, 0x24, 0x28, 0x4C, 0x8B, 0x44, 0x24, 0x30, 0x48, 0x83, 0xC4, 0x38, 0xFF, 0x25, 0x0E, 0x00, 0x00, 0x00,
@@ -29,12 +27,13 @@ void __cdecl JAesHook::onEnter(const unsigned char *userKey, int bits, void *aes
 	JAesHook &hook = instance();
 	if (bits != 256 || userKey == nullptr || !hook.m_capturing.load(std::memory_order_acquire))
 		return;
-	JKeySink *sink = hook.m_sink.load(std::memory_order_acquire);
-	if (sink == nullptr)
+	const KeyCallback callback = hook.m_callback.load(std::memory_order_acquire);
+	if (callback == nullptr)
 		return;
+	void *context = hook.m_context.load(std::memory_order_acquire);
 	hook.m_active.fetch_add(1, std::memory_order_acq_rel);
 	if (hook.m_capturing.load(std::memory_order_acquire))
-		sink->append(userKey);
+		callback(context, userKey);
 	hook.m_active.fetch_sub(1, std::memory_order_acq_rel);
 }
 
@@ -49,15 +48,16 @@ void JAesHook::waitForIdle()
 		Sleep(1);
 }
 
-bool JAesHook::install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, JKeySink *sink, std::string &error)
+bool JAesHook::install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, KeyCallback callback, void *context, std::string &error)
 {
-	if (sink == nullptr)
+	if (callback == nullptr || context == nullptr)
 	{
-		error = "key sink is not available";
+		error = "key callback is not available";
 		return false;
 	}
 	std::lock_guard<std::mutex> lock(m_mutex);
-	m_sink.store(sink, std::memory_order_release);
+	m_callback.store(callback, std::memory_order_release);
+	m_context.store(context, std::memory_order_release);
 	if (m_installed.load(std::memory_order_acquire))
 	{
 		if (entryPatched())

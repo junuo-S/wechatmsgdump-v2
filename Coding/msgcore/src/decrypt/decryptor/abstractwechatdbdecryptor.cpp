@@ -1,14 +1,17 @@
 #include "decrypt/decryptor/abstractwechatdbdecryptor.h"
-#include <QAtomicInt>
+
+#include <atomic>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QRunnable>
+#include <QSet>
+
 struct AbstractWeChatDBDecryptor::Context
 {
-	QAtomicInt completed;
-	QAtomicInt succeeded;
-	QAtomicInt cancelled;
+	std::atomic<int> completed{0};
+	std::atomic<int> succeeded{0};
+	std::atomic<bool> cancelled{false};
 	int total = 0;
 	QString dataRoot;
 	QString outputRoot;
@@ -17,37 +20,44 @@ struct AbstractWeChatDBDecryptor::Context
 	DatabaseErrorCallback error;
 	DatabaseFinishedCallback finished;
 	AbstractWeChatDBDecryptor *owner = nullptr;
+	QStringList outputs;
 };
+
 class AbstractWeChatDBDecryptor::DecryptTask : public QRunnable
 {
 public:
-	DecryptTask(const QSharedPointer<Context> &context, const QString &sourcePath)
+	DecryptTask(const QSharedPointer<Context> &context, const QString &sourcePath, const QString &outputPath, const QString &relativePath)
 	    : m_context(context)
 	    , m_sourcePath(sourcePath)
+	    , m_outputPath(outputPath)
+	    , m_relativePath(relativePath)
 	{
 	}
 	void run() override
 	{
 		Context &context = *m_context;
-		const QString relativePath = QDir(context.dataRoot).relativeFilePath(m_sourcePath);
-		if (context.cancelled.loadRelaxed() == 0)
+		bool decrypted = false;
+		QByteArray key;
+		if (!context.cancelled.load())
 		{
-			const QString outputPath = QDir(context.outputRoot).absoluteFilePath(relativePath);
-			QByteArray key = context.keyProvider ? context.keyProvider->keyFor(relativePath) : QByteArray();
-			const bool hasKey = !key.isEmpty();
-			QString reason;
-			bool decrypted = false;
-			if (hasKey)
-				decrypted = context.owner->decryptFile(m_sourcePath, outputPath, key, &reason);
+			key = context.keyProvider ? context.keyProvider->keyFor(m_relativePath) : QByteArray();
+			if (!key.isEmpty())
+			{
+				QString reason;
+				decrypted = context.owner->decryptFile(m_sourcePath, m_outputPath, key, &reason);
+				if (!decrypted && context.error)
+					context.error(m_relativePath, reason);
+			}
 			key.fill(0);
-			if (decrypted)
-				context.succeeded.ref();
-			else if (hasKey && context.error)
-				context.error(relativePath, reason);
 		}
-		const int done = context.completed.fetchAndAddRelaxed(1) + 1;
+		if (decrypted)
+		{
+			context.outputs.append(m_outputPath);
+			context.succeeded.fetch_add(1);
+		}
+		const int done = context.completed.fetch_add(1, std::memory_order_acq_rel) + 1;
 		if (context.progress)
-			context.progress(done, context.total, relativePath);
+			context.progress(done, context.total, m_relativePath);
 		if (done != context.total)
 			return;
 		if (context.keyProvider)
@@ -56,19 +66,30 @@ public:
 			context.keyProvider.reset();
 		}
 		if (context.finished)
-			context.finished(context.succeeded.loadRelaxed(), context.total);
+			context.finished(context.succeeded.load(), context.total, context.outputs);
 	}
 
 private:
 	QSharedPointer<Context> m_context;
 	QString m_sourcePath;
+	QString m_outputPath;
+	QString m_relativePath;
 };
+
+struct PlannedDatabase
+{
+	QString sourcePath;
+	QString outputPath;
+	QString relativePath;
+};
+
 void AbstractWeChatDBDecryptor::setCallbacks(DatabaseProgressCallback progress, DatabaseErrorCallback error, DatabaseFinishedCallback finished)
 {
 	m_progress = std::move(progress);
 	m_error = std::move(error);
 	m_finished = std::move(finished);
 }
+
 bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider)
 {
 	QStringList databasePaths;
@@ -77,8 +98,32 @@ bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &ou
 		databasePaths.append(iterator.next());
 	if (databasePaths.isEmpty())
 		return false;
+	databasePaths.sort();
+	const QDir dataDirectory(dataRoot);
+	QList<PlannedDatabase> plan;
+	QSet<QString> preparedDirectories;
+	for (const QString &databasePath : databasePaths)
+	{
+		const QString relativePath = dataDirectory.relativeFilePath(databasePath);
+		const QString outputPath = QDir(outputRoot).absoluteFilePath(relativePath);
+		if (QDir::isAbsolutePath(relativePath) || QDir::cleanPath(outputPath).compare(QDir::cleanPath(databasePath), Qt::CaseInsensitive) == 0)
+		{
+			if (m_error)
+				m_error(relativePath, QStringLiteral("refused to overwrite the source database"));
+			continue;
+		}
+		const QString directory = QFileInfo(outputPath).absolutePath();
+		if (!preparedDirectories.contains(directory))
+		{
+			QDir().mkpath(directory);
+			preparedDirectories.insert(directory);
+		}
+		plan.append(PlannedDatabase{databasePath, outputPath, relativePath});
+	}
+	if (plan.isEmpty())
+		return false;
 	QSharedPointer<Context> context = QSharedPointer<Context>::create();
-	context->total = static_cast<int>(databasePaths.size());
+	context->total = static_cast<int>(plan.size());
 	context->dataRoot = dataRoot;
 	context->outputRoot = outputRoot;
 	context->keyProvider = std::move(keyProvider);
@@ -87,13 +132,14 @@ bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &ou
 	context->finished = m_finished;
 	context->owner = this;
 	m_context = context;
-	m_threadPool.setMaxThreadCount(qMin(4, static_cast<int>(databasePaths.size())));
-	for (const QString &databasePath : databasePaths)
-		m_threadPool.start(new DecryptTask(context, databasePath));
+	m_threadPool.setMaxThreadCount(qMin(4, context->total));
+	for (const PlannedDatabase &database : plan)
+		m_threadPool.start(new DecryptTask(context, database.sourcePath, database.outputPath, database.relativePath));
 	return true;
 }
+
 void AbstractWeChatDBDecryptor::cancel()
 {
 	if (m_context)
-		m_context->cancelled.storeRelaxed(1);
+		m_context->cancelled.store(true);
 }

@@ -5,10 +5,11 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 
 using DatabaseProgressCallback = std::function<void(int done, int total, const QString &relativePath)>;
 using DatabaseErrorCallback = std::function<void(const QString &relativePath, const QString &reason)>;
-using DatabaseFinishedCallback = std::function<void(int succeeded, int total)>;
+using DatabaseFinishedCallback = std::function<void(int succeeded, int total, const QStringList &outputs)>;
 
 class IDatabaseKeyProvider
 {

@@ -1,15 +1,13 @@
 #include "hookservice.h"
 
-#include <chrono>
 #include <vector>
 
 #include "aeshook.h"
-#include "controlsession.h"
-#include "hook_ipc.h"
 
-static constexpr std::chrono::milliseconds kCaptureHardTimeout{180000};
-static constexpr DWORD kPipeRetryMs = 500;
-static constexpr DWORD kUnloadGraceMs = 500;
+static constexpr std::chrono::milliseconds gs_captureTimeout{180000};
+static constexpr DWORD gs_pipeRetryMs = 500;
+static constexpr DWORD gs_unloadGraceMs = 500;
+static constexpr DWORD gs_connectDeadlineMs = 30000;
 
 static std::wstring Utf8ToWide(const std::string &text)
 {
@@ -23,34 +21,74 @@ static std::wstring Utf8ToWide(const std::string &text)
 	return result;
 }
 
-JHookService::JHookService(HMODULE module) : m_module(module), m_hook(JAesHook::instance()), m_timer([this]() { stopCapture(); })
+JHookService::JHookService(HMODULE module)
+    : m_module(module)
+    , m_hook(JAesHook::instance())
 {
+	m_watchdogThread = CreateThread(nullptr, 0, &JHookService::watchdogEntry, this, 0, nullptr);
 }
 
 JHookService::~JHookService()
 {
+	stopWatchdog();
 	stopCapture();
-	m_timer.stop();
-	m_sink.detach();
+	detachJournal();
 }
 
 void JHookService::run()
 {
 	const std::wstring pipeName = hookipc::PipeName(GetCurrentProcessId());
+	const ULONGLONG deadline = GetTickCount64() + gs_connectDeadlineMs;
 	for (;;)
 	{
 		HANDLE pipe = CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-		if (pipe == INVALID_HANDLE_VALUE)
+		if (pipe != INVALID_HANDLE_VALUE)
 		{
-			Sleep(kPipeRetryMs);
+			serve(pipe);
+			CloseHandle(pipe);
+			break;
+		}
+		if (GetTickCount64() >= deadline)
+			unload();
+		Sleep(gs_pipeRetryMs);
+	}
+	stopCapture();
+	unload();
+}
+
+void JHookService::serve(HANDLE pipe)
+{
+	for (;;)
+	{
+		std::vector<std::uint8_t> frame;
+		if (!hookipc::ReadBlockingFrame(pipe, frame))
+			return;
+		hookipc::Reader reader(frame.data(), frame.size());
+		std::string name;
+		hookipc::MessageType type = hookipc::MessageType::Call;
+		std::int32_t sequenceId = 0;
+		if (!reader.message(name, type, sequenceId) || type != hookipc::MessageType::Call)
+			return;
+		if (name == "start")
+		{
+			hookipc::StartRequest request;
+			if (!hookipc::DecodeStartCall(reader, request))
+				return;
+			std::string error;
+			const bool ok = startCapture(request, error);
+			if (!hookipc::WriteBlockingFrame(pipe, hookipc::EncodeStartReply(sequenceId, ok, error)))
+				return;
 			continue;
 		}
+		if (name == "stop")
 		{
-			JControlSession session(pipe, *this);
-			session.serve();
+			if (!hookipc::DecodeStopCall(reader))
+				return;
+			stopCapture();
+			if (!hookipc::WriteBlockingFrame(pipe, hookipc::EncodeStopReply(sequenceId, true)))
+				return;
+			continue;
 		}
-		stopCapture();
-		unload();
 		return;
 	}
 }
@@ -58,7 +96,7 @@ void JHookService::run()
 bool JHookService::startCapture(const hookipc::StartRequest &request, std::string &error)
 {
 	std::lock_guard<std::mutex> lock(m_captureMutex);
-	m_timer.disarm();
+	disarmWatchdog();
 	if (m_capturing)
 		stopCaptureLocked();
 	const std::wstring journalName = Utf8ToWide(request.journalName);
@@ -68,23 +106,23 @@ bool JHookService::startCapture(const hookipc::StartRequest &request, std::strin
 		error = "invalid key journal names";
 		return false;
 	}
-	if (!m_sink.attach(journalName, eventName, error))
+	if (!attachJournal(journalName, eventName, error))
 		return false;
-	if (!m_hook.install(static_cast<std::uint64_t>(request.aesRva), request.prologue, &m_sink, error))
+	if (!m_hook.install(static_cast<std::uint64_t>(request.aesRva), request.prologue, &JHookService::appendKey, this, error))
 	{
-		m_sink.detach();
+		detachJournal();
 		return false;
 	}
 	m_hook.setCapturing(true);
 	m_capturing = true;
-	m_timer.arm(kCaptureHardTimeout);
+	armWatchdog(gs_captureTimeout);
 	return true;
 }
 
 void JHookService::stopCapture()
 {
 	std::lock_guard<std::mutex> lock(m_captureMutex);
-	m_timer.disarm();
+	disarmWatchdog();
 	stopCaptureLocked();
 }
 
@@ -94,15 +132,127 @@ void JHookService::stopCaptureLocked()
 	m_hook.restore();
 	if (!m_capturing)
 		return;
-	m_sink.wipe();
-	m_sink.detach();
+	wipeJournal();
+	detachJournal();
 	m_capturing = false;
+}
+
+void __cdecl JHookService::appendKey(void *context, const std::uint8_t *key)
+{
+	JHookService &service = *static_cast<JHookService *>(context);
+	if (service.m_journal == nullptr || service.m_event == nullptr || key == nullptr)
+		return;
+	hookipc::JournalAppend(service.m_journal, key);
+	SetEvent(service.m_event);
+}
+
+bool JHookService::attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error)
+{
+	detachJournal();
+	HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE | FILE_MAP_READ, FALSE, journalName.c_str());
+	if (mapping == nullptr)
+	{
+		error = "key journal is not available";
+		return false;
+	}
+	void *view = MapViewOfFile(mapping, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, sizeof(hookipc::KeyJournal));
+	CloseHandle(mapping);
+	if (view == nullptr)
+	{
+		error = "key journal view is not available";
+		return false;
+	}
+	HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, eventName.c_str());
+	if (event == nullptr)
+	{
+		UnmapViewOfFile(view);
+		error = "key event is not available";
+		return false;
+	}
+	m_journal = static_cast<hookipc::KeyJournal *>(view);
+	m_event = event;
+	return true;
+}
+
+void JHookService::wipeJournal()
+{
+	if (m_journal != nullptr)
+		SecureZeroMemory(m_journal, sizeof(hookipc::KeyJournal));
+}
+
+void JHookService::detachJournal()
+{
+	if (m_journal != nullptr)
+	{
+		UnmapViewOfFile(m_journal);
+		m_journal = nullptr;
+	}
+	if (m_event != nullptr)
+	{
+		CloseHandle(m_event);
+		m_event = nullptr;
+	}
+}
+
+void JHookService::armWatchdog(std::chrono::milliseconds timeout)
+{
+	std::lock_guard<std::mutex> lock(m_watchdogMutex);
+	m_watchdogArmed = true;
+	m_watchdogDeadline = std::chrono::steady_clock::now() + timeout;
+	m_watchdogCondition.notify_all();
+}
+
+void JHookService::disarmWatchdog()
+{
+	std::lock_guard<std::mutex> lock(m_watchdogMutex);
+	m_watchdogArmed = false;
+	m_watchdogCondition.notify_all();
+}
+
+void JHookService::stopWatchdog()
+{
+	{
+		std::lock_guard<std::mutex> lock(m_watchdogMutex);
+		m_watchdogQuit = true;
+		m_watchdogArmed = false;
+	}
+	m_watchdogCondition.notify_all();
+	if (m_watchdogThread != nullptr)
+	{
+		WaitForSingleObject(m_watchdogThread, INFINITE);
+		CloseHandle(m_watchdogThread);
+		m_watchdogThread = nullptr;
+	}
+}
+
+DWORD WINAPI JHookService::watchdogEntry(void *context)
+{
+	static_cast<JHookService *>(context)->watchdogLoop();
+	return 0;
+}
+
+void JHookService::watchdogLoop()
+{
+	std::unique_lock<std::mutex> lock(m_watchdogMutex);
+	for (;;)
+	{
+		m_watchdogCondition.wait(lock, [this]() { return m_watchdogQuit || m_watchdogArmed; });
+		if (m_watchdogQuit)
+			return;
+		const std::chrono::steady_clock::time_point deadline = m_watchdogDeadline;
+		if (m_watchdogCondition.wait_until(lock, deadline, [this, deadline]() { return m_watchdogQuit || !m_watchdogArmed || m_watchdogDeadline != deadline; }))
+			continue;
+		m_watchdogArmed = false;
+		lock.unlock();
+		stopCapture();
+		lock.lock();
+	}
 }
 
 void JHookService::unload()
 {
-	m_timer.stop();
-	m_sink.detach();
-	Sleep(kUnloadGraceMs);
+	stopWatchdog();
+	detachJournal();
+	Sleep(gs_unloadGraceMs);
 	FreeLibraryAndExitThread(m_module, 0);
 }

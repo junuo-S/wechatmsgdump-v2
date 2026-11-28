@@ -1,4 +1,4 @@
-﻿#include "decrypt/decryptor/wechatdbdecryptorv3.h"
+#include "decrypt/decryptor/wechatdbdecryptorv3.h"
 
 #include <windows.h>
 
@@ -6,16 +6,15 @@
 
 #include <QByteArray>
 #include <QCryptographicHash>
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QMessageAuthenticationCode>
 
 #include "decrypt/decryptor/decryptorfactory.h"
+#include "decrypt/decryptor/pagefile.h"
 
 static constexpr int gs_keySize = 32;
 static constexpr int gs_pageSize = 4096;
-static constexpr const char *const gs_sqliteFileHeaderHex = "53514c69746520666f726d6174203300";
 
 static QByteArray Pbkdf2Hmac(const QByteArray &password, const QByteArray &salt, int iterations, int length)
 {
@@ -25,29 +24,6 @@ static QByteArray Pbkdf2Hmac(const QByteArray &password, const QByteArray &salt,
 	if (result != 1)
 		return QByteArray();
 	return key;
-}
-
-static QByteArray AesCbcDecrypt(const QByteArray &key, const QByteArray &iv, const QByteArray &cipherText)
-{
-	if (cipherText.isEmpty())
-		return QByteArray();
-	EVP_CIPHER_CTX *context = EVP_CIPHER_CTX_new();
-	if (!context)
-		return QByteArray();
-	QByteArray plainBytes(cipherText.length() + 16, 0);
-	int written = 0;
-	int finalWritten = 0;
-	const bool ok = EVP_DecryptInit_ex(context, EVP_aes_256_cbc(), nullptr, reinterpret_cast<const unsigned char *>(key.constData()),
-	                                   reinterpret_cast<const unsigned char *>(iv.constData())) == 1 &&
-	                EVP_CIPHER_CTX_set_padding(context, 0) == 1 &&
-	                EVP_DecryptUpdate(context, reinterpret_cast<unsigned char *>(plainBytes.data()), &written,
-	                                  reinterpret_cast<const unsigned char *>(cipherText.constData()), cipherText.size()) == 1 &&
-	                EVP_DecryptFinal_ex(context, reinterpret_cast<unsigned char *>(plainBytes.data()) + written, &finalWritten) == 1;
-	EVP_CIPHER_CTX_free(context);
-	if (!ok)
-		return QByteArray();
-	plainBytes.resize(written + finalWritten);
-	return plainBytes;
 }
 
 static bool DeriveKeys(const QByteArray &salt, const QByteArray &hexKey, QByteArray &encryptionKey, QByteArray &macKey)
@@ -81,8 +57,8 @@ static bool VerifyFirstPage(const QByteArray &firstPage, const QByteArray &macKe
 static bool WriteDecryptedPage(QFile &output, const QByteArray &page, const QByteArray &encryptionKey, bool firstPage)
 {
 	if (firstPage)
-		output.write(QByteArray::fromHex(gs_sqliteFileHeaderHex));
-	output.write(AesCbcDecrypt(encryptionKey, page.mid(page.size() - 48, 16), page.left(page.size() - 48)));
+		output.write(QByteArray::fromHex(SqliteHeaderHex));
+	output.write(Aes256CbcDecrypt(encryptionKey, page.mid(page.size() - 48, 16), page.left(page.size() - 48)));
 	output.write(page.right(48));
 	return output.error() == QFileDevice::NoError;
 }
@@ -102,6 +78,7 @@ static bool OpenAndMap(const QString &sourcePath, QFile &inputFile, uchar *&mapp
 		*errorMessage = QStringLiteral("cannot map source file");
 	return mappedData != nullptr;
 }
+
 bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString &outputPath, const QByteArray &key, QString *errorMessage) const
 {
 	if (key.length() != 64)
@@ -135,11 +112,10 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	QFile outputFile(outputPath);
-	QDir().mkpath(QFileInfo(outputPath).absoluteDir().absolutePath());
-	if (!outputFile.open(QIODevice::WriteOnly))
+	if (!OpenOutputFile(outputFile, outputPath, errorMessage))
 	{
-		if (errorMessage)
-			*errorMessage = QStringLiteral("cannot create output file");
+		encryptionKey.fill(0);
+		macKey.fill(0);
 		return false;
 	}
 	bool written = WriteDecryptedPage(outputFile, firstPage, encryptionKey, true);
@@ -151,8 +127,12 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 	outputFile.close();
 	encryptionKey.fill(0);
 	macKey.fill(0);
-	if (!written && errorMessage)
-		*errorMessage = QStringLiteral("cannot write output file");
+	if (!written)
+	{
+		QFile::remove(outputPath);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot write output file");
+	}
 	return written;
 }
 

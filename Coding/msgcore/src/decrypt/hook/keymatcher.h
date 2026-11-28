@@ -1,5 +1,7 @@
 #pragma once
 
+#include <openssl/evp.h>
+
 #include <QByteArray>
 #include <QHash>
 #include <QList>
@@ -8,12 +10,10 @@
 
 #include <cstdint>
 
-#include "decrypt/hook/pageprobe.h"
-
 class JDatabaseKeyMatcher
 {
 public:
-	JDatabaseKeyMatcher() = default;
+	JDatabaseKeyMatcher();
 	~JDatabaseKeyMatcher();
 	JDatabaseKeyMatcher(const JDatabaseKeyMatcher &) = delete;
 	JDatabaseKeyMatcher &operator=(const JDatabaseKeyMatcher &) = delete;
@@ -36,12 +36,13 @@ private:
 	};
 	JDatabase *findDatabase(const QString &relativePath);
 	void matchDatabase(JDatabase &database, const QByteArray &key);
+	bool matchesPage(const QByteArray &page, const QByteArray &key);
 
 	QString m_dataPath;
 	QList<JDatabase> m_databases;
 	QList<QByteArray> m_candidates;
 	QSet<QByteArray> m_seenHashes;
 	QHash<QString, QByteArray> m_keys;
-	JPageProbe m_probe;
+	EVP_CIPHER_CTX *m_cipher = nullptr;
 	int m_matchCount = 0;
 };

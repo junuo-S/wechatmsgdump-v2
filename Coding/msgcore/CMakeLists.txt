@@ -17,31 +17,14 @@ junuo_sources(
     src/decrypt/decryptmanager.h
     src/decrypt/environment/wechatenvironmentlocator.cpp
     src/decrypt/environment/wechatenvironmentlocator.h
-    src/decrypt/hook/capturecompletion.cpp
-    src/decrypt/hook/capturecompletion.h
-    src/decrypt/hook/captureconfig.cpp
-    src/decrypt/hook/captureconfig.h
     src/decrypt/hook/capturemonitor.cpp
     src/decrypt/hook/capturemonitor.h
     src/decrypt/hook/hookcapture.cpp
     src/decrypt/hook/hookcapture.h
-    src/decrypt/hook/hookcapturetypes.h
-    src/decrypt/hook/hookchannel.cpp
-    src/decrypt/hook/hookchannel.h
-    src/decrypt/hook/hooktarget.cpp
-    src/decrypt/hook/hooktarget.h
-    src/decrypt/hook/injector.cpp
-    src/decrypt/hook/injector.h
-    src/decrypt/hook/ipcsecurity.cpp
-    src/decrypt/hook/ipcsecurity.h
-    src/decrypt/hook/keyjournalreader.cpp
-    src/decrypt/hook/keyjournalreader.h
+    src/decrypt/hook/hooksession.cpp
+    src/decrypt/hook/hooksession.h
     src/decrypt/hook/keymatcher.cpp
     src/decrypt/hook/keymatcher.h
-    src/decrypt/hook/pageprobe.cpp
-    src/decrypt/hook/pageprobe.h
-    src/decrypt/hook/pipechannel.cpp
-    src/decrypt/hook/pipechannel.h
     src/decrypt/pipeline/pipeline.cpp
     src/decrypt/pipeline/pipeline.h
     src/decrypt/decryptor/abstractwechatdbdecryptor.cpp
@@ -49,6 +32,8 @@ junuo_sources(
     src/decrypt/decryptor/decryptorfactory.cpp
     src/decrypt/decryptor/decryptorfactory.h
     src/decrypt/decryptor/iwechatdbdecryptor.h
+    src/decrypt/decryptor/pagefile.cpp
+    src/decrypt/decryptor/pagefile.h
     src/decrypt/decryptor/wechat4page.h
     src/decrypt/decryptor/wechatdbdecryptorv3.cpp
     src/decrypt/decryptor/wechatdbdecryptorv3.h

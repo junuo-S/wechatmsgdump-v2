@@ -1,32 +1,159 @@
 #include "decrypt/hook/capturemonitor.h"
 
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QUuid>
 #include <QtGlobal>
 
 #include <cstdint>
 #include <optional>
 
 #include "decrypt/environment/wechatenvironmentlocator.h"
-#include "decrypt/hook/keyjournalreader.h"
-#include "hook_ipc.h"
 
 static constexpr DWORD gs_pollIntervalMs = 200;
 static constexpr qint64 gs_discoveryIntervalMs = 2000;
 static constexpr qint64 gs_enumerationIntervalMs = 2000;
 static constexpr int gs_minimumIdleTimeoutMs = 1000;
+static constexpr int gs_maximumSettleMs = 60000;
+static constexpr int gs_maximumMinMatched = 10000;
 
-JCaptureMonitor::JCaptureMonitor(const JCaptureMonitorConfig &config, const JHookCaptureCallbacks &callbacks)
-    : m_config(config)
-    , m_callbacks(callbacks)
-    , m_completion(config.minMatched, config.settleMs)
+JCaptureSettings JCaptureSettings::load(const QString &path)
 {
-	if (!m_config.dataPath.isEmpty())
+	JCaptureSettings settings;
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly))
+		return settings;
+	const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+	const QJsonValue minMatched = root.value(QStringLiteral("minMatched"));
+	if (minMatched.isDouble())
+		settings.minMatched = qBound(1, minMatched.toInt(settings.minMatched), gs_maximumMinMatched);
+	const QJsonValue settleMs = root.value(QStringLiteral("settleMs"));
+	if (settleMs.isDouble())
+		settings.settleMs = qBound(0, settleMs.toInt(settings.settleMs), gs_maximumSettleMs);
+	return settings;
+}
+
+JCaptureSettle::JCaptureSettle(int minMatched, qint64 settleMs)
+    : m_settleMs(qBound<qint64>(qint64(0), settleMs, qint64(gs_maximumSettleMs)))
+    , m_minMatched(qMax(1, minMatched))
+{
+}
+
+bool JCaptureSettle::observe(int matched, int databases, qint64 now)
+{
+	const int minimum = databases > 0 ? qMin(m_minMatched, databases) : m_minMatched;
+	if (matched != m_lastMatched || databases != m_lastDatabases)
 	{
-		m_matcher.setDataPath(m_config.dataPath);
+		m_lastMatched = matched;
+		m_lastDatabases = databases;
+		if (matched >= minimum)
+			m_lastChange = now;
+	}
+	return m_lastMatched >= minimum && m_lastChange > 0 && now - m_lastChange >= m_settleMs;
+}
+
+JCaptureMonitor::JCaptureMonitor(const JCaptureSettings &settings, const QString &dataPath, int idleTimeoutMs)
+    : m_settings(settings)
+    , m_idleTimeoutMs(idleTimeoutMs)
+    , m_settle(settings.minMatched, settings.settleMs)
+{
+	if (!dataPath.isEmpty())
+	{
+		m_matcher.setDataPath(dataPath);
 		m_matcher.refresh();
 	}
 }
 
-bool JCaptureMonitor::run(JKeyJournalReader &journal, HANDLE process, JHookCaptureError &failure)
+JCaptureMonitor::~JCaptureMonitor()
+{
+	wipeJournal();
+	if (m_journal != nullptr)
+	{
+		UnmapViewOfFile(m_journal);
+		m_journal = nullptr;
+	}
+	if (m_mapping != nullptr)
+	{
+		CloseHandle(m_mapping);
+		m_mapping = nullptr;
+	}
+	if (m_event != nullptr)
+	{
+		CloseHandle(m_event);
+		m_event = nullptr;
+	}
+}
+
+bool JCaptureMonitor::openJournal(SECURITY_ATTRIBUTES *attributes, QString *errorMessage)
+{
+	const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+	const QString journal = QStringLiteral("Local\\wechatmsgdump_keys_%1").arg(id);
+	const QString event = QStringLiteral("Local\\wechatmsgdump_keys_event_%1").arg(id);
+	const std::wstring journalName = journal.toStdWString();
+	const std::wstring eventName = event.toStdWString();
+	const auto size = static_cast<DWORD>(sizeof(hookipc::KeyJournal));
+	m_mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, attributes, PAGE_READWRITE, 0, size, journalName.c_str());
+	if (m_mapping == nullptr)
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("Failed to create the key journal (%1)").arg(GetLastError());
+		return false;
+	}
+	m_journal = static_cast<hookipc::KeyJournal *>(MapViewOfFile(m_mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(hookipc::KeyJournal)));
+	if (m_journal == nullptr)
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("Failed to map the key journal (%1)").arg(GetLastError());
+		return false;
+	}
+	SecureZeroMemory(m_journal, sizeof(hookipc::KeyJournal));
+	m_event = CreateEventW(attributes, FALSE, FALSE, eventName.c_str());
+	if (m_event == nullptr)
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("Failed to create the key event (%1)").arg(GetLastError());
+		return false;
+	}
+	ResetEvent(m_event);
+	m_journalName = journal.toUtf8().toStdString();
+	m_eventName = event.toUtf8().toStdString();
+	return true;
+}
+
+const std::string &JCaptureMonitor::journalName() const
+{
+	return m_journalName;
+}
+
+const std::string &JCaptureMonitor::eventName() const
+{
+	return m_eventName;
+}
+
+LONG64 JCaptureMonitor::reserved() const
+{
+	if (m_journal == nullptr)
+		return 0;
+	return hookipc::JournalReserved(m_journal);
+}
+
+bool JCaptureMonitor::readKey(LONG64 index, std::uint8_t *key) const
+{
+	if (m_journal == nullptr)
+		return false;
+	return hookipc::JournalRead(m_journal, index, key);
+}
+
+void JCaptureMonitor::wipeJournal()
+{
+	if (m_journal != nullptr)
+		SecureZeroMemory(m_journal, sizeof(hookipc::KeyJournal));
+}
+
+bool JCaptureMonitor::run(HANDLE process, const std::function<bool()> &cancelled, const std::function<void(int, int)> &progress, CoreError &errorCode,
+                          QString &errorMessage)
 {
 	qint64 lastActivity = static_cast<qint64>(GetTickCount64());
 	qint64 lastDiscovery = 0;
@@ -34,36 +161,36 @@ bool JCaptureMonitor::run(JKeyJournalReader &journal, HANDLE process, JHookCaptu
 	LONG64 readIndex = 0;
 	int lastMatched = -1;
 	int lastDatabases = -1;
-	const DWORD idleTimeout = static_cast<DWORD>(qMax(m_config.idleTimeoutMs, gs_minimumIdleTimeoutMs));
+	const DWORD idleTimeout = static_cast<DWORD>(qMax(m_idleTimeoutMs, gs_minimumIdleTimeoutMs));
 	for (;;)
 	{
-		if (m_callbacks.cancelled && m_callbacks.cancelled())
+		if (cancelled && cancelled())
 		{
-			failure.code = CoreError::Cancelled;
-			failure.message = QStringLiteral("The key capture was cancelled");
+			errorCode = CoreError::Cancelled;
+			errorMessage = QStringLiteral("The key capture was cancelled");
 			return false;
 		}
-		HANDLE handles[2] = {journal.dataEvent(), process};
+		HANDLE handles[2] = {m_event, process};
 		const DWORD handleCount = process != nullptr ? 2u : 1u;
 		const DWORD wait = WaitForMultipleObjects(handleCount, handles, FALSE, gs_pollIntervalMs);
 		if (wait == WAIT_OBJECT_0 + 1)
 		{
-			failure.code = CoreError::ProcessNotFound;
-			failure.message = QStringLiteral("WeChat exited before the key capture finished");
+			errorCode = CoreError::ProcessNotFound;
+			errorMessage = QStringLiteral("WeChat exited before the key capture finished");
 			return false;
 		}
 		if (wait == WAIT_FAILED)
 		{
-			failure.code = CoreError::HookUnavailable;
-			failure.message = QStringLiteral("Failed to wait for the hook module");
+			errorCode = CoreError::HookUnavailable;
+			errorMessage = QStringLiteral("Failed to wait for the hook module");
 			return false;
 		}
 		const qint64 now = static_cast<qint64>(GetTickCount64());
-		const LONG64 reserved = journal.reserved();
-		while (readIndex < reserved && readIndex < static_cast<LONG64>(hookipc::JournalCapacity))
+		const LONG64 count = reserved();
+		while (readIndex < count && readIndex < static_cast<LONG64>(hookipc::JournalCapacity))
 		{
 			std::uint8_t key[hookipc::KeySize]{};
-			if (!journal.read(readIndex, key))
+			if (!readKey(readIndex, key))
 				break;
 			++readIndex;
 			m_matcher.addKey(key);
@@ -89,24 +216,22 @@ bool JCaptureMonitor::run(JKeyJournalReader &journal, HANDLE process, JHookCaptu
 		{
 			lastMatched = m_matcher.matchedCount();
 			lastDatabases = m_matcher.databaseCount();
-			if (m_callbacks.progress)
-				m_callbacks.progress(lastMatched, lastDatabases);
+			if (progress)
+				progress(lastMatched, lastDatabases);
 			if (lastMatched > 0)
 				lastActivity = now;
 		}
-		if (m_completion.observe(m_matcher.matchedCount(), m_matcher.databaseCount(), now))
+		if (m_settle.observe(m_matcher.matchedCount(), m_matcher.databaseCount(), now))
 			return true;
 		if (now - lastActivity >= static_cast<qint64>(idleTimeout))
+		{
+			errorCode = CoreError::KeyUnavailable;
 			return false;
+		}
 	}
 }
 
-bool JCaptureMonitor::hasDataPath() const
-{
-	return m_matcher.hasDataPath();
-}
-
-QString JCaptureMonitor::dataPath() const
+const QString &JCaptureMonitor::dataPath() const
 {
 	return m_matcher.dataPath();
 }

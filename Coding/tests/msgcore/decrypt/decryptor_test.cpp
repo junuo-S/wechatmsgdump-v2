@@ -1,4 +1,4 @@
-﻿#include <gtest/gtest.h>
+#include <gtest/gtest.h>
 #include <openssl/evp.h>
 #include <QAtomicInt>
 #include <QByteArray>
@@ -162,7 +162,7 @@ TEST(WeChatDBDecryptorTest, DecryptsDatabasesWithDifferentKeys)
 	QAtomicInt succeeded(-1);
 	QSemaphore finished;
 	decryptor->setCallbacks([&progressCount](int, int, const QString &) { progressCount.ref(); }, [](const QString &, const QString &) {},
-	                        [&](int done, int total)
+	                        [&](int done, int total, const QStringList &)
 	                        {
 		                        succeeded.storeRelaxed(done);
 		                        finished.release(total);

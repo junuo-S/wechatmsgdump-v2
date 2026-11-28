@@ -3,14 +3,8 @@ junuo_sources(
     ipc.thrift
     src/aeshook.cpp
     src/aeshook.h
-    src/capturetimer.cpp
-    src/capturetimer.h
-    src/controlsession.cpp
-    src/controlsession.h
     src/hookservice.cpp
     src/hookservice.h
-    src/keysink.cpp
-    src/keysink.h
     src/wechathook.cpp
     ../include/hook_ipc.h
 )

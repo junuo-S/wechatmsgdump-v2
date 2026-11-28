@@ -8,18 +8,17 @@
 #include <string>
 #include <vector>
 
-class JKeySink;
-
 class JAesHook
 {
 public:
+	using KeyCallback = void (*)(void *context, const std::uint8_t *key);
 	static JAesHook &instance();
 	~JAesHook();
 	JAesHook(const JAesHook &) = delete;
 	JAesHook &operator=(const JAesHook &) = delete;
-	bool install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, JKeySink *sink, std::string &error);
-	void restore();
+	bool install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, KeyCallback callback, void *context, std::string &error);
 	void setCapturing(bool enabled);
+	void restore();
 
 private:
 	JAesHook() = default;
@@ -31,7 +30,8 @@ private:
 	void waitForIdle();
 
 	std::mutex m_mutex;
-	std::atomic<JKeySink *> m_sink{nullptr};
+	std::atomic<KeyCallback> m_callback{nullptr};
+	std::atomic<void *> m_context{nullptr};
 	std::atomic<bool> m_capturing{false};
 	std::atomic<bool> m_installed{false};
 	std::atomic<int> m_active{0};

@@ -2,11 +2,13 @@
 
 #include <windows.h>
 
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
 #include <mutex>
 #include <string>
 
-#include "capturetimer.h"
-#include "keysink.h"
+#include "hook_ipc.h"
 
 class JAesHook;
 
@@ -18,16 +20,33 @@ public:
 	JHookService(const JHookService &) = delete;
 	JHookService &operator=(const JHookService &) = delete;
 	void run();
-	bool startCapture(const hookipc::StartRequest &request, std::string &error);
-	void stopCapture();
 
 private:
+	static void __cdecl appendKey(void *context, const std::uint8_t *key);
+	static DWORD WINAPI watchdogEntry(void *context);
+	bool startCapture(const hookipc::StartRequest &request, std::string &error);
+	void stopCapture();
 	void stopCaptureLocked();
+	bool attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error);
+	void detachJournal();
+	void wipeJournal();
+	void armWatchdog(std::chrono::milliseconds timeout);
+	void disarmWatchdog();
+	void stopWatchdog();
+	void watchdogLoop();
+	void serve(HANDLE pipe);
 	void unload();
+
 	HMODULE m_module;
-	JKeySink m_sink;
 	JAesHook &m_hook;
-	JCaptureTimer m_timer;
+	hookipc::KeyJournal *m_journal = nullptr;
+	HANDLE m_event = nullptr;
 	std::mutex m_captureMutex;
 	bool m_capturing = false;
+	HANDLE m_watchdogThread = nullptr;
+	std::mutex m_watchdogMutex;
+	std::condition_variable m_watchdogCondition;
+	bool m_watchdogQuit = false;
+	bool m_watchdogArmed = false;
+	std::chrono::steady_clock::time_point m_watchdogDeadline;
 };

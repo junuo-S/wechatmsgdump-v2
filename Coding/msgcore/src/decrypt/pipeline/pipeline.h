@@ -27,7 +27,7 @@ private:
 	void startDecryptV4(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks);
 	bool startDecryptor(const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
 	                    std::shared_ptr<IDatabaseKeyProvider> keyProvider, const JPipelineCallbacks &callbacks);
-	void finishDecrypt(const QString &outputRoot, int succeeded, int total, const JPipelineCallbacks &callbacks);
+	void finishDecrypt(const QString &outputRoot, int succeeded, int total, const QStringList &outputs, const JPipelineCallbacks &callbacks);
 
 	std::shared_ptr<IWeChatDBDecryptor> m_decryptor;
 	std::mutex m_decryptorMutex;
