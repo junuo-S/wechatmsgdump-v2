@@ -12,6 +12,7 @@ static constexpr std::uint8_t kStubCode[] = {
 static constexpr std::size_t kStubEntryOffset = 0x38;
 static constexpr std::size_t kStubTrampolineOffset = 0x40;
 static constexpr std::size_t kStubSize = 0x100;
+static constexpr std::chrono::milliseconds kDrainTimeout{2000};
 
 static_assert(sizeof(kStubCode) <= kStubEntryOffset, "stub code overlaps its target slots");
 
@@ -104,16 +105,25 @@ void __cdecl JAesHook::onEnter(const unsigned char *userKey, int bits, void *aes
 {
 	(void)aesKey;
 	JAesHook &hook = instance();
-	if (bits != 256 || userKey == nullptr || !hook.m_capturing.load(std::memory_order_acquire))
+	if (bits != 256 || userKey == nullptr)
 		return;
 	const KeyCallback callback = hook.m_callback.load(std::memory_order_acquire);
 	if (callback == nullptr)
 		return;
 	void *context = hook.m_context.load(std::memory_order_acquire);
-	hook.m_active.fetch_add(1, std::memory_order_acq_rel);
-	if (hook.m_capturing.load(std::memory_order_acquire))
-		callback(context, userKey);
-	hook.m_active.fetch_sub(1, std::memory_order_acq_rel);
+	{
+		std::lock_guard<std::mutex> lock(hook.m_gateMutex);
+		if (!hook.m_capturing.load(std::memory_order_acquire))
+			return;
+		++hook.m_gateActive;
+	}
+	callback(context, userKey);
+	{
+		std::lock_guard<std::mutex> lock(hook.m_gateMutex);
+		--hook.m_gateActive;
+		if (hook.m_gateActive == 0)
+			hook.m_gateIdle.notify_all();
+	}
 }
 
 void JAesHook::setCapturing(bool enabled)
@@ -121,10 +131,10 @@ void JAesHook::setCapturing(bool enabled)
 	m_capturing.store(enabled, std::memory_order_release);
 }
 
-void JAesHook::waitForIdle()
+bool JAesHook::waitForIdle(std::chrono::milliseconds timeout)
 {
-	for (int attempt = 0; attempt < 200 && m_active.load(std::memory_order_acquire) != 0; ++attempt)
-		Sleep(1);
+	std::unique_lock<std::mutex> lock(m_gateMutex);
+	return m_gateIdle.wait_for(lock, timeout, [this]() { return m_gateActive == 0; });
 }
 
 bool JAesHook::install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, KeyCallback callback, void *context, std::string &error)
@@ -157,7 +167,7 @@ void JAesHook::restore()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
 	m_capturing.store(false, std::memory_order_release);
-	waitForIdle();
+	waitForIdle(kDrainTimeout);
 	if (!m_installed.load(std::memory_order_acquire) || m_target == nullptr)
 		return;
 	if (std::memcmp(m_target, m_saved, sizeof(m_saved)) == 0)

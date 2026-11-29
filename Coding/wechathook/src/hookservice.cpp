@@ -5,6 +5,7 @@
 #include "aeshook.h"
 
 static constexpr std::chrono::milliseconds gs_captureTimeout{180000};
+static constexpr std::chrono::milliseconds gs_drainTimeout{2000};
 static constexpr DWORD gs_pipeRetryMs = 500;
 static constexpr DWORD gs_unloadGraceMs = 500;
 static constexpr DWORD gs_connectDeadlineMs = 30000;
@@ -129,21 +130,25 @@ void JHookService::stopCapture()
 void JHookService::stopCaptureLocked()
 {
 	m_hook.setCapturing(false);
+	const bool idle = m_hook.waitForIdle(gs_drainTimeout);
 	m_hook.restore();
 	if (!m_capturing)
 		return;
-	wipeJournal();
-	detachJournal();
+	if (idle)
+		wipeJournal();
+	detachJournal(idle);
 	m_capturing = false;
 }
 
 void __cdecl JHookService::appendKey(void *context, const std::uint8_t *key)
 {
 	JHookService &service = *static_cast<JHookService *>(context);
-	if (service.m_journal == nullptr || service.m_event == nullptr || key == nullptr)
+	hookipc::KeyJournal *journal = service.m_journal.load(std::memory_order_acquire);
+	HANDLE event = service.m_event.load(std::memory_order_acquire);
+	if (journal == nullptr || event == nullptr || key == nullptr)
 		return;
-	hookipc::JournalAppend(service.m_journal, key);
-	SetEvent(service.m_event);
+	hookipc::JournalAppend(journal, key);
+	SetEvent(event);
 }
 
 bool JHookService::attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error)
@@ -169,29 +174,26 @@ bool JHookService::attachJournal(const std::wstring &journalName, const std::wst
 		error = "key event is not available";
 		return false;
 	}
-	m_journal = static_cast<hookipc::KeyJournal *>(view);
-	m_event = event;
+	m_journal.store(static_cast<hookipc::KeyJournal *>(view), std::memory_order_release);
+	m_event.store(event, std::memory_order_release);
 	return true;
 }
 
 void JHookService::wipeJournal()
 {
-	if (m_journal != nullptr)
-		SecureZeroMemory(m_journal, sizeof(hookipc::KeyJournal));
+	hookipc::KeyJournal *journal = m_journal.load(std::memory_order_acquire);
+	if (journal != nullptr)
+		SecureZeroMemory(journal, sizeof(hookipc::KeyJournal));
 }
 
-void JHookService::detachJournal()
+void JHookService::detachJournal(bool releaseMappings)
 {
-	if (m_journal != nullptr)
-	{
-		UnmapViewOfFile(m_journal);
-		m_journal = nullptr;
-	}
-	if (m_event != nullptr)
-	{
-		CloseHandle(m_event);
-		m_event = nullptr;
-	}
+	hookipc::KeyJournal *journal = m_journal.exchange(nullptr, std::memory_order_acq_rel);
+	if (journal != nullptr && releaseMappings)
+		UnmapViewOfFile(journal);
+	HANDLE event = m_event.exchange(nullptr, std::memory_order_acq_rel);
+	if (event != nullptr && releaseMappings)
+		CloseHandle(event);
 }
 
 void JHookService::armWatchdog(std::chrono::milliseconds timeout)

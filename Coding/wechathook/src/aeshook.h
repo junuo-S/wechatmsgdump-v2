@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -18,6 +20,7 @@ public:
 	JAesHook &operator=(const JAesHook &) = delete;
 	bool install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, KeyCallback callback, void *context, std::string &error);
 	void setCapturing(bool enabled);
+	bool waitForIdle(std::chrono::milliseconds timeout);
 	void restore();
 
 private:
@@ -27,14 +30,15 @@ private:
 	bool buildStub(std::string &error);
 	bool patchEntry(std::string &error);
 	bool entryPatched() const;
-	void waitForIdle();
 
 	std::mutex m_mutex;
 	std::atomic<KeyCallback> m_callback{nullptr};
 	std::atomic<void *> m_context{nullptr};
 	std::atomic<bool> m_capturing{false};
 	std::atomic<bool> m_installed{false};
-	std::atomic<int> m_active{0};
+	std::mutex m_gateMutex;
+	std::condition_variable m_gateIdle;
+	int m_gateActive = 0;
 	BYTE *m_target = nullptr;
 	BYTE m_saved[14]{};
 	BYTE *m_trampoline = nullptr;

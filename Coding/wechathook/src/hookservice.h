@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -28,7 +29,7 @@ private:
 	void stopCapture();
 	void stopCaptureLocked();
 	bool attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error);
-	void detachJournal();
+	void detachJournal(bool releaseMappings = true);
 	void wipeJournal();
 	void armWatchdog(std::chrono::milliseconds timeout);
 	void disarmWatchdog();
@@ -39,8 +40,8 @@ private:
 
 	HMODULE m_module;
 	JAesHook &m_hook;
-	hookipc::KeyJournal *m_journal = nullptr;
-	HANDLE m_event = nullptr;
+	std::atomic<hookipc::KeyJournal *> m_journal{nullptr};
+	std::atomic<HANDLE> m_event{nullptr};
 	std::mutex m_captureMutex;
 	bool m_capturing = false;
 	HANDLE m_watchdogThread = nullptr;
