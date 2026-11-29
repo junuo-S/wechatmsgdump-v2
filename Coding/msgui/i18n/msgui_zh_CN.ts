@@ -83,6 +83,14 @@
         <translation>开始解密</translation>
     </message>
     <message>
+        <source>Start viewing</source>
+        <translation>开始查阅</translation>
+    </message>
+    <message>
+        <source>Re-decrypt</source>
+        <translation>重新解密</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>

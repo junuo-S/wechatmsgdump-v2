@@ -27,6 +27,18 @@ ApplicationWindow {
     property string coreVersion: core.version
     property bool needsRestart: core.versionText.startsWith("4.")
 
+    function startDecryptFlow() {
+        window.resultVisible = false
+        window.resultSuccess = false
+        window.resultMessage = ""
+        window.resultPath = ""
+        core.startDecrypt()
+    }
+
+    function openViewer() {
+        // Viewer entry point reserved for a later change.
+    }
+
     component PillButton: Item {
         id: control
         property string label
@@ -279,9 +291,9 @@ ApplicationWindow {
             Label {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: 520
-                text: window.resultVisible ? window.resultMessage : qsTr("Detect the running WeChat and prepare for decryption")
+                text: qsTr("Detect the running WeChat and prepare for decryption")
                 font.pixelSize: 13
-                color: window.resultVisible ? (window.resultSuccess ? "#2E7D5B" : "#B23A55") : "#9C8AA5"
+                color: "#9C8AA5"
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideMiddle
@@ -436,12 +448,30 @@ ApplicationWindow {
                 Layout.preferredHeight: 46
                 label: qsTr("Start decryption")
                 primary: true
+                visible: !window.resultVisible
                 enabled: core.environmentReady && !core.busy
                 fontSize: 15
-                onClicked: {
-                    window.resultVisible = false
-                    core.startDecrypt()
-                }
+                onClicked: window.startDecryptFlow()
+            }
+
+            PillButton {
+                Layout.preferredWidth: 200
+                Layout.preferredHeight: 46
+                label: qsTr("Start viewing")
+                primary: true
+                visible: !core.busy && window.resultVisible && window.resultSuccess
+                fontSize: 15
+                onClicked: window.openViewer()
+            }
+
+            PillButton {
+                Layout.preferredWidth: 200
+                Layout.preferredHeight: 46
+                label: qsTr("Re-decrypt")
+                primary: true
+                visible: !core.busy && window.resultVisible && !window.resultSuccess
+                fontSize: 15
+                onClicked: window.startDecryptFlow()
             }
 
             PillButton {
@@ -496,10 +526,15 @@ ApplicationWindow {
 
         Label {
             Layout.alignment: Qt.AlignHCenter
-            visible: core.busy
-            text: core.stageText
-            color: "#8B7A95"
+            Layout.maximumWidth: 520
+            visible: core.busy || window.resultVisible
+            text: core.busy ? core.stageText : window.resultMessage
+            color: core.busy ? "#8B7A95" : (window.resultSuccess ? "#2E7D5B" : "#B23A55")
             font.pixelSize: 13
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignHCenter
         }
 
         Rectangle {
@@ -507,7 +542,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.maximumWidth: 860
             implicitHeight: restartHint.implicitHeight + 24
-            visible: !core.busy && (!core.environmentReady || window.needsRestart)
+            visible: !core.busy && !window.resultVisible && (!core.environmentReady || window.needsRestart)
             radius: 14
             color: "#FFF8EC"
             border.color: "#F7D9A8"
@@ -533,11 +568,13 @@ ApplicationWindow {
         onSucceeded: function (outputPath, done, total) {
             window.resultMessage = qsTr("Decryption succeeded %1/%2").arg(done).arg(total)
             window.resultSuccess = true
+            window.resultPath = outputPath
             window.resultVisible = true
         }
         onFailed: function (message) {
             window.resultSuccess = false
             window.resultMessage = message
+            window.resultPath = ""
             window.resultVisible = true
         }
     }

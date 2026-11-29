@@ -135,8 +135,7 @@ void JPipeline::startDecryptV3(const WeChatProcessInfo &environment, const JPipe
 	QByteArray keyCopy = *key;
 	key->fill(0);
 	auto provider = std::make_shared<JSingleKeyProvider>(std::move(keyCopy));
-	if (!startDecryptor(OutputRootFor(environment.wxid), environment.dataPath, std::move(decryptor), provider, callbacks) && callbacks.error)
-		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
+	startDecryptor(OutputRootFor(environment.wxid), environment.dataPath, std::move(decryptor), provider, callbacks);
 }
 
 void JPipeline::startDecryptV4(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks)
@@ -183,8 +182,7 @@ void JPipeline::startDecryptV4(const WeChatProcessInfo &environment, const Decry
 	}
 	const QString outputRoot = OutputRootFor(current.wxid);
 	auto provider = BuildKeyProvider(*capture);
-	if (!startDecryptor(outputRoot, current.dataPath, std::move(decryptor), provider, callbacks) && callbacks.error)
-		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
+	startDecryptor(outputRoot, current.dataPath, std::move(decryptor), provider, callbacks);
 }
 
 bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
@@ -214,6 +212,8 @@ bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoo
 	}
 	if (!started && callbacks.error)
 		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
+	if (!started && callbacks.finished)
+		callbacks.finished(DecryptStage::CatalogStage, 0, 0, QString());
 	return started;
 }
 
