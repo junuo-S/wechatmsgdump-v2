@@ -15,6 +15,21 @@ static std::string toUtf8(const wchar_t *text)
 	return result;
 }
 
+static std::wstring ownDirectory()
+{
+	const DWORD capacity = static_cast<DWORD>(MAX_PATH * 4);
+	std::wstring path(capacity, L'\0');
+	const DWORD length = GetModuleFileNameW(nullptr, path.data(), capacity);
+	if (length == 0 || length >= capacity)
+		return std::wstring();
+	path.resize(static_cast<std::size_t>(length));
+	const std::size_t separator = path.find_last_of(L"\\/");
+	if (separator == std::wstring::npos)
+		return std::wstring();
+	path.resize(separator + 1);
+	return path;
+}
+
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
 	int argumentCount = 0;
@@ -34,7 +49,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	{
 		rawArguments.push_back(argument.data());
 	}
-	HMODULE module = LoadLibraryW(L"msgui.dll");
+	if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS))
+		return 2;
+	const std::wstring directory = ownDirectory();
+	if (directory.empty())
+		return 2;
+	const std::wstring libraryPath = directory + L"msgui.dll";
+	HMODULE module = LoadLibraryExW(libraryPath.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 	if (!module)
 		return 2;
 	using MsgMainExec = int (*)(int, char **);
