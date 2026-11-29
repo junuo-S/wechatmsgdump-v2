@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QRunnable>
 #include <QSet>
 
@@ -20,6 +22,7 @@ struct AbstractWeChatDBDecryptor::Context
 	DatabaseErrorCallback error;
 	DatabaseFinishedCallback finished;
 	AbstractWeChatDBDecryptor *owner = nullptr;
+	QMutex outputsLock;
 	QStringList outputs;
 };
 
@@ -52,7 +55,10 @@ public:
 		}
 		if (decrypted)
 		{
-			context.outputs.append(m_outputPath);
+			{
+				const QMutexLocker locker(&context.outputsLock);
+				context.outputs.append(m_outputPath);
+			}
 			context.succeeded.fetch_add(1);
 		}
 		const int done = context.completed.fetch_add(1, std::memory_order_acq_rel) + 1;
@@ -66,7 +72,14 @@ public:
 			context.keyProvider.reset();
 		}
 		if (context.finished)
-			context.finished(context.succeeded.load(), context.total, context.outputs);
+		{
+			QStringList produced;
+			{
+				const QMutexLocker locker(&context.outputsLock);
+				produced = context.outputs;
+			}
+			context.finished(context.succeeded.load(), context.total, produced);
+		}
 	}
 
 private:
