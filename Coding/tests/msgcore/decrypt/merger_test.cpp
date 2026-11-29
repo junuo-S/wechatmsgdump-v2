@@ -130,6 +130,81 @@ TEST(MergerTest, PreservesSchemaAndDeduplicatesByPrimaryKey)
 	             });
 }
 
+TEST(MergerTest, RollsBackTheWholeSourceDatabaseOnFailure)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString strictPath = directory.filePath(QStringLiteral("strict.db"));
+	const QString brokenPath = directory.filePath(QStringLiteral("broken.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	WithDatabase(strictPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE item (value INTEGER) STRICT")));
+	             });
+	WithDatabase(brokenPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE extra (tag TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE item (value INTEGER)")));
+		             QSqlQuery insert(database);
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO extra (tag) VALUES ('kept')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO item (value) VALUES ('abc')")));
+	             });
+
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{strictPath, brokenPath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_EQ(report.mergedDatabases, 1);
+
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery tables(database);
+		             ASSERT_TRUE(tables.exec(QStringLiteral("SELECT name FROM main.sqlite_master WHERE type='table' AND name='extra'")));
+		             EXPECT_FALSE(tables.next());
+		             QSqlQuery count(database);
+		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.item")));
+		             ASSERT_TRUE(count.next());
+		             EXPECT_EQ(count.value(0).toInt(), 0);
+	             });
+}
+
+TEST(MergerTest, KeepsMergingAfterAFailedAttach)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString firstPath = directory.filePath(QStringLiteral("first.db"));
+	const QString secondPath = directory.filePath(QStringLiteral("second.db"));
+	const QString brokenPath = directory.filePath(QStringLiteral("absent/broken.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}});
+	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}});
+
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, brokenPath, secondPath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_EQ(report.mergedDatabases, 2);
+
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery count(database);
+		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.message")));
+		             ASSERT_TRUE(count.next());
+		             EXPECT_EQ(count.value(0).toInt(), 2);
+		             QSqlQuery attached(database);
+		             ASSERT_TRUE(attached.exec(QStringLiteral("PRAGMA database_list")));
+		             int sources = 0;
+		             while (attached.next())
+		             {
+			             if (attached.value(1).toString() == QStringLiteral("src"))
+				             ++sources;
+		             }
+		             EXPECT_EQ(sources, 0);
+	             });
+}
+
 TEST(MergerTest, ReportsProgressForEverySourceDatabase)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
