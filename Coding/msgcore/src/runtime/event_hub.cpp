@@ -7,30 +7,60 @@ void JEventHub::attach(IJCoreObserver *observer)
 	if (!observer)
 		return;
 	std::lock_guard<std::mutex> lock(m_mutex);
-	if (std::find(m_observers.begin(), m_observers.end(), observer) == m_observers.end())
-		m_observers.push_back(observer);
+	const auto existing = std::find_if(m_slots.begin(), m_slots.end(), [observer](const std::shared_ptr<JSlot> &registration)
+	{
+		return registration->observer == observer;
+	});
+	if (existing != m_slots.end())
+		return;
+	std::shared_ptr<JSlot> registration = std::make_shared<JSlot>();
+	registration->observer = observer;
+	m_slots.push_back(std::move(registration));
 }
 
 void JEventHub::detach(IJCoreObserver *observer)
 {
-	std::lock_guard<std::mutex> lock(m_mutex);
-	auto iterator = std::find(m_observers.begin(), m_observers.end(), observer);
-	if (iterator != m_observers.end())
-		m_observers.erase(iterator);
+	std::shared_ptr<JSlot> target;
+	{
+		std::lock_guard<std::mutex> lock(m_mutex);
+		const auto existing = std::find_if(m_slots.begin(), m_slots.end(), [observer](const std::shared_ptr<JSlot> &registration)
+		{
+			return registration->observer == observer;
+		});
+		if (existing == m_slots.end())
+			return;
+		target = *existing;
+		m_slots.erase(existing);
+	}
+	std::unique_lock<std::mutex> lock(target->mutex);
+	target->removed = true;
+	target->idle.wait(lock, [&target] { return target->active == 0; });
 }
 
 void JEventHub::notify(IJCoreEvent *event)
 {
 	if (!event)
 		return;
-	std::vector<IJCoreObserver *> observers;
+	std::vector<std::shared_ptr<JSlot>> snapshot;
 	{
 		std::lock_guard<std::mutex> lock(m_mutex);
-		observers = m_observers;
+		snapshot = m_slots;
 	}
-	for (IJCoreObserver *observer : observers)
+	for (const std::shared_ptr<JSlot> &registration : snapshot)
 	{
-		if (observer && observer->onCoreEvent(event))
+		{
+			std::unique_lock<std::mutex> lock(registration->mutex);
+			if (registration->removed)
+				continue;
+			++registration->active;
+		}
+		const bool handled = registration->observer->onCoreEvent(event);
+		{
+			std::lock_guard<std::mutex> lock(registration->mutex);
+			--registration->active;
+		}
+		registration->idle.notify_all();
+		if (handled)
 			break;
 	}
 }
