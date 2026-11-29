@@ -52,14 +52,24 @@ static bool TableExists(QSqlDatabase &database, const QString &table)
 	return query.exec() && query.next();
 }
 
+static bool CreateTable(QSqlDatabase &database, const QString &table)
+{
+	QSqlQuery definitionQuery(database);
+	definitionQuery.prepare(QStringLiteral("SELECT sql FROM src.sqlite_master WHERE type='table' AND name = ?"));
+	definitionQuery.addBindValue(table);
+	if (!definitionQuery.exec() || !definitionQuery.next())
+		return false;
+	const QString definition = definitionQuery.value(0).toString();
+	if (definition.isEmpty())
+		return false;
+	QSqlQuery create(database);
+	return create.exec(definition);
+}
+
 static bool MergeTable(QSqlDatabase &database, const QString &table)
 {
-	if (!TableExists(database, table))
-	{
-		QSqlQuery create(database);
-		if (!create.exec(QStringLiteral("CREATE TABLE main.%1 AS SELECT * FROM src.%1 WHERE 0").arg(QuoteIdentifier(table))))
-			return false;
-	}
+	if (!TableExists(database, table) && !CreateTable(database, table))
+		return false;
 	const QStringList mainColumns = ListColumns(database, QStringLiteral("main"), table);
 	const QStringList sourceColumns = ListColumns(database, QStringLiteral("src"), table);
 	QStringList commonColumns;

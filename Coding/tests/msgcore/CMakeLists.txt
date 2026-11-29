@@ -4,6 +4,7 @@ wechatmsgdump_add_module_tests(msgcore
     decrypt/decryptor_test.cpp
     decrypt/hookipc_test.cpp
     decrypt/keymatcher_test.cpp
+    decrypt/merger_test.cpp
     integration/real_decrypt_test.cpp
     decrypt/reader_test.cpp
     entry/com_entry_test.cpp
@@ -16,6 +17,7 @@ wechatmsgdump_add_module_tests(msgcore
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/environment/wechatenvironmentlocator.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/hook/capturemonitor.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/hook/keymatcher.cpp
+    ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/merger/wechatdbmerger.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/processreader/abstractwechatprocessreader.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/processreader/processreaderfactory.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/processreader/wechatprocessreaderv3.cpp
@@ -24,3 +26,5 @@ wechatmsgdump_add_module_tests(msgcore
 target_link_libraries(msgcore_tests PRIVATE version)
 target_link_libraries(msgcore_tests PRIVATE Version)
 target_link_libraries(msgcore_tests PRIVATE OpenSSL::Crypto)
+find_package(Qt6 COMPONENTS Sql REQUIRED)
+target_link_libraries(msgcore_tests PRIVATE Qt6::Sql)

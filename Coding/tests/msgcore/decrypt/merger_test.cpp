@@ -1,0 +1,154 @@
+#include <gtest/gtest.h>
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QList>
+#include <QPair>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QUuid>
+#include <QVariant>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "decrypt/merger/wechatdbmerger.h"
+
+class JMergerTestEnvironment : public ::testing::Environment
+{
+public:
+	void SetUp() override
+	{
+		static int argc = 1;
+		static char applicationName[] = "msgcore_tests";
+		static char *argv[] = {applicationName, nullptr};
+		m_application = std::make_unique<QCoreApplication>(argc, argv);
+	}
+	void TearDown() override
+	{
+		m_application.reset();
+	}
+
+private:
+	std::unique_ptr<QCoreApplication> m_application;
+};
+
+const bool s_mergerEnvironment = ::testing::AddGlobalTestEnvironment(new JMergerTestEnvironment);
+
+namespace
+{
+void WithDatabase(const QString &path, const std::function<void(QSqlDatabase &)> &body)
+{
+	const QString connection = QStringLiteral("merge_test_%1").arg(QUuid::createUuid().toString());
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+		database.setDatabaseName(path);
+		EXPECT_TRUE(database.open()) << database.lastError().text().toStdString();
+		body(database);
+		database.close();
+	}
+	QSqlDatabase::removeDatabase(connection);
+}
+
+void CreateSourceDatabase(const QString &path, const QList<QPair<int, QString>> &rows)
+{
+	WithDatabase(path,
+	             [&rows](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE message (id INTEGER PRIMARY KEY, talker TEXT NOT NULL, score REAL DEFAULT 0.5, payload BLOB)")));
+		             QSqlQuery insert(database);
+		             ASSERT_TRUE(insert.prepare(QStringLiteral("INSERT INTO message (id, talker) VALUES (?, ?)")));
+		             for (const QPair<int, QString> &row : rows)
+		             {
+			             insert.addBindValue(row.first);
+			             insert.addBindValue(row.second);
+			             ASSERT_TRUE(insert.exec()) << insert.lastError().text().toStdString();
+		             }
+	             });
+}
+}
+
+TEST(MergerTest, PreservesSchemaAndDeduplicatesByPrimaryKey)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString firstPath = directory.filePath(QStringLiteral("first.db"));
+	const QString secondPath = directory.filePath(QStringLiteral("second.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}, {2, QStringLiteral("bob")}});
+	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}, {3, QStringLiteral("carol")}});
+
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, secondPath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_EQ(report.mergedDatabases, 2);
+
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery tableInfo(database);
+		             ASSERT_TRUE(tableInfo.exec(QStringLiteral("PRAGMA main.table_info(message)")));
+		             int columns = 0;
+		             int primaryKeyCount = 0;
+		             QString idType;
+		             QString talkerType;
+		             int talkerNotNull = 0;
+		             while (tableInfo.next())
+		             {
+			             ++columns;
+			             const QString name = tableInfo.value(1).toString();
+			             if (name == QStringLiteral("id"))
+			             {
+				             idType = tableInfo.value(2).toString();
+				             primaryKeyCount = tableInfo.value(5).toInt();
+			             }
+			             if (name == QStringLiteral("talker"))
+			             {
+				             talkerType = tableInfo.value(2).toString();
+				             talkerNotNull = tableInfo.value(3).toInt();
+			             }
+		             }
+		             EXPECT_EQ(columns, 4);
+		             EXPECT_EQ(primaryKeyCount, 1);
+		             EXPECT_EQ(talkerNotNull, 1);
+		             EXPECT_EQ(idType, QStringLiteral("INTEGER"));
+		             EXPECT_EQ(talkerType, QStringLiteral("TEXT"));
+
+		             QSqlQuery count(database);
+		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.message")));
+		             ASSERT_TRUE(count.next());
+		             EXPECT_EQ(count.value(0).toInt(), 3);
+
+		             QSqlQuery score(database);
+		             ASSERT_TRUE(score.exec(QStringLiteral("SELECT score FROM main.message WHERE id = 1")));
+		             ASSERT_TRUE(score.next());
+		             EXPECT_DOUBLE_EQ(score.value(0).toDouble(), 0.5);
+	             });
+}
+
+TEST(MergerTest, ReportsProgressForEverySourceDatabase)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString firstPath = directory.filePath(QStringLiteral("first.db"));
+	const QString secondPath = directory.filePath(QStringLiteral("second.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}});
+	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}});
+
+	std::vector<std::pair<int, int>> steps;
+	JWeChatDBMerger::merge(QStringList{firstPath, secondPath}, mergedPath,
+	                       [&steps](int done, int total)
+	                       {
+		                       steps.emplace_back(done, total);
+	                       });
+	ASSERT_EQ(steps.size(), 2U);
+	EXPECT_EQ(steps.at(0).first, 1);
+	EXPECT_EQ(steps.at(0).second, 2);
+	EXPECT_EQ(steps.at(1).first, 2);
+	EXPECT_EQ(steps.at(1).second, 2);
+}
