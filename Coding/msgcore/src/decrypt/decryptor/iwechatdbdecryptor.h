@@ -28,6 +28,7 @@ public:
 	virtual void setCallbacks(DatabaseProgressCallback progress, DatabaseErrorCallback error, DatabaseFinishedCallback finished) = 0;
 	virtual bool start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider) = 0;
 	virtual void cancel() = 0;
+	virtual void stop() = 0;
 
 	virtual bool decryptFile(const QString &sourcePath, const QString &outputPath, const QByteArray &key, QString *errorMessage = nullptr) const = 0;
 };

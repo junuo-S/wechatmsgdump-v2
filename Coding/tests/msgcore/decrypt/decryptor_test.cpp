@@ -9,6 +9,7 @@
 #include <QMessageAuthenticationCode>
 #include <QSemaphore>
 #include <QTemporaryDir>
+#include <QThread>
 #include "decrypt/decryptor/decryptorfactory.h"
 static constexpr int PageSize = 4096;
 static constexpr int ReserveSize = 48;
@@ -238,4 +239,63 @@ TEST(WeChatDBDecryptorTest, DecryptsV4SyntheticDatabase)
 	const QByteArray header = QByteArray::fromHex("53514c69746520666f726d6174203300");
 	const QByteArray expected = header + page0Content + QByteArray(80, 0) + page1Content + QByteArray(80, 0);
 	EXPECT_EQ(decrypted, expected);
+}
+
+TEST(WeChatDBDecryptorTest, StopsAllWorkBeforeDestruction)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-stop-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot));
+	const QByteArray key(32, 0x11);
+	QHash<QString, QByteArray> keys;
+	for (int index = 0; index < 8; ++index)
+	{
+		const QString relativePath = QStringLiteral("db%1.db").arg(index);
+		QFile file(dataRoot + QStringLiteral("/") + relativePath);
+		ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+		file.write(BuildEncryptedDatabase(key));
+		file.close();
+		keys.insert(relativePath, key.toHex());
+	}
+	auto provider = std::make_shared<JTestKeyProvider>(keys);
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	decryptor->stop();
+	QAtomicInt events(0);
+	decryptor->setCallbacks([&events](int, int, const QString &) { events.ref(); }, [&events](const QString &, const QString &) { events.ref(); },
+	                        [&events](int, int, const QStringList &) { events.ref(); });
+	ASSERT_TRUE(decryptor->start(dataRoot, outputRoot, provider));
+	decryptor->stop();
+	const int settled = events.loadRelaxed();
+	QThread::msleep(100);
+	EXPECT_EQ(events.loadRelaxed(), settled);
+	decryptor->stop();
+}
+
+TEST(WeChatDBDecryptorTest, DestroysWhileWorkIsRunning)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-drop-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot));
+	const QByteArray key(32, 0x11);
+	QHash<QString, QByteArray> keys;
+	for (int index = 0; index < 8; ++index)
+	{
+		const QString relativePath = QStringLiteral("db%1.db").arg(index);
+		QFile file(dataRoot + QStringLiteral("/") + relativePath);
+		ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+		file.write(BuildEncryptedDatabase(key));
+		file.close();
+		keys.insert(relativePath, key.toHex());
+	}
+	for (int iteration = 0; iteration < 5; ++iteration)
+	{
+		const std::unique_ptr<IWeChatDBDecryptor> running = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+		ASSERT_NE(running, nullptr);
+		ASSERT_TRUE(running->start(dataRoot, outputRoot, std::make_shared<JTestKeyProvider>(keys)));
+	}
 }

@@ -102,7 +102,12 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const Decrypt
 	}
 	if (environment.version == WeChatVersion::V4Version)
 	{
-		QThreadPool::globalInstance()->start(QRunnable::create([this, environment, options, callbacks]() { startDecryptV4(environment, options, callbacks); }));
+		m_active.fetch_add(1);
+		QThreadPool::globalInstance()->start(QRunnable::create([this, environment, options, callbacks]()
+		{
+			startDecryptV4(environment, options, callbacks);
+			releaseActivity();
+		}));
 		return true;
 	}
 	if (callbacks.error)
@@ -140,6 +145,12 @@ void JPipeline::startDecryptV3(const WeChatProcessInfo &environment, const JPipe
 
 void JPipeline::startDecryptV4(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks)
 {
+	if (m_cancelled.load())
+	{
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
+	}
 	if (callbacks.progress)
 		callbacks.progress(DecryptStage::KeyCaptureStage, 0, 0, QString());
 	JHookCaptureRequest request;
@@ -207,9 +218,13 @@ bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoo
 	bool started = false;
 	{
 		std::lock_guard<std::mutex> lock(m_decryptorMutex);
+		if (m_cancelled.load())
+			return false;
 		m_decryptor = std::move(decryptor);
 		started = m_decryptor->start(dataRoot, outputRoot, std::move(keyProvider));
 	}
+	if (m_cancelled.load())
+		return started;
 	if (!started && callbacks.error)
 		callbacks.error(CoreError::DataDirNotFound, DecryptStage::CatalogStage, QStringLiteral("No database files found"));
 	if (!started && callbacks.finished)
@@ -220,9 +235,43 @@ bool JPipeline::startDecryptor(const QString &outputRoot, const QString &dataRoo
 void JPipeline::cancel()
 {
 	m_cancelled.store(true);
-	std::lock_guard<std::mutex> lock(m_decryptorMutex);
-	if (m_decryptor)
-		m_decryptor->cancel();
+	std::shared_ptr<IWeChatDBDecryptor> decryptor;
+	{
+		std::lock_guard<std::mutex> lock(m_decryptorMutex);
+		decryptor = m_decryptor;
+	}
+	if (decryptor)
+		decryptor->cancel();
+}
+
+void JPipeline::stop()
+{
+	m_cancelled.store(true);
+	{
+		std::unique_lock<std::mutex> idleLock(m_idleMutex);
+		m_idleCv.wait(idleLock, [this] { return m_active.load() == 0; });
+	}
+	std::shared_ptr<IWeChatDBDecryptor> decryptor;
+	{
+		std::lock_guard<std::mutex> lock(m_decryptorMutex);
+		decryptor.swap(m_decryptor);
+	}
+	if (decryptor)
+	{
+		decryptor->cancel();
+		decryptor->stop();
+	}
+}
+
+void JPipeline::releaseActivity()
+{
+	m_active.fetch_sub(1);
+	m_idleCv.notify_all();
+}
+
+JPipeline::~JPipeline()
+{
+	stop();
 }
 
 void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int total, const QStringList &outputs, const JPipelineCallbacks &callbacks)

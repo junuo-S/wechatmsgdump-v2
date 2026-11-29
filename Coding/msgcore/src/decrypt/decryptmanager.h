@@ -18,7 +18,7 @@ public:
 	END_INTERFACE_MAP()
 
 	JWeChatDBDecryptManager() = default;
-	~JWeChatDBDecryptManager() override = default;
+	~JWeChatDBDecryptManager() override;
 
 	STDMETHODIMP_(bool) startReadWeChatProcess() override;
 	STDMETHODIMP_(bool) startDecryptDataBase(const DecryptOptions &options) override;
@@ -31,7 +31,7 @@ private:
 	void notifyAccount(const WeChatProcessInfo &environment);
 	void notifyError(CoreError code, DecryptStage stage, const QString &message);
 
-	JPipeline m_pipeline;
 	JEventHub m_eventHub;
 	QAtomicInt m_running{0};
+	JPipeline m_pipeline;
 };

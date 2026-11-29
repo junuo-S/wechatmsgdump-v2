@@ -8,9 +8,12 @@
 class AbstractWeChatDBDecryptor : public IWeChatDBDecryptor
 {
 public:
+	~AbstractWeChatDBDecryptor() override;
+
 	void setCallbacks(DatabaseProgressCallback progress, DatabaseErrorCallback error, DatabaseFinishedCallback finished) override;
 	bool start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider) override;
 	void cancel() override;
+	void stop() override;
 
 private:
 	class DecryptTask;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -19,8 +20,14 @@ struct JPipelineCallbacks
 class JPipeline
 {
 public:
+	JPipeline() = default;
+	JPipeline(const JPipeline &) = delete;
+	JPipeline &operator=(const JPipeline &) = delete;
+	~JPipeline();
+
 	bool startDecrypt(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks);
 	void cancel();
+	void stop();
 
 private:
 	void startDecryptV3(const WeChatProcessInfo &environment, const JPipelineCallbacks &callbacks);
@@ -28,8 +35,12 @@ private:
 	bool startDecryptor(const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
 	                    std::shared_ptr<IDatabaseKeyProvider> keyProvider, const JPipelineCallbacks &callbacks);
 	void finishDecrypt(const QString &outputRoot, int succeeded, int total, const QStringList &outputs, const JPipelineCallbacks &callbacks);
+	void releaseActivity();
 
-	std::shared_ptr<IWeChatDBDecryptor> m_decryptor;
-	std::mutex m_decryptorMutex;
 	std::atomic<bool> m_cancelled{false};
+	std::atomic<int> m_active{0};
+	std::mutex m_idleMutex;
+	std::condition_variable m_idleCv;
+	std::mutex m_decryptorMutex;
+	std::shared_ptr<IWeChatDBDecryptor> m_decryptor;
 };

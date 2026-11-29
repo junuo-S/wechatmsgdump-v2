@@ -156,3 +156,18 @@ void AbstractWeChatDBDecryptor::cancel()
 	if (m_context)
 		m_context->cancelled.store(true);
 }
+
+void AbstractWeChatDBDecryptor::stop()
+{
+	QSharedPointer<Context> context = m_context;
+	m_context.reset();
+	if (context)
+		context->cancelled.store(true);
+	m_threadPool.clear();
+	m_threadPool.waitForDone();
+}
+
+AbstractWeChatDBDecryptor::~AbstractWeChatDBDecryptor()
+{
+	stop();
+}

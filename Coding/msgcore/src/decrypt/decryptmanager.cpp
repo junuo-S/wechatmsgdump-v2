@@ -51,6 +51,12 @@ STDMETHODIMP_(void) JWeChatDBDecryptManager::cancel()
 	m_pipeline.cancel();
 }
 
+JWeChatDBDecryptManager::~JWeChatDBDecryptManager()
+{
+	m_pipeline.stop();
+	m_running.storeRelaxed(0);
+}
+
 STDMETHODIMP_(void) JWeChatDBDecryptManager::attachObserver(IJCoreObserver *observer)
 {
 	m_eventHub.attach(observer);
