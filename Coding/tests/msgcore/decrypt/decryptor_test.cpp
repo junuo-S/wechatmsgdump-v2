@@ -11,6 +11,8 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include "decrypt/decryptor/decryptorfactory.h"
+#include "decrypt/decryptor/abstractwechatdbdecryptor.h"
+#include <new>
 static constexpr int PageSize = 4096;
 static constexpr int ReserveSize = 48;
 static QByteArray Pbkdf2(const QByteArray &password, const QByteArray &salt, int iterations, int length)
@@ -298,4 +300,48 @@ TEST(WeChatDBDecryptorTest, DestroysWhileWorkIsRunning)
 		ASSERT_NE(running, nullptr);
 		ASSERT_TRUE(running->start(dataRoot, outputRoot, std::make_shared<JTestKeyProvider>(keys)));
 	}
+}
+
+class JThrowingDecryptor final : public AbstractWeChatDBDecryptor
+{
+public:
+	bool decryptFile(const QString &, const QString &, const QByteArray &, QString *errorMessage) const override
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("synthetic failure");
+		throw std::bad_alloc();
+	}
+};
+
+TEST(WeChatDBDecryptorTest, ReportsUnexpectedFailureInsteadOfTerminating)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-throw-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot));
+	QFile source(dataRoot + QStringLiteral("/a.db"));
+	ASSERT_TRUE(source.open(QIODevice::WriteOnly));
+	source.write(QByteArray(4096, 0));
+	source.close();
+	QHash<QString, QByteArray> keys;
+	keys.insert(QStringLiteral("a.db"), QByteArray(32, 0x11).toHex());
+	JThrowingDecryptor decryptor;
+	QSemaphore finished;
+	QAtomicInt errors(0);
+	QAtomicInt succeeded(-1);
+	QAtomicInt totalSeen(-1);
+	decryptor.setCallbacks([](int, int, const QString &) {}, [&errors](const QString &, const QString &reason) {
+		EXPECT_FALSE(reason.isEmpty());
+		errors.ref();
+	}, [&](int done, int total, const QStringList &) {
+		succeeded.storeRelaxed(done);
+		totalSeen.storeRelaxed(total);
+		finished.release();
+	});
+	ASSERT_TRUE(decryptor.start(dataRoot, outputRoot, std::make_shared<JTestKeyProvider>(keys)));
+	ASSERT_TRUE(finished.tryAcquire(1, 5000));
+	EXPECT_EQ(errors.loadRelaxed(), 1);
+	EXPECT_EQ(succeeded.loadRelaxed(), 0);
+	EXPECT_EQ(totalSeen.loadRelaxed(), 1);
 }

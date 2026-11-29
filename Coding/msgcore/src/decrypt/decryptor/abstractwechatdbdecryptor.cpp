@@ -41,18 +41,41 @@ public:
 		Context &context = *m_context;
 		bool decrypted = false;
 		QByteArray key;
-		if (!context.cancelled.load())
+		QString reason;
+		try
 		{
-			key = context.keyProvider ? context.keyProvider->keyFor(m_relativePath) : QByteArray();
-			if (!key.isEmpty())
-			{
-				QString reason;
-				decrypted = context.owner->decryptFile(m_sourcePath, m_outputPath, key, &reason);
-				if (!decrypted && context.error)
-					context.error(m_relativePath, reason);
-			}
-			key.fill(0);
+			decrypted = decryptDatabase(context, key, reason);
 		}
+		catch (...)
+		{
+			decrypted = false;
+			reason = QStringLiteral("unexpected failure while decrypting the database");
+		}
+		key.fill(0);
+		try
+		{
+			complete(context, decrypted, reason);
+		}
+		catch (...)
+		{
+		}
+	}
+
+private:
+	bool decryptDatabase(Context &context, QByteArray &key, QString &reason) const
+	{
+		if (context.cancelled.load())
+			return false;
+		key = context.keyProvider ? context.keyProvider->keyFor(m_relativePath) : QByteArray();
+		if (key.isEmpty())
+			return false;
+		return context.owner->decryptFile(m_sourcePath, m_outputPath, key, &reason);
+	}
+
+	void complete(Context &context, bool decrypted, const QString &reason) const
+	{
+		if (!decrypted && !reason.isEmpty() && context.error)
+			context.error(m_relativePath, reason);
 		if (decrypted)
 		{
 			{
@@ -81,8 +104,6 @@ public:
 			context.finished(context.succeeded.load(), context.total, produced);
 		}
 	}
-
-private:
 	QSharedPointer<Context> m_context;
 	QString m_sourcePath;
 	QString m_outputPath;

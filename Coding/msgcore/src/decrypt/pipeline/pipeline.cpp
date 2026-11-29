@@ -105,7 +105,17 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const Decrypt
 		m_active.fetch_add(1);
 		QThreadPool::globalInstance()->start(QRunnable::create([this, environment, options, callbacks]()
 		{
-			startDecryptV4(environment, options, callbacks);
+			try
+			{
+				startDecryptV4(environment, options, callbacks);
+			}
+			catch (...)
+			{
+				if (callbacks.error)
+					callbacks.error(CoreError::UnknownError, DecryptStage::DecryptPageStage, QStringLiteral("Unexpected failure while decrypting"));
+				if (callbacks.finished)
+					callbacks.finished(DecryptStage::DecryptPageStage, 0, 0, QString());
+			}
 			releaseActivity();
 		}));
 		return true;
