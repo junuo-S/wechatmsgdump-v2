@@ -8,6 +8,8 @@ static constexpr std::chrono::milliseconds gs_captureTimeout{180000};
 static constexpr std::chrono::milliseconds gs_drainTimeout{2000};
 static constexpr DWORD gs_pipeRetryMs = 500;
 static constexpr DWORD gs_unloadGraceMs = 500;
+static constexpr DWORD gs_restoreRetryMs = 100;
+static constexpr int gs_restoreAttempts = 3;
 static constexpr DWORD gs_connectDeadlineMs = 30000;
 
 static std::wstring Utf8ToWide(const std::string &text)
@@ -131,7 +133,7 @@ void JHookService::stopCaptureLocked()
 {
 	m_hook.setCapturing(false);
 	const bool idle = m_hook.waitForIdle(gs_drainTimeout);
-	m_hook.restore();
+	m_restorePending.store(!m_hook.restore(), std::memory_order_release);
 	if (!m_capturing)
 		return;
 	if (idle)
@@ -229,7 +231,13 @@ void JHookService::stopWatchdog()
 
 DWORD WINAPI JHookService::watchdogEntry(void *context)
 {
-	static_cast<JHookService *>(context)->watchdogLoop();
+	__try
+	{
+		static_cast<JHookService *>(context)->watchdogLoop();
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
 	return 0;
 }
 
@@ -254,6 +262,14 @@ void JHookService::watchdogLoop()
 void JHookService::unload()
 {
 	stopWatchdog();
+	for (int attempt = 0; attempt < gs_restoreAttempts && m_restorePending.load(std::memory_order_acquire); ++attempt)
+	{
+		m_restorePending.store(!m_hook.restore(), std::memory_order_release);
+		if (m_restorePending.load(std::memory_order_acquire))
+			Sleep(gs_restoreRetryMs);
+	}
+	if (m_restorePending.load(std::memory_order_acquire))
+		return;
 	detachJournal();
 	Sleep(gs_unloadGraceMs);
 	FreeLibraryAndExitThread(m_module, 0);

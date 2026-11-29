@@ -44,6 +44,7 @@ private:
 	std::atomic<HANDLE> m_event{nullptr};
 	std::mutex m_captureMutex;
 	bool m_capturing = false;
+	std::atomic<bool> m_restorePending{false};
 	HANDLE m_watchdogThread = nullptr;
 	std::mutex m_watchdogMutex;
 	std::condition_variable m_watchdogCondition;

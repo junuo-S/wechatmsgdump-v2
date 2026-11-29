@@ -101,7 +101,29 @@ JAesHook &JAesHook::instance()
 
 JAesHook::~JAesHook() = default;
 
+static void __cdecl InvokeKeyCallback(JAesHook::KeyCallback callback, void *context, const unsigned char *userKey)
+{
+	__try
+	{
+		callback(context, userKey);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
+}
+
 void __cdecl JAesHook::onEnter(const unsigned char *userKey, int bits, void *aesKey)
+{
+	__try
+	{
+		onEnterGuarded(userKey, bits, aesKey);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
+}
+
+void __cdecl JAesHook::onEnterGuarded(const unsigned char *userKey, int bits, void *aesKey)
 {
 	(void)aesKey;
 	JAesHook &hook = instance();
@@ -117,7 +139,7 @@ void __cdecl JAesHook::onEnter(const unsigned char *userKey, int bits, void *aes
 			return;
 		++hook.m_gateActive;
 	}
-	callback(context, userKey);
+	InvokeKeyCallback(callback, context, userKey);
 	{
 		std::lock_guard<std::mutex> lock(hook.m_gateMutex);
 		--hook.m_gateActive;
@@ -163,28 +185,28 @@ bool JAesHook::install(std::uint64_t rva, const std::vector<std::uint8_t> &prolo
 	return true;
 }
 
-void JAesHook::restore()
+bool JAesHook::restore()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
 	m_capturing.store(false, std::memory_order_release);
 	waitForIdle(kDrainTimeout);
 	if (!m_installed.load(std::memory_order_acquire) || m_target == nullptr)
-		return;
+		return true;
 	if (std::memcmp(m_target, m_saved, sizeof(m_saved)) == 0)
 	{
 		m_installed.store(false, std::memory_order_release);
-		return;
+		return true;
 	}
 	BYTE patch[14] = {0xFF, 0x25, 0, 0, 0, 0};
 	*reinterpret_cast<void **>(patch + 6) = m_stub;
 	if (std::memcmp(m_target, patch, sizeof(patch)) != 0)
 	{
 		m_installed.store(false, std::memory_order_release);
-		return;
+		return true;
 	}
 	DWORD oldProtect = 0;
 	if (!VirtualProtect(m_target, sizeof(m_saved), PAGE_EXECUTE_READWRITE, &oldProtect))
-		return;
+		return false;
 	JThreadFreeze frozenThreads;
 	frozenThreads.Suspend();
 	frozenThreads.Relocate(m_target, sizeof(m_saved), m_trampoline);
@@ -192,7 +214,10 @@ void JAesHook::restore()
 	FlushInstructionCache(GetCurrentProcess(), m_target, sizeof(m_saved));
 	frozenThreads.Resume();
 	VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
+	if (std::memcmp(m_target, m_saved, sizeof(m_saved)) != 0)
+		return false;
 	m_installed.store(false, std::memory_order_release);
+	return true;
 }
 
 bool JAesHook::prepare(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, std::string &error)

@@ -21,11 +21,12 @@ public:
 	bool install(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, KeyCallback callback, void *context, std::string &error);
 	void setCapturing(bool enabled);
 	bool waitForIdle(std::chrono::milliseconds timeout);
-	void restore();
+	bool restore();
 
 private:
 	JAesHook() = default;
 	static void __cdecl onEnter(const unsigned char *userKey, int bits, void *aesKey);
+	static void __cdecl onEnterGuarded(const unsigned char *userKey, int bits, void *aesKey);
 	bool prepare(std::uint64_t rva, const std::vector<std::uint8_t> &prologue, std::string &error);
 	bool buildStub(std::string &error);
 	bool patchEntry(std::string &error);
