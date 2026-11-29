@@ -53,16 +53,25 @@ static bool TableExists(QSqlDatabase &database, const QString &table)
 
 static bool CreateTable(QSqlDatabase &database, const QString &table)
 {
-	QSqlQuery definitionQuery(database);
-	definitionQuery.prepare(QStringLiteral("SELECT sql FROM src.sqlite_master WHERE type='table' AND name = ?"));
-	definitionQuery.addBindValue(table);
-	if (!definitionQuery.exec() || !definitionQuery.next())
+	QSqlQuery info(database);
+	if (!info.exec(QStringLiteral("PRAGMA %1.table_info(%2)").arg(QuoteIdentifier(QStringLiteral("src")), QuoteIdentifier(table))))
 		return false;
-	const QString definition = definitionQuery.value(0).toString();
-	if (definition.isEmpty())
+	QStringList definitions;
+	while (info.next())
+	{
+		QString definition = QuoteIdentifier(info.value(1).toString());
+		const QString type = info.value(2).toString();
+		if (!type.isEmpty())
+			definition += QLatin1Char(' ') + type;
+		const QVariant defaultValue = info.value(4);
+		if (!defaultValue.isNull())
+			definition += QStringLiteral(" DEFAULT ") + defaultValue.toString();
+		definitions.append(definition);
+	}
+	if (definitions.isEmpty())
 		return false;
 	QSqlQuery create(database);
-	return create.exec(definition);
+	return create.exec(QStringLiteral("CREATE TABLE main.%1 (%2)").arg(QuoteIdentifier(table), definitions.join(QStringLiteral(", "))));
 }
 
 static bool MergeTable(QSqlDatabase &database, const QString &table, bool *merged)
@@ -82,7 +91,7 @@ static bool MergeTable(QSqlDatabase &database, const QString &table, bool *merge
 		return true;
 	const QString columnList = commonColumns.join(QStringLiteral(", "));
 	QSqlQuery insert(database);
-	if (!insert.exec(QStringLiteral("INSERT OR IGNORE INTO main.%1 (%2) SELECT %2 FROM src.%1").arg(QuoteIdentifier(table), columnList)))
+	if (!insert.exec(QStringLiteral("INSERT INTO main.%1 (%2) SELECT %2 FROM src.%1").arg(QuoteIdentifier(table), columnList)))
 		return false;
 	*merged = true;
 	return true;
@@ -100,7 +109,7 @@ static bool EndTransaction(QSqlDatabase &database, bool commit)
 	return end.exec(commit ? QStringLiteral("COMMIT") : QStringLiteral("ROLLBACK"));
 }
 
-static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath, bool *merged)
+static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath, bool *merged, int *failedTables)
 {
 	*merged = false;
 	QSqlQuery attach(database);
@@ -114,7 +123,7 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 	{
 		bool tableMerged = false;
 		if (!MergeTable(database, tables.at(index), &tableMerged))
-			succeeded = false;
+			++*failedTables;
 		else if (tableMerged)
 			*merged = true;
 	}
@@ -141,7 +150,7 @@ JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QStr
 			for (qsizetype index = 0; index < databasePaths.size(); ++index)
 			{
 				bool merged = false;
-				if (MergeOneDatabase(database, databasePaths.at(index), &merged) && merged)
+				if (MergeOneDatabase(database, databasePaths.at(index), &merged, &report.failedTables) && merged)
 					++report.mergedDatabases;
 				if (progress)
 					progress(static_cast<int>(index + 1), static_cast<int>(databasePaths.size()));

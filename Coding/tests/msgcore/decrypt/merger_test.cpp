@@ -73,7 +73,7 @@ void CreateSourceDatabase(const QString &path, const QList<QPair<int, QString>> 
 }
 }
 
-TEST(MergerTest, PreservesSchemaAndDeduplicatesByPrimaryKey)
+TEST(MergerTest, KeepsColumnTypesAndEveryRow)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
@@ -86,6 +86,7 @@ TEST(MergerTest, PreservesSchemaAndDeduplicatesByPrimaryKey)
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, secondPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
 	EXPECT_EQ(report.mergedDatabases, 2);
+	EXPECT_EQ(report.failedTables, 0);
 
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
@@ -113,15 +114,20 @@ TEST(MergerTest, PreservesSchemaAndDeduplicatesByPrimaryKey)
 			             }
 		             }
 		             EXPECT_EQ(columns, 4);
-		             EXPECT_EQ(primaryKeyCount, 1);
-		             EXPECT_EQ(talkerNotNull, 1);
+		             EXPECT_EQ(primaryKeyCount, 0);
+		             EXPECT_EQ(talkerNotNull, 0);
 		             EXPECT_EQ(idType, QStringLiteral("INTEGER"));
 		             EXPECT_EQ(talkerType, QStringLiteral("TEXT"));
 
 		             QSqlQuery count(database);
 		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.message")));
 		             ASSERT_TRUE(count.next());
-		             EXPECT_EQ(count.value(0).toInt(), 3);
+		             EXPECT_EQ(count.value(0).toInt(), 4);
+
+		             QSqlQuery duplicates(database);
+		             ASSERT_TRUE(duplicates.exec(QStringLiteral("SELECT COUNT(*) FROM main.message WHERE id = 2")));
+		             ASSERT_TRUE(duplicates.next());
+		             EXPECT_EQ(duplicates.value(0).toInt(), 2);
 
 		             QSqlQuery score(database);
 		             ASSERT_TRUE(score.exec(QStringLiteral("SELECT score FROM main.message WHERE id = 1")));
@@ -130,7 +136,7 @@ TEST(MergerTest, PreservesSchemaAndDeduplicatesByPrimaryKey)
 	             });
 }
 
-TEST(MergerTest, RollsBackTheWholeSourceDatabaseOnFailure)
+TEST(MergerTest, MergesTablesWhoseOwnConstraintsWouldRejectTheRows)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
@@ -156,18 +162,19 @@ TEST(MergerTest, RollsBackTheWholeSourceDatabaseOnFailure)
 
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{strictPath, brokenPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
-	EXPECT_EQ(report.mergedDatabases, 1);
+	EXPECT_EQ(report.mergedDatabases, 2);
+	EXPECT_EQ(report.failedTables, 0);
 
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
 	             {
 		             QSqlQuery tables(database);
 		             ASSERT_TRUE(tables.exec(QStringLiteral("SELECT name FROM main.sqlite_master WHERE type='table' AND name='extra'")));
-		             EXPECT_FALSE(tables.next());
+		             EXPECT_TRUE(tables.next());
 		             QSqlQuery count(database);
 		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.item")));
 		             ASSERT_TRUE(count.next());
-		             EXPECT_EQ(count.value(0).toInt(), 0);
+		             EXPECT_EQ(count.value(0).toInt(), 1);
 	             });
 }
 

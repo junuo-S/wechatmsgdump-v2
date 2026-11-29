@@ -9,6 +9,7 @@ struct JMergeReport
 {
 	bool created = false;
 	int mergedDatabases = 0;
+	int failedTables = 0;
 };
 
 class JWeChatDBMerger

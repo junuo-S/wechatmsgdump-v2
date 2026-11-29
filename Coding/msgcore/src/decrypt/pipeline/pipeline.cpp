@@ -304,6 +304,8 @@ void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int tota
 	const bool merged = mergeReport.created && mergeReport.mergedDatabases > 0;
 	if (!merged && callbacks.error)
 		callbacks.error(CoreError::DecryptFailed, DecryptStage::MergeStage, QStringLiteral("Failed to merge databases"));
+	if (merged && mergeReport.failedTables > 0 && callbacks.error)
+		callbacks.error(CoreError::DecryptFailed, DecryptStage::MergeStage, QStringLiteral("%1 tables were not merged").arg(mergeReport.failedTables));
 	if (callbacks.finished)
 		callbacks.finished(merged ? DecryptStage::MergeStage : DecryptStage::DecryptPageStage, succeeded, total, merged ? mergedPath : outputRoot);
 }
