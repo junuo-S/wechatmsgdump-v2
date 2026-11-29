@@ -49,13 +49,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	{
 		rawArguments.push_back(argument.data());
 	}
-	if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS))
-		return 2;
 	const std::wstring directory = ownDirectory();
 	if (directory.empty())
 		return 2;
 	const std::wstring libraryPath = directory + L"msgui.dll";
-	HMODULE module = LoadLibraryExW(libraryPath.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+	HMODULE module = LoadLibraryExW(libraryPath.c_str(), nullptr, 0);
 	if (!module)
 		return 2;
 	using MsgMainExec = int (*)(int, char **);
