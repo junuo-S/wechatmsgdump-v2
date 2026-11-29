@@ -113,17 +113,19 @@ std::optional<QByteArray> JWeChatProcessReaderV3::readKey(const ProcessCapture &
 		return std::nullopt;
 	}
 	const DWORD_PTR keyAddress = ByteArrayToAddress(keyPointerBuffer.data(), pointerLength);
-	BYTE keyBuffer[64]{};
-	if (!ReadProcessMemory(process, reinterpret_cast<LPCVOID>(keyAddress), keyBuffer, sizeof(keyBuffer), NULL))
+	static constexpr int keyLength = 32;
+	std::array<BYTE, keyLength> keyBuffer{};
+	if (!ReadProcessMemory(process, reinterpret_cast<LPCVOID>(keyAddress), keyBuffer.data(), keyLength, NULL))
 	{
 		CloseHandle(process);
 		return std::nullopt;
 	}
 	QByteArray key;
-	for (size_t index = 0; keyBuffer[index] != '\0' && index < sizeof(keyBuffer); index++)
-		key.append(DecToHex(keyBuffer[index]));
+	key.reserve(keyLength * 2);
+	for (const BYTE value : keyBuffer)
+		key.append(DecToHex(value));
 	CloseHandle(process);
-	if (key.size() != 64)
+	if (key.size() != keyLength * 2)
 		return std::nullopt;
 	return key;
 }
