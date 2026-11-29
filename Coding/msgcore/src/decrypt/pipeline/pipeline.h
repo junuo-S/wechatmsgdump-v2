@@ -8,6 +8,7 @@
 
 #include "core_types.h"
 #include "decrypt/decryptor/iwechatdbdecryptor.h"
+#include "decrypt/pipeline/rungate.h"
 #include "decrypt/processreader/iwechatprocessreader.h"
 
 struct JPipelineCallbacks
@@ -30,14 +31,14 @@ public:
 	void stop();
 
 private:
-	void startDecryptV3(const WeChatProcessInfo &environment, const JPipelineCallbacks &callbacks);
-	void startDecryptV4(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks);
-	bool startDecryptor(const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
+	void startDecryptV3(std::uint64_t generation, const WeChatProcessInfo &environment, const JPipelineCallbacks &callbacks);
+	void startDecryptV4(std::uint64_t generation, const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks);
+	bool startDecryptor(std::uint64_t generation, const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
 	                    std::shared_ptr<IDatabaseKeyProvider> keyProvider, const JPipelineCallbacks &callbacks);
 	void finishDecrypt(const QString &outputRoot, int succeeded, int total, const QStringList &outputs, const JPipelineCallbacks &callbacks);
 	void releaseActivity();
 
-	std::atomic<bool> m_cancelled{false};
+	JRunGate m_gate;
 	std::atomic<int> m_active{0};
 	std::mutex m_idleMutex;
 	std::condition_variable m_idleCv;

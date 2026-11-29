@@ -8,6 +8,7 @@ wechatmsgdump_add_module_tests(msgcore
     decrypt/merger_test.cpp
     integration/real_decrypt_test.cpp
     decrypt/reader_test.cpp
+    decrypt/rungate_test.cpp
     decrypt/wechat4wal_test.cpp
     entry/com_entry_test.cpp
     entry/export_test.cpp
