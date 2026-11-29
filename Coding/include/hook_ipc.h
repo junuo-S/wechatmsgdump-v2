@@ -606,6 +606,133 @@ inline bool WriteBlocking(HANDLE pipe, const std::uint8_t *data, std::size_t siz
 	return true;
 }
 
+static constexpr DWORD IoCancelGraceMs = 5000;
+
+inline DWORD RemainingMilliseconds(ULONGLONG deadline)
+{
+	const ULONGLONG now = GetTickCount64();
+	if (now >= deadline)
+		return 0;
+	const ULONGLONG remaining = deadline - now;
+	return remaining > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<DWORD>(remaining);
+}
+
+inline bool ReadExactTimed(HANDLE pipe, HANDLE completion, std::uint8_t *data, std::size_t size, DWORD timeoutMs)
+{
+	const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+	HANDLE event = completion;
+	if (event == nullptr)
+	{
+		event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		if (event == nullptr)
+			return false;
+	}
+	std::size_t offset = 0;
+	bool completed = true;
+	while (offset < size)
+	{
+		const DWORD remaining = RemainingMilliseconds(deadline);
+		if (remaining == 0)
+		{
+			completed = false;
+			break;
+		}
+		OVERLAPPED overlapped{};
+		overlapped.hEvent = event;
+		ResetEvent(event);
+		DWORD read = 0;
+		const DWORD chunk = static_cast<DWORD>(size - offset);
+		if (!ReadFile(pipe, data + offset, chunk, &read, &overlapped))
+		{
+			const DWORD error = GetLastError();
+			if (error != ERROR_IO_PENDING)
+			{
+				completed = false;
+				break;
+			}
+			if (WaitForSingleObject(event, remaining) != WAIT_OBJECT_0)
+			{
+				CancelIoEx(pipe, &overlapped);
+				WaitForSingleObject(event, IoCancelGraceMs);
+				completed = false;
+				break;
+			}
+			if (!GetOverlappedResult(pipe, &overlapped, &read, FALSE))
+			{
+				completed = false;
+				break;
+			}
+		}
+		if (read == 0)
+		{
+			completed = false;
+			break;
+		}
+		offset += read;
+	}
+	if (completion == nullptr)
+		CloseHandle(event);
+	return completed;
+}
+
+inline bool WriteExactTimed(HANDLE pipe, HANDLE completion, const std::uint8_t *data, std::size_t size, DWORD timeoutMs)
+{
+	const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+	HANDLE event = completion;
+	if (event == nullptr)
+	{
+		event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		if (event == nullptr)
+			return false;
+	}
+	std::size_t offset = 0;
+	bool completed = true;
+	while (offset < size)
+	{
+		const DWORD remaining = RemainingMilliseconds(deadline);
+		if (remaining == 0)
+		{
+			completed = false;
+			break;
+		}
+		OVERLAPPED overlapped{};
+		overlapped.hEvent = event;
+		ResetEvent(event);
+		DWORD written = 0;
+		const DWORD chunk = static_cast<DWORD>(size - offset);
+		if (!WriteFile(pipe, data + offset, chunk, &written, &overlapped))
+		{
+			const DWORD error = GetLastError();
+			if (error != ERROR_IO_PENDING)
+			{
+				completed = false;
+				break;
+			}
+			if (WaitForSingleObject(event, remaining) != WAIT_OBJECT_0)
+			{
+				CancelIoEx(pipe, &overlapped);
+				WaitForSingleObject(event, IoCancelGraceMs);
+				completed = false;
+				break;
+			}
+			if (!GetOverlappedResult(pipe, &overlapped, &written, FALSE))
+			{
+				completed = false;
+				break;
+			}
+		}
+		if (written == 0)
+		{
+			completed = false;
+			break;
+		}
+		offset += written;
+	}
+	if (completion == nullptr)
+		CloseHandle(event);
+	return completed;
+}
+
 inline bool ReadBlockingFrame(HANDLE pipe, std::vector<std::uint8_t> &payload)
 {
 	std::uint8_t header[4]{};

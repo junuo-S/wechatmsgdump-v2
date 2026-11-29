@@ -277,66 +277,12 @@ bool JHookSession::readExact(void *buffer, DWORD size, DWORD timeoutMs)
 {
 	if (m_pipe == INVALID_HANDLE_VALUE || m_event == nullptr)
 		return false;
-	auto *bytes = static_cast<std::uint8_t *>(buffer);
-	DWORD offset = 0;
-	while (offset < size)
-	{
-		OVERLAPPED overlapped{};
-		overlapped.hEvent = m_event;
-		ResetEvent(m_event);
-		DWORD read = 0;
-		const DWORD chunk = size - offset;
-		if (!ReadFile(m_pipe, bytes + offset, chunk, &read, &overlapped))
-		{
-			const DWORD error = GetLastError();
-			if (error != ERROR_IO_PENDING)
-				return false;
-			if (WaitForSingleObject(m_event, timeoutMs) != WAIT_OBJECT_0)
-			{
-				CancelIoEx(m_pipe, &overlapped);
-				WaitForSingleObject(m_event, gs_joinTimeoutMs);
-				return false;
-			}
-			if (!GetOverlappedResult(m_pipe, &overlapped, &read, FALSE))
-				return false;
-		}
-		if (read == 0)
-			return false;
-		offset += read;
-	}
-	return true;
+	return hookipc::ReadExactTimed(m_pipe, m_event, static_cast<std::uint8_t *>(buffer), size, timeoutMs);
 }
 
 bool JHookSession::writeExact(const void *buffer, DWORD size, DWORD timeoutMs)
 {
 	if (m_pipe == INVALID_HANDLE_VALUE || m_event == nullptr)
 		return false;
-	const auto *bytes = static_cast<const std::uint8_t *>(buffer);
-	DWORD offset = 0;
-	while (offset < size)
-	{
-		OVERLAPPED overlapped{};
-		overlapped.hEvent = m_event;
-		ResetEvent(m_event);
-		DWORD written = 0;
-		const DWORD chunk = size - offset;
-		if (!WriteFile(m_pipe, bytes + offset, chunk, &written, &overlapped))
-		{
-			const DWORD error = GetLastError();
-			if (error != ERROR_IO_PENDING)
-				return false;
-			if (WaitForSingleObject(m_event, timeoutMs) != WAIT_OBJECT_0)
-			{
-				CancelIoEx(m_pipe, &overlapped);
-				WaitForSingleObject(m_event, gs_joinTimeoutMs);
-				return false;
-			}
-			if (!GetOverlappedResult(m_pipe, &overlapped, &written, FALSE))
-				return false;
-		}
-		if (written == 0)
-			return false;
-		offset += written;
-	}
-	return true;
+	return hookipc::WriteExactTimed(m_pipe, m_event, static_cast<const std::uint8_t *>(buffer), size, timeoutMs);
 }

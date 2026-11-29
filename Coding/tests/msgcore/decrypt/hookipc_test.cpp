@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "hook_ipc.h"
@@ -84,4 +86,83 @@ TEST(HookIpcTest, JournalAppendAndRead)
 	ASSERT_TRUE(hookipc::JournalRead(journal.get(), 0, read));
 	EXPECT_EQ(std::memcmp(read, key, hookipc::KeySize), 0);
 	EXPECT_FALSE(hookipc::JournalRead(journal.get(), 1, read));
+}
+
+namespace
+{
+struct JPipePair
+{
+	HANDLE server = INVALID_HANDLE_VALUE;
+	HANDLE client = INVALID_HANDLE_VALUE;
+
+	~JPipePair()
+	{
+		if (client != INVALID_HANDLE_VALUE)
+			CloseHandle(client);
+		if (server != INVALID_HANDLE_VALUE)
+			CloseHandle(server);
+	}
+};
+
+bool OpenPipePair(JPipePair &pair)
+{
+	const std::wstring name = std::wstring(L"\\\\.\\pipe\\wechatmsgdump_ipc_") + std::to_wstring(GetCurrentProcessId()) + L"_" + std::to_wstring(GetTickCount64());
+	pair.server = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
+	if (pair.server == INVALID_HANDLE_VALUE)
+		return false;
+	pair.client = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+	return pair.client != INVALID_HANDLE_VALUE;
+}
+
+ULONGLONG ElapsedMilliseconds(ULONGLONG start)
+{
+	return GetTickCount64() - start;
+}
+}
+
+TEST(HookIpcTest, ReadExactTimedStopsAtTheTotalDeadline)
+{
+	JPipePair pair;
+	ASSERT_TRUE(OpenPipePair(pair));
+	std::thread writer(
+	    [&pair]()
+	    {
+		    for (int index = 0; index < 16; ++index)
+		    {
+			    const std::uint8_t value = static_cast<std::uint8_t>(index);
+			    if (!hookipc::WriteExactTimed(pair.server, nullptr, &value, 1, 1000))
+				    return;
+			    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		    }
+	    });
+	std::uint8_t buffer[8]{};
+	const ULONGLONG start = GetTickCount64();
+	const bool completed = hookipc::ReadExactTimed(pair.client, nullptr, buffer, sizeof(buffer), 200);
+	const ULONGLONG elapsed = ElapsedMilliseconds(start);
+	writer.join();
+	EXPECT_FALSE(completed);
+	EXPECT_GE(elapsed, 150u);
+	EXPECT_LT(elapsed, 800u);
+}
+
+TEST(HookIpcTest, ReadExactTimedReturnsTheWholeBuffer)
+{
+	JPipePair pair;
+	ASSERT_TRUE(OpenPipePair(pair));
+	const std::uint8_t payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+	ASSERT_TRUE(hookipc::WriteExactTimed(pair.server, nullptr, payload, sizeof(payload), 1000));
+	std::uint8_t buffer[8]{};
+	ASSERT_TRUE(hookipc::ReadExactTimed(pair.client, nullptr, buffer, sizeof(buffer), 1000));
+	EXPECT_EQ(std::memcmp(buffer, payload, sizeof(payload)), 0);
+}
+
+TEST(HookIpcTest, WriteExactTimedDeliversTheWholeBuffer)
+{
+	JPipePair pair;
+	ASSERT_TRUE(OpenPipePair(pair));
+	const std::uint8_t payload[16] = {9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6};
+	ASSERT_TRUE(hookipc::WriteExactTimed(pair.client, nullptr, payload, sizeof(payload), 1000));
+	std::uint8_t buffer[16]{};
+	ASSERT_TRUE(hookipc::ReadExactTimed(pair.server, nullptr, buffer, sizeof(buffer), 1000));
+	EXPECT_EQ(std::memcmp(buffer, payload, sizeof(payload)), 0);
 }
