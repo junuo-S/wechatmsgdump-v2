@@ -8,6 +8,7 @@
 #include "decrypt/decryptor/decryptorfactory.h"
 #include "decrypt/decryptor/pagefile.h"
 #include "decrypt/decryptor/wechat4page.h"
+#include "decrypt/decryptor/wechat4wal.h"
 
 static bool DecryptPage(const QByteArray &page, const QByteArray &key, bool firstPage, QByteArray &plainText)
 {
@@ -83,6 +84,12 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 				*errorMessage = QStringLiteral("cannot write output file");
 			break;
 		}
+	}
+	if (written)
+	{
+		QString walError;
+		if (!wechat4wal::Merge(outputFile, sourcePath + QStringLiteral("-wal"), keyBytes, &walError) && errorMessage)
+			*errorMessage = QStringLiteral("decrypted without the newest pages: ") + walError;
 	}
 	outputFile.close();
 	inputFile.close();

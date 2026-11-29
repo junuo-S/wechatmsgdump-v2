@@ -7,12 +7,14 @@ wechatmsgdump_add_module_tests(msgcore
     decrypt/merger_test.cpp
     integration/real_decrypt_test.cpp
     decrypt/reader_test.cpp
+    decrypt/wechat4wal_test.cpp
     entry/com_entry_test.cpp
     entry/export_test.cpp
     runtime/event_hub_test.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/abstractwechatdbdecryptor.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/decryptorfactory.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/pagefile.cpp
+    ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/wechat4wal.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/wechatdbdecryptorv3.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/decryptor/wechatdbdecryptorv4.cpp
     ${PROJECT_SOURCE_DIR}/msgcore/src/decrypt/environment/wechatenvironmentlocator.cpp

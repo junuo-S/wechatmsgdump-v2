@@ -74,7 +74,7 @@ private:
 
 	void complete(Context &context, bool decrypted, const QString &reason) const
 	{
-		if (!decrypted && !reason.isEmpty() && context.error)
+		if (!reason.isEmpty() && context.error)
 			context.error(m_relativePath, reason);
 		if (decrypted)
 		{
