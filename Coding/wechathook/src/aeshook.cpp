@@ -1,5 +1,7 @@
 #include "aeshook.h"
 
+#include <tlhelp32.h>
+
 #include <cstring>
 
 static constexpr std::uint8_t kStubCode[] = {
@@ -12,6 +14,83 @@ static constexpr std::size_t kStubTrampolineOffset = 0x40;
 static constexpr std::size_t kStubSize = 0x100;
 
 static_assert(sizeof(kStubCode) <= kStubEntryOffset, "stub code overlaps its target slots");
+
+static std::vector<DWORD> SnapshotThreadIds()
+{
+	std::vector<DWORD> ids;
+	const DWORD processId = GetCurrentProcessId();
+	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+	if (snapshot == INVALID_HANDLE_VALUE)
+		return ids;
+	THREADENTRY32 entry{};
+	entry.dwSize = sizeof(entry);
+	if (Thread32First(snapshot, &entry))
+	{
+		do
+		{
+			if (entry.th32OwnerProcessID == processId)
+				ids.push_back(entry.th32ThreadID);
+		} while (Thread32Next(snapshot, &entry));
+	}
+	CloseHandle(snapshot);
+	return ids;
+}
+
+class JThreadFreeze
+{
+public:
+	~JThreadFreeze()
+	{
+		Resume();
+	}
+	void Suspend()
+	{
+		const std::vector<DWORD> ids = SnapshotThreadIds();
+		m_threads.reserve(ids.size());
+		const DWORD currentThread = GetCurrentThreadId();
+		for (const DWORD id : ids)
+		{
+			if (id == currentThread)
+				continue;
+			HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, id);
+			if (thread == nullptr)
+				continue;
+			if (SuspendThread(thread) == static_cast<DWORD>(-1))
+			{
+				CloseHandle(thread);
+				continue;
+			}
+			m_threads.push_back(thread);
+		}
+	}
+	void Relocate(BYTE *region, std::size_t size, BYTE *replacement)
+	{
+		for (HANDLE thread : m_threads)
+		{
+			CONTEXT context{};
+			context.ContextFlags = CONTEXT_CONTROL;
+			if (!GetThreadContext(thread, &context))
+				continue;
+			const BYTE *instruction = reinterpret_cast<const BYTE *>(context.Rip);
+			if (instruction < region || instruction >= region + size)
+				continue;
+			context.Rip = reinterpret_cast<DWORD64>(replacement + (instruction - region));
+			SetThreadContext(thread, &context);
+		}
+	}
+	void Resume()
+	{
+		for (HANDLE thread : m_threads)
+		{
+			ResumeThread(thread);
+			CloseHandle(thread);
+		}
+		m_threads.clear();
+	}
+
+private:
+	std::vector<HANDLE> m_threads;
+};
 
 JAesHook &JAesHook::instance()
 {
@@ -96,9 +175,13 @@ void JAesHook::restore()
 	DWORD oldProtect = 0;
 	if (!VirtualProtect(m_target, sizeof(m_saved), PAGE_EXECUTE_READWRITE, &oldProtect))
 		return;
+	JThreadFreeze frozenThreads;
+	frozenThreads.Suspend();
+	frozenThreads.Relocate(m_target, sizeof(m_saved), m_trampoline);
 	std::memcpy(m_target, m_saved, sizeof(m_saved));
-	VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
 	FlushInstructionCache(GetCurrentProcess(), m_target, sizeof(m_saved));
+	frozenThreads.Resume();
+	VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
 	m_installed.store(false, std::memory_order_release);
 }
 
@@ -210,8 +293,12 @@ bool JAesHook::patchEntry(std::string &error)
 	}
 	BYTE patch[14] = {0xFF, 0x25, 0, 0, 0, 0};
 	*reinterpret_cast<void **>(patch + 6) = m_stub;
+	JThreadFreeze frozenThreads;
+	frozenThreads.Suspend();
+	frozenThreads.Relocate(m_target, sizeof(m_saved), m_trampoline);
 	std::memcpy(m_target, patch, sizeof(patch));
-	VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
 	FlushInstructionCache(GetCurrentProcess(), m_target, sizeof(m_saved));
+	frozenThreads.Resume();
+	VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
 	return true;
 }
