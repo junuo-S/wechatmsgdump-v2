@@ -154,6 +154,7 @@ TEST(DatabasePlanTest, RemovesPartialOutputWhenDecryptionFails)
 	EXPECT_EQ(errors.loadRelaxed(), 1);
 	EXPECT_EQ(succeeded.loadRelaxed(), 0);
 	EXPECT_TRUE(outputs.isEmpty());
-	EXPECT_TRUE(reason.contains(QStringLiteral("HMAC mismatch")) || reason.contains(QStringLiteral("cannot decrypt page")));
+	EXPECT_TRUE(reason.contains(QStringLiteral("database header mismatch")) || reason.contains(QStringLiteral("HMAC mismatch")) ||
+	            reason.contains(QStringLiteral("cannot decrypt page")));
 	EXPECT_FALSE(QFile::exists(QDir(outputRoot).absoluteFilePath(QStringLiteral("contact.db"))));
 }

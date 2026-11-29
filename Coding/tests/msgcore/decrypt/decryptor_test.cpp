@@ -12,6 +12,7 @@
 #include <QThread>
 #include "decrypt/decryptor/decryptorfactory.h"
 #include "decrypt/decryptor/abstractwechatdbdecryptor.h"
+#include "decrypt/decryptor/pagefile.h"
 #include <new>
 static constexpr int PageSize = 4096;
 static constexpr int ReserveSize = 48;
@@ -241,6 +242,61 @@ TEST(WeChatDBDecryptorTest, DecryptsV4SyntheticDatabase)
 	const QByteArray header = QByteArray::fromHex("53514c69746520666f726d6174203300");
 	const QByteArray expected = header + page0Content + QByteArray(80, 0) + page1Content + QByteArray(80, 0);
 	EXPECT_EQ(decrypted, expected);
+}
+
+TEST(PageFileTest, RejectsKeyOrVectorOfTheWrongLength)
+{
+	const QByteArray cipherText(32, 0x5A);
+	EXPECT_EQ(Aes256CbcDecrypt(QByteArray(32, 0x01), QByteArray(16, 0x02), cipherText).size(), cipherText.size());
+	EXPECT_TRUE(Aes256CbcDecrypt(QByteArray(16, 0x01), QByteArray(16, 0x02), cipherText).isEmpty());
+	EXPECT_TRUE(Aes256CbcDecrypt(QByteArray(32, 0x01), QByteArray(8, 0x02), cipherText).isEmpty());
+}
+
+TEST(WeChatDBDecryptorTest, RejectsKeyMaterialThatIsNotHexadecimal)
+{
+	const QByteArray key(32, 0x11);
+	QByteArray page0Content;
+	QByteArray page1Content;
+	const QByteArray encrypted = BuildV4Database(key, page0Content, page1Content);
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-v4-key-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	const QString outputPath = directory.filePath(QStringLiteral("output.db"));
+	QFile sourceFile(sourcePath);
+	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
+	sourceFile.write(encrypted);
+	sourceFile.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V4Version);
+	ASSERT_NE(decryptor, nullptr);
+	QString error;
+	EXPECT_FALSE(decryptor->decryptFile(sourcePath, outputPath, QByteArray(64, 'z'), &error));
+	EXPECT_EQ(error, QStringLiteral("invalid key material"));
+	const std::unique_ptr<IWeChatDBDecryptor> legacy = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(legacy, nullptr);
+	QString legacyError;
+	EXPECT_FALSE(legacy->decryptFile(sourcePath, outputPath, QByteArray(64, 'z'), &legacyError));
+	EXPECT_EQ(legacyError, QStringLiteral("invalid key material"));
+}
+
+TEST(WeChatDBDecryptorTest, ReportsHeaderMismatchForAWrongKey)
+{
+	const QByteArray key(32, 0x11);
+	QByteArray page0Content;
+	QByteArray page1Content;
+	const QByteArray encrypted = BuildV4Database(key, page0Content, page1Content);
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-v4-header-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	const QString outputPath = directory.filePath(QStringLiteral("output.db"));
+	QFile sourceFile(sourcePath);
+	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
+	sourceFile.write(encrypted);
+	sourceFile.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V4Version);
+	ASSERT_NE(decryptor, nullptr);
+	QString error;
+	EXPECT_FALSE(decryptor->decryptFile(sourcePath, outputPath, QByteArray(32, 0x77).toHex(), &error));
+	EXPECT_EQ(error, QStringLiteral("database header mismatch"));
 }
 
 TEST(WeChatDBDecryptorTest, StopsAllWorkBeforeDestruction)

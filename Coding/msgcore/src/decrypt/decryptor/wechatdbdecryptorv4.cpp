@@ -41,6 +41,13 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	QByteArray keyBytes = QByteArray::fromHex(key);
+	if (keyBytes.size() != wechat4page::SaltSize * 2)
+	{
+		keyBytes.fill(0);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("invalid key material");
+		return false;
+	}
 	QFile outputFile(outputPath);
 	if (!OpenOutputFile(outputFile, outputPath, errorMessage))
 	{
@@ -71,7 +78,7 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 			if (std::memcmp(plainText.constData(), wechat4page::Header, sizeof(wechat4page::Header)) != 0)
 			{
 				if (errorMessage)
-					*errorMessage = QStringLiteral("HMAC mismatch");
+					*errorMessage = QStringLiteral("database header mismatch");
 				written = false;
 				break;
 			}

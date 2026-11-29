@@ -32,6 +32,11 @@ static bool DeriveKeys(const QByteArray &salt, const QByteArray &hexKey, QByteAr
 	for (const auto &ch : salt)
 		macSalt.append(ch ^ 58);
 	QByteArray password = QByteArray::fromHex(hexKey);
+	if (password.size() != gs_keySize)
+	{
+		password.fill(0);
+		return false;
+	}
 	encryptionKey = Pbkdf2Hmac(password, salt, 64000, gs_keySize);
 	password.fill(0);
 	if (encryptionKey.isEmpty())
@@ -92,6 +97,15 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 			*errorMessage = QStringLiteral("invalid key length");
 		return false;
 	}
+	QByteArray keyMaterial = QByteArray::fromHex(key);
+	if (keyMaterial.size() != gs_keySize)
+	{
+		keyMaterial.fill(0);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("invalid key material");
+		return false;
+	}
+	keyMaterial.fill(0);
 	QFile inputFile(sourcePath);
 	uchar *inputFileMapPtr = nullptr;
 	qint64 inputFileSize = 0;
@@ -107,8 +121,15 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 	const QByteArray firstPage = QByteArray::fromRawData(reinterpret_cast<const char *>(inputFileMapPtr + 16), gs_pageSize - 16);
 	QByteArray encryptionKey;
 	QByteArray macKey;
-	const bool verified = DeriveKeys(salt, key, encryptionKey, macKey) && VerifyFirstPage(firstPage, macKey);
-	if (!verified)
+	if (!DeriveKeys(salt, key, encryptionKey, macKey))
+	{
+		encryptionKey.fill(0);
+		macKey.fill(0);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot derive the database key");
+		return false;
+	}
+	if (!VerifyFirstPage(firstPage, macKey))
 	{
 		encryptionKey.fill(0);
 		macKey.fill(0);

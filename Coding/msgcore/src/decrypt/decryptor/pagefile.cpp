@@ -11,6 +11,8 @@
 
 static constexpr int gs_openAttempts = 4;
 static constexpr unsigned long gs_openRetryDelayMs = 60;
+static constexpr int gs_keySize = 32;
+static constexpr int gs_ivSize = 16;
 
 static bool IsTransientOpenError(DWORD error)
 {
@@ -21,6 +23,8 @@ static bool IsTransientOpenError(DWORD error)
 QByteArray Aes256CbcDecrypt(const QByteArray &key, const QByteArray &iv, const QByteArray &cipherText)
 {
 	if (cipherText.isEmpty())
+		return QByteArray();
+	if (key.size() != gs_keySize || iv.size() != gs_ivSize)
 		return QByteArray();
 	EVP_CIPHER_CTX *context = EVP_CIPHER_CTX_new();
 	if (!context)
