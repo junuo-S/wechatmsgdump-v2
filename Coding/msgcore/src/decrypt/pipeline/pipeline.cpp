@@ -228,13 +228,15 @@ bool JPipeline::startDecryptor(std::uint64_t generation, const QString &outputRo
 		    finishDecrypt(outputRoot, succeeded, total, outputs, callbacks);
 	    });
 	bool started = false;
+	std::shared_ptr<IWeChatDBDecryptor> target;
 	{
 		std::lock_guard<std::mutex> lock(m_decryptorMutex);
 		if (m_gate.cancelled(generation))
 			return false;
 		m_decryptor = std::move(decryptor);
-		started = m_decryptor->start(dataRoot, outputRoot, std::move(keyProvider));
+		target = m_decryptor;
 	}
+	started = target->start(dataRoot, outputRoot, std::move(keyProvider));
 	if (m_gate.cancelled(generation))
 		return started;
 	if (!started && callbacks.error)
