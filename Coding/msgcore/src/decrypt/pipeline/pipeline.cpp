@@ -183,7 +183,7 @@ void JPipeline::startDecryptV4(std::uint64_t generation, const WeChatProcessInfo
 			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
 		return;
 	}
-	if (!capture->complete && callbacks.error)
+	if (!capture->message.isEmpty() && callbacks.error)
 		callbacks.error(CoreError::KeyUnavailable, DecryptStage::KeyCaptureStage, capture->message);
 	WeChatProcessInfo current = environment;
 	const std::optional<WeChatProcessInfo> refreshed = JWeChatEnvironmentLocator::locate();

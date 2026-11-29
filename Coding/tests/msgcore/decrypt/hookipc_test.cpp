@@ -166,3 +166,18 @@ TEST(HookIpcTest, WriteExactTimedDeliversTheWholeBuffer)
 	ASSERT_TRUE(hookipc::ReadExactTimed(pair.server, nullptr, buffer, sizeof(buffer), 1000));
 	EXPECT_EQ(std::memcmp(buffer, payload, sizeof(payload)), 0);
 }
+
+TEST(HookIpcTest, CountsTheKeysThatDoNotFitInTheJournal)
+{
+	const std::size_t capacity = hookipc::JournalCapacity;
+	std::unique_ptr<hookipc::KeyJournal> journal = std::make_unique<hookipc::KeyJournal>();
+	std::uint8_t key[hookipc::KeySize] = {};
+	bool appended = true;
+	for (std::size_t index = 0; index < capacity; ++index)
+		appended = hookipc::JournalAppend(journal.get(), key) && appended;
+	EXPECT_TRUE(appended);
+	EXPECT_EQ(hookipc::JournalDropped(journal.get()), 0);
+	EXPECT_FALSE(hookipc::JournalAppend(journal.get(), key));
+	EXPECT_EQ(hookipc::JournalDropped(journal.get()), 1);
+	EXPECT_EQ(hookipc::JournalReserved(journal.get()), static_cast<LONG64>(capacity) + 1);
+}

@@ -50,6 +50,7 @@ public:
 	const QString &dataPath() const;
 	int matchedCount() const;
 	int databaseCount() const;
+	LONG64 droppedCount() const;
 	QHash<QString, QByteArray> takeKeys();
 
 private:

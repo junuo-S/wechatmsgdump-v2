@@ -762,26 +762,36 @@ struct KeyJournal
 {
 	volatile LONG64 reserved;
 	KeySlot entries[JournalCapacity];
+	volatile LONG64 dropped;
 };
 #pragma pack(pop)
 
 static_assert(sizeof(KeySlot) == 8 + KeySize, "unexpected key slot layout");
 static_assert(offsetof(KeyJournal, entries) == 8, "unexpected key journal layout");
 
-inline void JournalAppend(KeyJournal *journal, const std::uint8_t *key)
+inline bool JournalAppend(KeyJournal *journal, const std::uint8_t *key)
 {
 	const LONG64 index = InterlockedIncrement64(&journal->reserved) - 1;
 	if (index < 0 || index >= static_cast<LONG64>(JournalCapacity))
-		return;
+	{
+		InterlockedIncrement64(&journal->dropped);
+		return false;
+	}
 	KeySlot &slot = journal->entries[index];
 	std::memcpy(slot.key, key, KeySize);
 	MemoryBarrier();
 	InterlockedExchange64(&slot.committed, 1);
+	return true;
 }
 
 inline LONG64 JournalReserved(const KeyJournal *journal)
 {
 	return static_cast<LONG64>(journal->reserved);
+}
+
+inline LONG64 JournalDropped(const KeyJournal *journal)
+{
+	return static_cast<LONG64>(journal->dropped);
 }
 
 inline bool JournalRead(const KeyJournal *journal, LONG64 index, std::uint8_t *key)

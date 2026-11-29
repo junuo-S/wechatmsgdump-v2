@@ -240,5 +240,11 @@ JHookCaptureResult JHookCapture::buildResult(JCaptureMonitor &monitor, bool comp
 	result.keys = monitor.takeKeys();
 	result.complete = complete;
 	result.message = message;
+	const qint64 dropped = static_cast<qint64>(monitor.droppedCount());
+	if (dropped > 0)
+	{
+		const QString warning = QStringLiteral("%1 captured keys were dropped").arg(dropped);
+		result.message = result.message.isEmpty() ? warning : result.message + QStringLiteral("; ") + warning;
+	}
 	return result;
 }

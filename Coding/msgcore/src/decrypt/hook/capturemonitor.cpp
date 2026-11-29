@@ -139,6 +139,13 @@ LONG64 JCaptureMonitor::reserved() const
 	return hookipc::JournalReserved(m_journal);
 }
 
+LONG64 JCaptureMonitor::droppedCount() const
+{
+	if (m_journal == nullptr)
+		return 0;
+	return hookipc::JournalDropped(m_journal);
+}
+
 bool JCaptureMonitor::readKey(LONG64 index, std::uint8_t *key) const
 {
 	if (m_journal == nullptr)
