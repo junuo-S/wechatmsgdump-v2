@@ -56,10 +56,15 @@ static bool VerifyFirstPage(const QByteArray &firstPage, const QByteArray &macKe
 
 static bool WriteDecryptedPage(QFile &output, const QByteArray &page, const QByteArray &encryptionKey, bool firstPage)
 {
-	if (firstPage)
-		output.write(QByteArray::fromHex(SqliteHeaderHex));
-	output.write(Aes256CbcDecrypt(encryptionKey, page.mid(page.size() - 48, 16), page.left(page.size() - 48)));
-	output.write(page.right(48));
+	const QByteArray plainPage = Aes256CbcDecrypt(encryptionKey, page.mid(page.size() - 48, 16), page.left(page.size() - 48));
+	if (plainPage.size() != page.size() - 48)
+		return false;
+	if (firstPage && output.write(QByteArray::fromHex(SqliteHeaderHex)) != 16)
+		return false;
+	if (output.write(plainPage) != plainPage.size())
+		return false;
+	if (output.write(page.right(48)) != 48)
+		return false;
 	return output.error() == QFileDevice::NoError;
 }
 
@@ -131,7 +136,7 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 	{
 		QFile::remove(outputPath);
 		if (errorMessage)
-			*errorMessage = QStringLiteral("cannot write output file");
+			*errorMessage = QStringLiteral("cannot decrypt or write output file");
 	}
 	return written;
 }
