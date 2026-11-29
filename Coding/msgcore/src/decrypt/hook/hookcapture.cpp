@@ -226,10 +226,19 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 	if (!complete)
 	{
 		DescribeCaptureFailure(monitor, code, captureError, failure);
-		return std::nullopt;
+		if (!ShouldReturnPartial(code, monitor.matchedCount()))
+			return std::nullopt;
+		return JHookCapture::buildResult(monitor, false, failure.message);
 	}
+	return JHookCapture::buildResult(monitor, true, QString());
+}
+
+JHookCaptureResult JHookCapture::buildResult(JCaptureMonitor &monitor, bool complete, const QString &message)
+{
 	JHookCaptureResult result;
 	result.dataPath = monitor.dataPath();
 	result.keys = monitor.takeKeys();
+	result.complete = complete;
+	result.message = message;
 	return result;
 }

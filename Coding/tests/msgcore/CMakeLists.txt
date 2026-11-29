@@ -2,6 +2,7 @@ wechatmsgdump_add_module_tests(msgcore
     decrypt/capturemonitor_test.cpp
     decrypt/databaseplan_test.cpp
     decrypt/decryptor_test.cpp
+    decrypt/hookcapture_test.cpp
     decrypt/hookipc_test.cpp
     decrypt/keymatcher_test.cpp
     decrypt/merger_test.cpp
