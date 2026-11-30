@@ -12,6 +12,8 @@ STDMETHODIMP_(bool) JWeChatDBDecryptManager::startReadWeChatProcess()
 	{
 		JAccountEvent accountEvent;
 		m_eventHub.notify(&accountEvent);
+		notifyError(CoreError::ProcessNotFound, DecryptStage::LocateStage,
+		            QStringLiteral("WeChat is not running. Start WeChat 4.x and stay on the login page."));
 		return false;
 	}
 	notifyAccount(*processInfo);

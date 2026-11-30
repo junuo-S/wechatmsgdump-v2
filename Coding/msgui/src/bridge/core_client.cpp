@@ -187,7 +187,7 @@ void JCoreClient::applyStage(DecryptStage stage, StageSubType subType, int done,
 	if (subType == StageSubType::EndSubType)
 	{
 		m_busy = false;
-		m_progress = done > 0 ? 1.0 : 0.0;
+		m_progress = total > 0 ? static_cast<double>(done) / static_cast<double>(total) : (done > 0 ? 1.0 : 0.0);
 		emit busyChanged();
 	}
 	emit stageChanged();
