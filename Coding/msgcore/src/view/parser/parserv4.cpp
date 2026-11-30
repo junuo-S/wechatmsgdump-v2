@@ -213,7 +213,12 @@ JViewMessage JParserV4::decodeRow(const QSqlQuery &query, const QString &talker)
 	const std::int64_t senderId = query.value(4).toLongLong();
 	const QString payload = decodePayload(query.value(5), query.value(6), query.value(7).toInt());
 	const QString sender = m_idToUserName.value(senderId);
-	const bool isSelf = !selfUserName().isEmpty() && sender == selfUserName();
+	const QString self = selfUserName();
+	bool isSelf = false;
+	if (!self.isEmpty())
+		isSelf = sender == self;
+	else if (!JMessageClassifier::isGroupTalker(talker))
+		isSelf = !sender.isEmpty() && sender != talker;
 	return makeMessage(rawType, subType, payload, talker, sender, isSelf, createTime, localId, serverId);
 }
 
