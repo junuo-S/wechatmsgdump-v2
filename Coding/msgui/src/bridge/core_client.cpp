@@ -7,6 +7,9 @@
 JCoreClient::JCoreClient(QObject *parent)
     : QObject(parent)
 {
+	m_taskHost = new QObject();
+	m_taskHost->moveToThread(&m_taskThread);
+	m_taskThread.start();
 	ComPtr<IJCoreEntry> entry(GetCoreEntry());
 	if (!entry)
 		return;
@@ -22,6 +25,10 @@ JCoreClient::JCoreClient(QObject *parent)
 
 JCoreClient::~JCoreClient()
 {
+	m_taskThread.quit();
+	m_taskThread.wait();
+	delete m_taskHost;
+	m_taskHost = nullptr;
 	if (m_manager)
 		m_manager->detachObserver(this);
 }
@@ -87,10 +94,24 @@ bool JCoreClient::readWeChatProcess()
 		return false;
 	m_busy = true;
 	emit busyChanged();
-	const bool detected = m_manager->startReadWeChatProcess();
+	const ComPtr<IJWeChatDBDecryptManager> manager = m_manager;
+	QMetaObject::invokeMethod(
+	    m_taskHost,
+	    [this, manager]()
+	    {
+		    const bool detected = manager->startReadWeChatProcess();
+		    QMetaObject::invokeMethod(this, [this, detected]() { finishEnvironmentRead(detected); }, Qt::QueuedConnection);
+	    },
+	    Qt::QueuedConnection);
+	return true;
+}
+
+void JCoreClient::finishEnvironmentRead(bool detected)
+{
 	m_busy = false;
 	emit busyChanged();
-	return detected;
+	if (!detected)
+		emit failed(tr("WeChat 4.x was not found. Start WeChat and stay on the login page."));
 }
 
 bool JCoreClient::startDecrypt()
@@ -100,6 +121,8 @@ bool JCoreClient::startDecrypt()
 		emit failed(tr("Core manager is not available"));
 		return false;
 	}
+	if (m_busy)
+		return false;
 	if (!environmentReady())
 	{
 		emit failed(tr("Please detect the WeChat environment first"));
@@ -110,13 +133,25 @@ bool JCoreClient::startDecrypt()
 	emit stageChanged();
 	m_busy = true;
 	emit busyChanged();
-	const bool started = m_manager->startDecryptDataBase(DecryptOptions{});
+	const ComPtr<IJWeChatDBDecryptManager> manager = m_manager;
+	QMetaObject::invokeMethod(
+	    m_taskHost,
+	    [this, manager]()
+	    {
+		    const bool started = manager->startDecryptDataBase(DecryptOptions{});
+		    QMetaObject::invokeMethod(this, [this, started]() { finishStartDecrypt(started); }, Qt::QueuedConnection);
+	    },
+	    Qt::QueuedConnection);
+	return true;
+}
+
+void JCoreClient::finishStartDecrypt(bool started)
+{
 	if (!started)
 	{
 		m_busy = false;
 		emit busyChanged();
 	}
-	return started;
 }
 
 void JCoreClient::cancelDecrypt()

@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QThread>
 
 #include <wrl/client.h>
 
@@ -52,8 +53,12 @@ signals:
 private:
 	void applyAccount(const AccountInfo &account);
 	void applyStage(DecryptStage stage, StageSubType subType, int done, int total, const QString &message);
+	void finishEnvironmentRead(bool detected);
+	void finishStartDecrypt(bool started);
 
 	Microsoft::WRL::ComPtr<IJWeChatDBDecryptManager> m_manager;
+	QThread m_taskThread;
+	QObject *m_taskHost = nullptr;
 	QString m_version;
 	QString m_wxid;
 	QString m_versionText;
