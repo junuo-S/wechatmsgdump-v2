@@ -5,7 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 
-#include "decrypt/decryptor/pagefile.h"
+#include "utils/utils.h"
 #include "decrypt/decryptor/wechat4page.h"
 
 namespace
@@ -36,13 +36,13 @@ bool DecryptImage(const QByteArray &image, const QByteArray &key, int pageNumber
 	const QByteArray iv = image.mid(wechat4page::IvOffset, wechat4page::IvSize);
 	if (pageNumber == 1)
 	{
-		const QByteArray plain = Aes256CbcDecrypt(key, iv, image.mid(wechat4page::SaltSize, wechat4page::IvOffset - wechat4page::SaltSize));
+		const QByteArray plain = utils::Aes256CbcDecrypt(key, iv, image.mid(wechat4page::SaltSize, wechat4page::IvOffset - wechat4page::SaltSize));
 		if (plain.size() != wechat4page::IvOffset - wechat4page::SaltSize || !IsDatabaseHeader(plain))
 			return false;
-		page = QByteArray::fromHex(SqliteHeaderHex) + plain + QByteArray(wechat4page::ReserveSize, 0);
+		page = QByteArray::fromHex(utils::SqliteHeaderHex) + plain + QByteArray(wechat4page::ReserveSize, 0);
 		return page.size() == wechat4page::PageSize;
 	}
-	const QByteArray plain = Aes256CbcDecrypt(key, iv, image.left(wechat4page::IvOffset));
+	const QByteArray plain = utils::Aes256CbcDecrypt(key, iv, image.left(wechat4page::IvOffset));
 	if (plain.size() != wechat4page::IvOffset)
 		return false;
 	page = plain + QByteArray(wechat4page::ReserveSize, 0);

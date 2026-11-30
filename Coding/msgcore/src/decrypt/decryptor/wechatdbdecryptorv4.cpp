@@ -6,17 +6,9 @@
 #include <QFile>
 
 #include "decrypt/decryptor/decryptorfactory.h"
-#include "decrypt/decryptor/pagefile.h"
+#include "utils/utils.h"
 #include "decrypt/decryptor/wechat4page.h"
 #include "decrypt/decryptor/wechat4wal.h"
-
-static bool DecryptPage(const QByteArray &page, const QByteArray &key, bool firstPage, QByteArray &plainText)
-{
-	const QByteArray cipherText = firstPage ? page.mid(wechat4page::SaltSize, wechat4page::IvOffset - wechat4page::SaltSize) : page.left(wechat4page::IvOffset);
-	const QByteArray iv = page.mid(wechat4page::IvOffset, wechat4page::IvSize);
-	plainText = Aes256CbcDecrypt(key, iv, cipherText);
-	return !plainText.isEmpty();
-}
 
 bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString &outputPath, const QByteArray &key, QString *errorMessage) const
 {
@@ -49,24 +41,38 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	QFile outputFile(outputPath);
-	if (!OpenOutputFile(outputFile, outputPath, errorMessage))
+	if (!utils::OpenOutputFile(outputFile, outputPath, errorMessage))
 	{
 		keyBytes.fill(0);
 		return false;
 	}
+	utils::JAesCbcDecryptor decryptor;
+	if (!decryptor.setKey(keyBytes))
+	{
+		keyBytes.fill(0);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("invalid key material");
+		return false;
+	}
+	const QByteArray outputHeader = QByteArray::fromHex(utils::SqliteHeaderHex);
+	const QByteArray outputReserve(wechat4page::ReserveSize, 0);
+	QByteArray page(wechat4page::PageSize, 0);
+	QByteArray plainText(wechat4page::IvOffset, 0);
 	bool written = true;
 	for (qint64 pageIndex = 0; pageIndex < inputFileSize / wechat4page::PageSize && written; ++pageIndex)
 	{
-		const QByteArray page = inputFile.read(wechat4page::PageSize);
-		if (page.size() != wechat4page::PageSize)
+		if (inputFile.read(page.data(), wechat4page::PageSize) != wechat4page::PageSize)
 		{
 			written = false;
 			if (errorMessage)
 				*errorMessage = QStringLiteral("cannot read source page");
 			break;
 		}
-		QByteArray plainText;
-		if (!DecryptPage(page, keyBytes, pageIndex == 0, plainText))
+		const uchar *start = reinterpret_cast<const uchar *>(page.constData());
+		const int cipherLength = pageIndex == 0 ? wechat4page::IvOffset - wechat4page::SaltSize : wechat4page::IvOffset;
+		const uchar *cipherText = pageIndex == 0 ? start + wechat4page::SaltSize : start;
+		const uchar *initialVector = start + wechat4page::IvOffset;
+		if (!decryptor.decrypt(initialVector, cipherText, cipherLength, reinterpret_cast<uchar *>(plainText.data())))
 		{
 			written = false;
 			if (errorMessage)
@@ -82,7 +88,7 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 				written = false;
 				break;
 			}
-			if (outputFile.write(QByteArray::fromHex(SqliteHeaderHex)) != 16)
+			if (outputFile.write(outputHeader) != outputHeader.size())
 			{
 				written = false;
 				if (errorMessage)
@@ -90,7 +96,7 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 				break;
 			}
 		}
-		if (outputFile.write(plainText) != plainText.size() || outputFile.write(QByteArray(wechat4page::ReserveSize, 0)) != wechat4page::ReserveSize)
+		if (outputFile.write(plainText.constData(), cipherLength) != cipherLength || outputFile.write(outputReserve) != wechat4page::ReserveSize)
 		{
 			written = false;
 			if (errorMessage)

@@ -11,7 +11,7 @@
 #include <QMessageAuthenticationCode>
 
 #include "decrypt/decryptor/decryptorfactory.h"
-#include "decrypt/decryptor/pagefile.h"
+#include "utils/utils.h"
 
 static constexpr int gs_keySize = 32;
 static constexpr int gs_pageSize = 4096;
@@ -59,16 +59,18 @@ static bool VerifyFirstPage(const QByteArray &firstPage, const QByteArray &macKe
 	return hashMac.result().compare(firstPage.mid(firstPage.size() - 32, 20)) == 0;
 }
 
-static bool WriteDecryptedPage(QFile &output, const QByteArray &page, const QByteArray &encryptionKey, bool firstPage)
+static bool WriteDecryptedPage(QFile &output, utils::JAesCbcDecryptor &decryptor, const uchar *page, int pageSize, QByteArray &plainText, bool firstPage)
 {
-	const QByteArray plainPage = Aes256CbcDecrypt(encryptionKey, page.mid(page.size() - 48, 16), page.left(page.size() - 48));
-	if (plainPage.size() != page.size() - 48)
+	const int cipherLength = pageSize - 48;
+	if (plainText.size() < cipherLength)
 		return false;
-	if (firstPage && output.write(QByteArray::fromHex(SqliteHeaderHex)) != 16)
+	if (!decryptor.decrypt(page + cipherLength, page, cipherLength, reinterpret_cast<uchar *>(plainText.data())))
 		return false;
-	if (output.write(plainPage) != plainPage.size())
+	if (firstPage && output.write(QByteArray::fromHex(utils::SqliteHeaderHex)) != 16)
 		return false;
-	if (output.write(page.right(48)) != 48)
+	if (output.write(plainText.constData(), cipherLength) != cipherLength)
+		return false;
+	if (output.write(reinterpret_cast<const char *>(page + cipherLength), 48) != 48)
 		return false;
 	return output.error() == QFileDevice::NoError;
 }
@@ -90,7 +92,7 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	keyMaterial.fill(0);
-	JFileMapper sourceImage;
+	utils::JFileMapper sourceImage;
 	if (!sourceImage.open(sourcePath, errorMessage))
 		return false;
 	const qint64 inputFileSize = sourceImage.size();
@@ -121,19 +123,26 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 			*errorMessage = QStringLiteral("HMAC mismatch");
 		return false;
 	}
+	utils::JAesCbcDecryptor decryptor;
+	if (!decryptor.setKey(encryptionKey))
+	{
+		encryptionKey.fill(0);
+		macKey.fill(0);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot derive the database key");
+		return false;
+	}
+	QByteArray plainPage(gs_pageSize, 0);
 	QFile outputFile(outputPath);
-	if (!OpenOutputFile(outputFile, outputPath, errorMessage))
+	if (!utils::OpenOutputFile(outputFile, outputPath, errorMessage))
 	{
 		encryptionKey.fill(0);
 		macKey.fill(0);
 		return false;
 	}
-	bool written = WriteDecryptedPage(outputFile, firstPage, encryptionKey, true);
+	bool written = WriteDecryptedPage(outputFile, decryptor, inputFileMapPtr + 16, gs_pageSize - 16, plainPage, true);
 	for (qint64 offset = gs_pageSize; written && offset < inputFileSize; offset += gs_pageSize)
-	{
-		const QByteArray page = QByteArray::fromRawData(reinterpret_cast<const char *>(inputFileMapPtr + offset), gs_pageSize);
-		written = WriteDecryptedPage(outputFile, page, encryptionKey, false);
-	}
+		written = WriteDecryptedPage(outputFile, decryptor, inputFileMapPtr + offset, gs_pageSize, plainPage, false);
 	outputFile.close();
 	encryptionKey.fill(0);
 	macKey.fill(0);

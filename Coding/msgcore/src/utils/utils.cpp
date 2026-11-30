@@ -1,4 +1,4 @@
-#include "decrypt/decryptor/pagefile.h"
+#include "utils/utils.h"
 
 #include <windows.h>
 
@@ -9,15 +9,55 @@
 #include <QFileInfo>
 #include <QThread>
 
-static constexpr int gs_openAttempts = 4;
-static constexpr unsigned long gs_openRetryDelayMs = 60;
-static constexpr int gs_keySize = 32;
-static constexpr int gs_ivSize = 16;
+namespace utils
+{
+namespace
+{
+constexpr int gs_openAttempts = 4;
+constexpr unsigned long gs_openRetryDelayMs = 60;
+constexpr int gs_keySize = 32;
+constexpr int gs_ivSize = 16;
 
-static bool IsTransientOpenError(DWORD error)
+bool IsTransientOpenError(DWORD error)
 {
 	return error == ERROR_ACCESS_DENIED || error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION || error == ERROR_FILE_NOT_FOUND ||
 	       error == ERROR_PATH_NOT_FOUND;
+}
+}
+
+JAesCbcDecryptor::JAesCbcDecryptor()
+	: m_context(EVP_CIPHER_CTX_new())
+{
+}
+
+JAesCbcDecryptor::~JAesCbcDecryptor()
+{
+	if (m_context != nullptr)
+		EVP_CIPHER_CTX_free(m_context);
+}
+
+bool JAesCbcDecryptor::setKey(const QByteArray &key)
+{
+	if (m_context == nullptr || key.size() != gs_keySize)
+		return false;
+	if (EVP_DecryptInit_ex(m_context, EVP_aes_256_cbc(), nullptr, reinterpret_cast<const unsigned char *>(key.constData()), nullptr) != 1)
+		return false;
+	return EVP_CIPHER_CTX_set_padding(m_context, 0) == 1;
+}
+
+bool JAesCbcDecryptor::decrypt(const uchar *iv, const uchar *cipherText, int length, uchar *plainText)
+{
+	if (m_context == nullptr || iv == nullptr || cipherText == nullptr || plainText == nullptr || length <= 0)
+		return false;
+	if (EVP_DecryptInit_ex(m_context, nullptr, nullptr, nullptr, iv) != 1)
+		return false;
+	int written = 0;
+	if (EVP_DecryptUpdate(m_context, plainText, &written, cipherText, length) != 1)
+		return false;
+	int finalWritten = 0;
+	if (EVP_DecryptFinal_ex(m_context, plainText + written, &finalWritten) != 1)
+		return false;
+	return written + finalWritten == length;
 }
 
 QByteArray Aes256CbcDecrypt(const QByteArray &key, const QByteArray &iv, const QByteArray &cipherText)
@@ -26,22 +66,14 @@ QByteArray Aes256CbcDecrypt(const QByteArray &key, const QByteArray &iv, const Q
 		return QByteArray();
 	if (key.size() != gs_keySize || iv.size() != gs_ivSize)
 		return QByteArray();
-	EVP_CIPHER_CTX *context = EVP_CIPHER_CTX_new();
-	if (!context)
+	JAesCbcDecryptor decryptor;
+	if (!decryptor.setKey(key))
 		return QByteArray();
 	QByteArray plainBytes(cipherText.length() + 16, 0);
-	int written = 0;
-	int finalWritten = 0;
-	const bool ok = EVP_DecryptInit_ex(context, EVP_aes_256_cbc(), nullptr, reinterpret_cast<const unsigned char *>(key.constData()),
-	                                   reinterpret_cast<const unsigned char *>(iv.constData())) == 1 &&
-	                EVP_CIPHER_CTX_set_padding(context, 0) == 1 &&
-	                EVP_DecryptUpdate(context, reinterpret_cast<unsigned char *>(plainBytes.data()), &written,
-	                                  reinterpret_cast<const unsigned char *>(cipherText.constData()), cipherText.size()) == 1 &&
-	                EVP_DecryptFinal_ex(context, reinterpret_cast<unsigned char *>(plainBytes.data()) + written, &finalWritten) == 1;
-	EVP_CIPHER_CTX_free(context);
-	if (!ok)
+	if (!decryptor.decrypt(reinterpret_cast<const uchar *>(iv.constData()), reinterpret_cast<const uchar *>(cipherText.constData()), cipherText.size(),
+	                       reinterpret_cast<uchar *>(plainBytes.data())))
 		return QByteArray();
-	plainBytes.resize(written + finalWritten);
+	plainBytes.resize(cipherText.length());
 	return plainBytes;
 }
 
@@ -112,4 +144,5 @@ const uchar *JFileMapper::data() const
 qint64 JFileMapper::size() const
 {
 	return m_size;
+}
 }

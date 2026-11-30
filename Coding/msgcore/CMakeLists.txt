@@ -31,8 +31,8 @@ junuo_sources(
     src/decrypt/decryptor/decryptorfactory.cpp
     src/decrypt/decryptor/decryptorfactory.h
     src/decrypt/decryptor/iwechatdbdecryptor.h
-    src/decrypt/decryptor/pagefile.cpp
-    src/decrypt/decryptor/pagefile.h
+    src/utils/utils.cpp
+    src/utils/utils.h
     src/decrypt/decryptor/wechat4page.h
     src/decrypt/decryptor/wechat4wal.cpp
     src/decrypt/decryptor/wechat4wal.h
