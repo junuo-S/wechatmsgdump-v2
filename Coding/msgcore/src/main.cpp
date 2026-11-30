@@ -6,13 +6,13 @@ static IJCoreEntry *CreateEntry()
 {
 	try
 	{
-		static ComPtr<IJCoreEntry> entry = []()
+		static IJCoreEntry *entry = []()
 		{
 			ComPtr<IJCoreEntry> value;
 			value.Attach(JUNUO_COM_NEW(JCoreEntry));
-			return value;
+			return value.Detach();
 		}();
-		return entry.Get();
+		return entry;
 	}
 	catch (...)
 	{
