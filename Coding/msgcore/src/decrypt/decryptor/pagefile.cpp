@@ -67,3 +67,49 @@ bool OpenOutputFile(QFile &file, const QString &outputPath, QString *errorMessag
 	}
 	return false;
 }
+
+JFileMapper::~JFileMapper()
+{
+	if (m_data != nullptr)
+	{
+		m_file.unmap(m_data);
+		m_data = nullptr;
+	}
+}
+
+bool JFileMapper::open(const QString &sourcePath, QString *errorMessage)
+{
+	if (!QFileInfo::exists(sourcePath))
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot open source file");
+		return false;
+	}
+	m_file.setFileName(sourcePath);
+	if (!m_file.open(QIODevice::ReadOnly))
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot open source file");
+		return false;
+	}
+	m_size = m_file.size();
+	m_data = m_file.map(0, m_size);
+	m_file.close();
+	if (m_data == nullptr)
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("cannot map source file");
+		return false;
+	}
+	return true;
+}
+
+const uchar *JFileMapper::data() const
+{
+	return m_data;
+}
+
+qint64 JFileMapper::size() const
+{
+	return m_size;
+}

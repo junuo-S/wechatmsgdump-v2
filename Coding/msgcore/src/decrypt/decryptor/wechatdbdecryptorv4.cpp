@@ -82,7 +82,13 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 				written = false;
 				break;
 			}
-			outputFile.write(QByteArray::fromHex(SqliteHeaderHex));
+			if (outputFile.write(QByteArray::fromHex(SqliteHeaderHex)) != 16)
+			{
+				written = false;
+				if (errorMessage)
+					*errorMessage = QStringLiteral("cannot write output file");
+				break;
+			}
 		}
 		if (outputFile.write(plainText) != plainText.size() || outputFile.write(QByteArray(wechat4page::ReserveSize, 0)) != wechat4page::ReserveSize)
 		{

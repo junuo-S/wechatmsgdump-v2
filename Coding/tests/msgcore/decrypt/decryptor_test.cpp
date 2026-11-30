@@ -1,3 +1,6 @@
+#define NOMINMAX
+#include <windows.h>
+
 #include <gtest/gtest.h>
 #include <openssl/evp.h>
 #include <QAtomicInt>
@@ -400,4 +403,40 @@ TEST(WeChatDBDecryptorTest, ReportsUnexpectedFailureInsteadOfTerminating)
 	EXPECT_EQ(errors.loadRelaxed(), 1);
 	EXPECT_EQ(succeeded.loadRelaxed(), 0);
 	EXPECT_EQ(totalSeen.loadRelaxed(), 1);
+}
+
+TEST(PageFileTest, MapsTheFileAndReleasesTheMapping)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-pagefile-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	QByteArray content(PageSize * 2, 0);
+	for (qsizetype index = 0; index < content.size(); ++index)
+		content[index] = static_cast<char>(index % 251);
+	{
+		QFile source(sourcePath);
+		ASSERT_TRUE(source.open(QIODevice::WriteOnly));
+		ASSERT_EQ(source.write(content), content.size());
+	}
+	{
+		JFileMapper image;
+		QString error;
+		ASSERT_TRUE(image.open(sourcePath, &error)) << error.toStdString();
+		EXPECT_EQ(image.size(), content.size());
+		EXPECT_EQ(std::memcmp(image.data(), content.constData(), static_cast<std::size_t>(content.size())), 0);
+		MEMORY_BASIC_INFORMATION mappedRegion{};
+		ASSERT_EQ(VirtualQuery(image.data(), &mappedRegion, sizeof(mappedRegion)), sizeof(mappedRegion));
+		EXPECT_EQ(mappedRegion.Type, MEM_MAPPED);
+	}
+	EXPECT_TRUE(QFile::remove(sourcePath));
+}
+
+TEST(PageFileTest, ReportsAFileThatCannotBeOpened)
+{
+	JFileMapper image;
+	QString error;
+	EXPECT_FALSE(image.open(QDir::currentPath() + QStringLiteral("/msgcore-missing-source.db"), &error));
+	EXPECT_EQ(error, QStringLiteral("cannot open source file"));
+	EXPECT_EQ(image.data(), nullptr);
+	EXPECT_EQ(image.size(), 0);
 }

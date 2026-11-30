@@ -73,22 +73,6 @@ static bool WriteDecryptedPage(QFile &output, const QByteArray &page, const QByt
 	return output.error() == QFileDevice::NoError;
 }
 
-static bool OpenAndMap(const QString &sourcePath, QFile &inputFile, uchar *&mappedData, qint64 &fileSize, QString *errorMessage)
-{
-	if (!QFileInfo::exists(sourcePath) || !inputFile.open(QIODevice::ReadOnly))
-	{
-		if (errorMessage)
-			*errorMessage = QStringLiteral("cannot open source file");
-		return false;
-	}
-	fileSize = inputFile.size();
-	mappedData = inputFile.map(0, fileSize);
-	inputFile.close();
-	if (!mappedData && errorMessage)
-		*errorMessage = QStringLiteral("cannot map source file");
-	return mappedData != nullptr;
-}
-
 bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString &outputPath, const QByteArray &key, QString *errorMessage) const
 {
 	if (key.length() != 64)
@@ -106,11 +90,11 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	keyMaterial.fill(0);
-	QFile inputFile(sourcePath);
-	uchar *inputFileMapPtr = nullptr;
-	qint64 inputFileSize = 0;
-	if (!OpenAndMap(sourcePath, inputFile, inputFileMapPtr, inputFileSize, errorMessage))
+	JFileMapper sourceImage;
+	if (!sourceImage.open(sourcePath, errorMessage))
 		return false;
+	const qint64 inputFileSize = sourceImage.size();
+	const uchar *inputFileMapPtr = sourceImage.data();
 	if (inputFileSize < gs_pageSize || inputFileSize % gs_pageSize != 0)
 	{
 		if (errorMessage)
