@@ -16,3 +16,4 @@ function(wechatmsgdump_add_module_tests module)
 endfunction()
 
 add_subdirectory(msgcore)
+add_subdirectory(msgui)

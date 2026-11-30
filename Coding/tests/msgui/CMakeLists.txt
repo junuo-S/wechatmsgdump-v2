@@ -1,0 +1,10 @@
+junuo_package(msgui_smoke CONSOLE)
+junuo_sources(smoke.cpp)
+if(MSVC)
+    junuo_compile_options(/W4 /permissive- /utf-8)
+endif()
+add_dependencies(msgui_smoke msgui)
+add_test(NAME msgui_smoke COMMAND msgui_smoke --self-test)
+get_filename_component(qt_bin_dir "${Qt6_DIR}/../../../bin" ABSOLUTE)
+set_tests_properties(msgui_smoke PROPERTIES ENVIRONMENT_MODIFICATION
+    "PATH=path_list_prepend:${qt_bin_dir};PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY};QT_QPA_PLATFORM=set:offscreen;QT_QUICK_BACKEND=set:software")
