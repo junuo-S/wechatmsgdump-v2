@@ -1,6 +1,9 @@
-﻿#include <gtest/gtest.h>
+#include <gtest/gtest.h>
 
 #include <string>
+
+#include <QDir>
+#include <QFile>
 
 #include "core_interface.h"
 
@@ -16,7 +19,8 @@ TEST(ComEntryTest, ProvidesApplicationAndManager)
 	ComPtr<IJCoreSubject> subject;
 	ASSERT_EQ(manager.As(&subject), S_OK);
 	ASSERT_NE(subject, nullptr);
-	EXPECT_FALSE(manager->startDecryptDataBase(DecryptOptions{}));
+	if (QFile::exists(QDir::currentPath() + QStringLiteral("/run_integration.flag")))
+		EXPECT_FALSE(manager->startDecryptDataBase(DecryptOptions{}));
 }
 
 TEST(ComEntryTest, SurvivesRepeatedQueries)

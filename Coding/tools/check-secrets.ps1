@@ -2,9 +2,24 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (& git rev-parse --show-toplevel).Trim()
 $relativeFiles = & git -C $repoRoot ls-files
 $violations = New-Object 'System.Collections.Generic.List[string]'
-$allowedHex = @('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f')
+$allowedHex = @(
+    '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
+    '000102030405060708090a0b0c0d0e0f',
+    '53514c69746520666f726d6174203300',
+    '0e357dd3bae1549ad1ea0145f1362d057695dce0'
+)
+$syntheticFixtureFiles = @(
+    'Coding/tests/msgcore/decrypt/reader_test.cpp',
+    'Coding/tests/msgcore/decrypt/decryptor_test.cpp',
+    'Coding/tests/msgcore/integration/real_decrypt_test.cpp'
+)
 $binaryExtensions = @('.png', '.jpg', '.jpeg', '.ico', '.pdf', '.zip', '.7z', '.gz', '.exe', '.dll', '.pdb', '.lib', '.obj', '.pyc')
-$artifactPattern = '^build/|^decrypted/|\.(db|db-wal|db-shm|wal|material|kvdb|kvdb-wal|mmkv)$'
+$artifactPattern = '^(build|build-demo|keys|decrypted|out)/|\.(db|db-wal|db-shm|wal|material|kvdb|kvdb-wal|mmkv)$|(^|/)integration_result\.txt$|(^|/)run_integration\.flag$'
+$hexPattern = '(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?:[0-9a-fA-F]{8}){0,3}(?![0-9a-fA-F])'
+$accountPattern = 'wxid_[0-9A-Za-z]{6,}'
+$profilePattern = '[A-Za-z]:[\\/]+(?:[^\\/\r\n"'']+[\\/])*(?:Users|用户)[\\/]'
+$accountDirectoryPattern = '[A-Za-z]:[\\/]+(?:[^\\/\r\n"'']+[\\/])*xwechat_files(?![A-Za-z0-9_])'
+$phonePattern = '(?<!\d)1[3-9]\d{9}(?!\d)'
 foreach ($relativeFile in $relativeFiles)
 {
     if ($relativeFile -match $artifactPattern)
@@ -17,6 +32,7 @@ foreach ($relativeFile in $relativeFiles)
     {
         continue
     }
+    $isSynthetic = $syntheticFixtureFiles -contains $relativeFile
     $fullPath = Join-Path $repoRoot $relativeFile
     if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf))
     {
@@ -27,7 +43,7 @@ foreach ($relativeFile in $relativeFiles)
     {
         $line = $lines[$index]
         $lineNumber = $index + 1
-        foreach ($match in [regex]::Matches($line, '(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])'))
+        foreach ($match in [regex]::Matches($line, $hexPattern))
         {
             if ($allowedHex -contains $match.Value)
             {
@@ -35,15 +51,22 @@ foreach ($relativeFile in $relativeFiles)
             }
             $violations.Add("${relativeFile}:${lineNumber}: hex key material")
         }
-        foreach ($match in [regex]::Matches($line, 'wxid_[0-9A-Za-z]{10,}'))
+        if (-not $isSynthetic)
         {
-            $violations.Add("${relativeFile}:${lineNumber}: account identifier")
+            foreach ($match in [regex]::Matches($line, $accountPattern))
+            {
+                $violations.Add("${relativeFile}:${lineNumber}: account identifier")
+            }
+            foreach ($match in [regex]::Matches($line, $profilePattern))
+            {
+                $violations.Add("${relativeFile}:${lineNumber}: user profile path")
+            }
+            foreach ($match in [regex]::Matches($line, $accountDirectoryPattern))
+            {
+                $violations.Add("${relativeFile}:${lineNumber}: account directory path")
+            }
         }
-        foreach ($match in [regex]::Matches($line, '[A-Za-z]:\\Users\\'))
-        {
-            $violations.Add("${relativeFile}:${lineNumber}: user profile path")
-        }
-        foreach ($match in [regex]::Matches($line, '(?<!\d)1[3-9]\d{9}(?!\d)'))
+        foreach ($match in [regex]::Matches($line, $phonePattern))
         {
             $violations.Add("${relativeFile}:${lineNumber}: phone number")
         }

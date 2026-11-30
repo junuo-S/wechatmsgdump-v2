@@ -1,4 +1,4 @@
-﻿#include <gtest/gtest.h>
+#include <gtest/gtest.h>
 
 #include <condition_variable>
 #include <mutex>
@@ -94,9 +94,14 @@ private:
 	QStringList m_errors;
 };
 
+static QString ResultPath()
+{
+	return QDir(QDir::tempPath()).filePath(QStringLiteral("wechatmsgdump_integration_result.txt"));
+}
+
 static void WriteResult(const QString &text)
 {
-	QFile file(QDir::currentPath() + QStringLiteral("/integration_result.txt"));
+	QFile file(ResultPath());
 	if (file.open(QIODevice::Append | QIODevice::Text))
 	{
 		file.write(text.toUtf8());
@@ -108,7 +113,7 @@ TEST(WeChatDecryptIntegration, DecryptsRunningWeChat39)
 {
 	if (!QFile::exists(QDir::currentPath() + QStringLiteral("/run_integration.flag")))
 		GTEST_SKIP() << "Create run_integration.flag to run against a live WeChat client";
-	QFile::remove(QDir::currentPath() + QStringLiteral("/integration_result.txt"));
+	QFile::remove(ResultPath());
 	ComPtr<IJCoreEntry> entry(GetCoreEntry());
 	ASSERT_NE(entry, nullptr);
 	const ComPtr<IJCoreApplication> application(entry->getCoreApplication());

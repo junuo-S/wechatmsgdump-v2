@@ -69,6 +69,7 @@
 #include <windows.h>
 #include <bcrypt.h>
 #include <cstdio>
+#include <cstring>
 
 #pragma comment(lib, "bcrypt.lib")
 
@@ -78,10 +79,9 @@
 
 // 随便挑一个库，用来验证候选 key 对不对。
 // 注意：必须是【当前登录账号】的库 —— 每个账号的 key 不同，拿旧账号的库来校验
-// 会永远不命中，hook 就一直留着不卸。
-static const char* DB_PATH =
-    "D:\\Honor\\Documents\\xwechat_files\\"
-    "wxid_02698uxuo98o22_cfac\\db_storage\\contact\\contact.db";
+// 会永远不命中，hook 就一直留着不卸。运行时在本机 xwechat_files 下找第一个带
+// db_storage\contact\contact.db 的账号目录，不写死任何路径。
+static char g_dbPath[MAX_PATH] = {};
 
 // 微信 4.2.0.13 的 AES_set_encrypt_key（Weixin.dll 基址 + RVA）
 static const UINT64 AES_RVA = 0x5B5AEE0;
@@ -138,12 +138,48 @@ static void LogKey(const unsigned char* key)
 }
 
 // 只读 page1 一次，省得 hook 里反复读盘
+static bool ResolveProbeDatabase()
+{
+    char profile[MAX_PATH] = {};
+    if (GetEnvironmentVariableA("USERPROFILE", profile, MAX_PATH) == 0)
+        return false;
+    char root[MAX_PATH] = {};
+    sprintf_s(root, sizeof(root), "%s\\Documents\\xwechat_files", profile);
+    char pattern[MAX_PATH] = {};
+    sprintf_s(pattern, sizeof(pattern), "%s\\*", root);
+    WIN32_FIND_DATAA data = {};
+    HANDLE find = FindFirstFileA(pattern, &data);
+    if (find == INVALID_HANDLE_VALUE)
+        return false;
+    bool found = false;
+    do {
+        if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+            continue;
+        if (data.cFileName[0] == '.')
+            continue;
+        char candidate[MAX_PATH] = {};
+        sprintf_s(candidate, sizeof(candidate), "%s\\%s\\db_storage\\contact\\contact.db",
+                  root, data.cFileName);
+        if (GetFileAttributesA(candidate) == INVALID_FILE_ATTRIBUTES)
+            continue;
+        strcpy_s(g_dbPath, sizeof(g_dbPath), candidate);
+        found = true;
+        break;
+    } while (FindNextFileA(find, &data));
+    FindClose(find);
+    return found;
+}
+
 static void LoadPage()
 {
-    HANDLE h = CreateFileA(DB_PATH, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+    if (g_dbPath[0] == 0 && !ResolveProbeDatabase()) {
+        Log("[ERR] xwechat_files 下找不到 contact.db\n");
+        return;
+    }
+    HANDLE h = CreateFileA(g_dbPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                            nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
-        Log("[ERR] 打不开 DB_PATH，检查路径\n");
+        Log("[ERR] 打不开 contact.db，检查权限\n");
         return;
     }
     DWORD rd = 0;

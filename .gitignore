@@ -12,4 +12,5 @@ __pycache__/
 *.kvdb
 *.kvdb-wal
 *.mmkv
+integration_result.txt
 /cmake-python-helper.log
