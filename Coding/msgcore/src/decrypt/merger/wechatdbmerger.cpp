@@ -139,7 +139,8 @@ JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QStr
 {
 	JMergeReport report;
 	QDir().mkpath(QFileInfo(outputPath).absolutePath());
-	QFile::remove(outputPath);
+	if (!QFile::remove(outputPath) && QFile::exists(outputPath))
+		return report;
 	const QString connectionName = QStringLiteral("wmd_merge_%1").arg(reinterpret_cast<quintptr>(QThread::currentThreadId()));
 	{
 		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);

@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#define NOMINMAX
+#include <windows.h>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QList>
@@ -233,4 +236,25 @@ TEST(MergerTest, ReportsProgressForEverySourceDatabase)
 	EXPECT_EQ(steps.at(0).second, 2);
 	EXPECT_EQ(steps.at(1).first, 2);
 	EXPECT_EQ(steps.at(1).second, 2);
+}
+
+TEST(MergerTest, ReportsFailureWhenTheOutputFileCannotBeReplaced)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("first.db"));
+	CreateSourceDatabase(sourcePath, {{1, QStringLiteral("alice")}});
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	CreateSourceDatabase(mergedPath, {{1, QStringLiteral("stale")}});
+
+	HANDLE holder = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(mergedPath).utf16()), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+	                            FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_NE(holder, INVALID_HANDLE_VALUE);
+
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{sourcePath}, mergedPath, {});
+
+	CloseHandle(holder);
+	EXPECT_FALSE(report.created);
+	EXPECT_EQ(report.mergedDatabases, 0);
+	EXPECT_EQ(report.failedTables, 0);
 }
