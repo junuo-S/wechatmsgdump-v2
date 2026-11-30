@@ -32,8 +32,6 @@ static int RunApplication(int argc, char **argv)
 		if (engine.rootObjects().isEmpty())
 			return 3;
 		QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
-		if (window)
-			QObject::connect(window, &QQuickWindow::closing, &application, [&application](QQuickCloseEvent *) { application.quit(); });
 		for (int i = 1; i < argc; ++i)
 		{
 			if (std::string_view(argv[i]) == "--screenshot" && i + 1 < argc && window)
