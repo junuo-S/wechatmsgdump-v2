@@ -77,6 +77,8 @@ TEST(DatabaseKeyMatcherTest, MatchesKeyForEncryptedDatabase)
 	const QHash<QString, QByteArray> keys = matcher.takeKeys();
 	ASSERT_EQ(keys.size(), 1);
 	EXPECT_EQ(keys.value(QStringLiteral("source.db")), key);
+	EXPECT_EQ(matcher.matchedCount(), 0);
+	EXPECT_TRUE(matcher.takeKeys().isEmpty());
 }
 
 TEST(DatabaseKeyMatcherTest, ReplacesRekeyedDatabase)

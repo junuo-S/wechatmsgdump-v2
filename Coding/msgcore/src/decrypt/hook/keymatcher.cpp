@@ -134,6 +134,7 @@ QHash<QString, QByteArray> JDatabaseKeyMatcher::takeKeys()
 {
 	QHash<QString, QByteArray> keys = std::move(m_keys);
 	m_keys.clear();
+	m_matchCount = 0;
 	return keys;
 }
 

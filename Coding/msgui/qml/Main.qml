@@ -16,10 +16,29 @@ ApplicationWindow {
     minimumWidth: 620
     minimumHeight: 500
     visible: true
+    property bool quitting: false
     onClosing: (close) => {
-        close.accepted = true
+        if (!core.busy) {
+            close.accepted = true
+            core.cancelDecrypt()
+            Qt.quit()
+            return
+        }
+        close.accepted = false
+        window.quitting = true
         core.cancelDecrypt()
-        Qt.quit()
+    }
+    Timer {
+        interval: 30000
+        running: window.quitting
+        onTriggered: Qt.quit()
+    }
+    Connections {
+        target: core
+        function onBusyChanged() {
+            if (!core.busy && window.quitting)
+                Qt.quit()
+        }
     }
     title: qsTr("WeChatMsgDump")
     flags: Qt.Window | Qt.FramelessWindowHint
