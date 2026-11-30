@@ -20,7 +20,7 @@ static IJCoreEntry *CreateEntry()
 	}
 }
 
-extern "C" __declspec(dllexport) IJCoreEntry *GetCoreEntry()
+extern "C" MSG_CORE_API IJCoreEntry *GetCoreEntry()
 {
 	__try
 	{

@@ -18,7 +18,7 @@ public:
 	END_INTERFACE_MAP()
 
 	JWeChatDBDecryptManager() = default;
-	~JWeChatDBDecryptManager() override;
+	~JWeChatDBDecryptManager();
 
 	STDMETHODIMP_(bool) startReadWeChatProcess() override;
 	STDMETHODIMP_(bool) startDecryptDataBase(const DecryptOptions &options) override;

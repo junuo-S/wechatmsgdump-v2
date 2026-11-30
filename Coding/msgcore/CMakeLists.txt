@@ -58,7 +58,7 @@ junuo_sources(
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core OpenSSL Qt6Sql)
 set_target_properties(OpenSSL::Crypto PROPERTIES IMPORTED_GLOBAL TRUE)
-junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}")
+junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}" MSG_CORE_STATIC)
 junuo_compile_options(/W4 /permissive- /utf-8)
 junuo_link_packages(version)
 junuo_link_packages(psapi)

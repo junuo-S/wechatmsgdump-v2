@@ -8,7 +8,15 @@
 
 using Microsoft::WRL::ComPtr;
 
-interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a01")) IJUnknown : public IUnknown{virtual ~IJUnknown(){}};
+#if defined(MSG_CORE_STATIC)
+#define MSG_CORE_API
+#elif defined(MSG_CORE_BUILD)
+#define MSG_CORE_API __declspec(dllexport)
+#else
+#define MSG_CORE_API __declspec(dllimport)
+#endif
+
+interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a01")) IJUnknown : public IUnknown{};
 
 interface IJCoreObserver;
 
@@ -45,4 +53,4 @@ interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a02")) IJCoreEntry :
 	virtual IJCoreApplication *getCoreApplication() = 0;
 };
 
-extern "C" __declspec(dllexport) IJCoreEntry *GetCoreEntry();
+extern "C" MSG_CORE_API IJCoreEntry *GetCoreEntry();
