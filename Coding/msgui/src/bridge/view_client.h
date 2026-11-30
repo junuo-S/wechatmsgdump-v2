@@ -1,0 +1,125 @@
+#pragma once
+
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <QThread>
+#include <QVariantList>
+
+#include <atomic>
+#include <functional>
+
+#include <wrl/client.h>
+
+#include "core_interface.h"
+#include "view_interface.h"
+
+class JViewClient : public QObject
+{
+	Q_OBJECT
+	Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+	Q_PROPERTY(bool detected READ detected NOTIFY detectedChanged)
+	Q_PROPERTY(QString detectedPath READ detectedPath NOTIFY detectedChanged)
+	Q_PROPERTY(QString detectedSource READ detectedSource NOTIFY detectedChanged)
+	Q_PROPERTY(QString databasePath READ databasePath NOTIFY databaseChanged)
+	Q_PROPERTY(QString versionLabel READ versionLabel NOTIFY databaseChanged)
+	Q_PROPERTY(QString selfName READ selfName NOTIFY databaseChanged)
+	Q_PROPERTY(QVariantList conversations READ conversations NOTIFY conversationsChanged)
+	Q_PROPERTY(QVariantList contacts READ contacts NOTIFY contactsChanged)
+	Q_PROPERTY(QVariantList members READ members NOTIFY membersChanged)
+	Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
+	Q_PROPERTY(QString currentTalker READ currentTalker NOTIFY conversationChanged)
+	Q_PROPERTY(QString currentTitle READ currentTitle NOTIFY conversationChanged)
+	Q_PROPERTY(int currentKind READ currentKind NOTIFY conversationChanged)
+	Q_PROPERTY(int messageCount READ messageCount NOTIFY conversationChanged)
+	Q_PROPERTY(bool hasOlder READ hasOlder NOTIFY conversationChanged)
+	Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+	Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchChanged)
+	Q_PROPERTY(bool searching READ searching NOTIFY searchChanged)
+	Q_PROPERTY(QString errorText READ errorText NOTIFY errorChanged)
+
+public:
+	explicit JViewClient(QObject *parent = nullptr);
+	~JViewClient() override;
+
+	QString state() const;
+	bool detected() const;
+	QString detectedPath() const;
+	QString detectedSource() const;
+	QString databasePath() const;
+	QString versionLabel() const;
+	QString selfName() const;
+	QVariantList conversations() const;
+	QVariantList contacts() const;
+	QVariantList members() const;
+	QVariantList messages() const;
+	QString currentTalker() const;
+	QString currentTitle() const;
+	int currentKind() const;
+	int messageCount() const;
+	bool hasOlder() const;
+	bool loading() const;
+	QVariantList searchResults() const;
+	bool searching() const;
+	QString errorText() const;
+
+	Q_INVOKABLE void probeExisting(const QString &wxidHint);
+	Q_INVOKABLE bool openDatabase(const QString &path);
+	Q_INVOKABLE void closeDatabase();
+	Q_INVOKABLE void selectConversation(const QString &talker);
+	Q_INVOKABLE void loadOlder();
+	Q_INVOKABLE void loadAround(qint64 createTime, qint64 localId);
+	Q_INVOKABLE void search(const QString &keyword, const QString &talker);
+	Q_INVOKABLE void clearSearch();
+	Q_INVOKABLE void requestAvatar(const QString &userName);
+	Q_INVOKABLE void loadMembers(const QString &room);
+
+signals:
+	void stateChanged();
+	void detectedChanged();
+	void databaseChanged();
+	void conversationsChanged();
+	void contactsChanged();
+	void membersChanged();
+	void messagesChanged();
+	void messagesPrepended(int count);
+	void conversationChanged();
+	void loadingChanged();
+	void searchChanged();
+	void errorChanged();
+	void avatarLoaded(const QString &userName);
+
+private:
+	void post(const std::function<void()> &task);
+	void setState(const QString &state);
+	void setError(const QString &message);
+	void resetConversation();
+
+	Microsoft::WRL::ComPtr<IJWeChatDBViewManager> m_manager;
+	QThread m_taskThread;
+	QObject *m_taskHost = nullptr;
+	QString m_state;
+	bool m_detected = false;
+	QString m_detectedPath;
+	QString m_detectedSource;
+	QString m_databasePath;
+	QString m_versionLabel;
+	QString m_selfName;
+	QVariantList m_conversations;
+	QVariantList m_contacts;
+	QVariantList m_members;
+	QVariantList m_messages;
+	QString m_currentTalker;
+	QString m_currentTitle;
+	int m_currentKind = 0;
+	int m_messageCount = 0;
+	bool m_hasOlder = false;
+	bool m_loading = false;
+	QVariantList m_searchResults;
+	bool m_searching = false;
+	QString m_errorText;
+	qint64 m_firstTime = 0;
+	qint64 m_firstLocalId = 0;
+	QSet<QString> m_avatarRequested;
+	std::atomic<quint64> m_generation{0};
+};

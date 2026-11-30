@@ -1,11 +1,15 @@
-﻿junuo_package(msgui SHARED)
+junuo_package(msgui SHARED)
 junuo_sources(
     junuo_moc
     def/msgui.def
     i18n/msgui_zh_CN.ts
     qml/qml.qrc
+    src/bridge/avatar_image_provider.cpp
+    src/bridge/avatar_image_provider.h
     src/bridge/core_client.cpp
     src/bridge/core_client.h
+    src/bridge/view_client.cpp
+    src/bridge/view_client.h
     src/main.cpp
 )
 junuo_include_directories(. ./src ../include)

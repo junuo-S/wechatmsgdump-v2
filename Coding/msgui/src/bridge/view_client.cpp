@@ -1,0 +1,651 @@
+#include "view_client.h"
+
+#include "avatar_image_provider.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QImage>
+#include <QVariantMap>
+
+static QString singleLine(const QString &text)
+{
+	QString result = text;
+	result.replace(QLatin1Char('\r'), QLatin1Char(' '));
+	result.replace(QLatin1Char('\n'), QLatin1Char(' '));
+	result.replace(QLatin1Char('\t'), QLatin1Char(' '));
+	return result;
+}
+
+static QVariantMap contentToVariant(const JViewContent &content)
+{
+	QVariantMap map;
+	map.insert(QStringLiteral("text"), content.text);
+	map.insert(QStringLiteral("title"), content.title);
+	map.insert(QStringLiteral("description"), content.description);
+	map.insert(QStringLiteral("url"), content.url);
+	map.insert(QStringLiteral("sourceName"), content.sourceName);
+	map.insert(QStringLiteral("fileName"), content.fileName);
+	map.insert(QStringLiteral("fileExt"), content.fileExt);
+	map.insert(QStringLiteral("quoteSender"), content.quoteSender);
+	map.insert(QStringLiteral("quoteText"), content.quoteText);
+	map.insert(QStringLiteral("summary"), content.summary);
+	map.insert(QStringLiteral("amount"), content.amount);
+	map.insert(QStringLiteral("note"), content.note);
+	map.insert(QStringLiteral("label"), content.label);
+	map.insert(QStringLiteral("unavailableReason"), content.unavailableReason);
+	map.insert(QStringLiteral("fileSize"), content.fileSize);
+	map.insert(QStringLiteral("durationMs"), content.durationMs);
+	map.insert(QStringLiteral("width"), content.width);
+	map.insert(QStringLiteral("height"), content.height);
+	map.insert(QStringLiteral("itemCount"), content.itemCount);
+	map.insert(QStringLiteral("playable"), content.playable);
+	map.insert(QStringLiteral("encrypted"), content.encrypted);
+	return map;
+}
+
+static QVariantMap messageToVariant(const JViewMessage &message)
+{
+	const QDateTime moment = QDateTime::fromSecsSinceEpoch(message.createTime);
+	QVariantMap map;
+	map.insert(QStringLiteral("localId"), message.localId);
+	map.insert(QStringLiteral("serverId"), message.serverId);
+	map.insert(QStringLiteral("createTime"), message.createTime);
+	map.insert(QStringLiteral("timeText"), moment.toString(QStringLiteral("MM-dd HH:mm")));
+	map.insert(QStringLiteral("dayText"), moment.toString(QStringLiteral("yyyy-MM-dd")));
+	map.insert(QStringLiteral("fullTime"), moment.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
+	map.insert(QStringLiteral("type"), static_cast<int>(message.type));
+	map.insert(QStringLiteral("rawType"), static_cast<uint>(message.rawType));
+	map.insert(QStringLiteral("rawSubType"), static_cast<uint>(message.rawSubType));
+	map.insert(QStringLiteral("isSelf"), message.isSelf);
+	map.insert(QStringLiteral("isGroup"), message.isGroup);
+	map.insert(QStringLiteral("senderUserName"), message.senderUserName);
+	map.insert(QStringLiteral("senderName"), message.senderName);
+	map.insert(QStringLiteral("content"), contentToVariant(message.content));
+	return map;
+}
+
+static QVariantMap conversationToVariant(const JViewConversation &conversation)
+{
+	const QDateTime moment = QDateTime::fromSecsSinceEpoch(conversation.lastTime);
+	QVariantMap map;
+	map.insert(QStringLiteral("talker"), conversation.talker);
+	map.insert(QStringLiteral("name"), conversation.name);
+	map.insert(QStringLiteral("preview"), singleLine(conversation.preview));
+	map.insert(QStringLiteral("lastTime"), conversation.lastTime);
+	map.insert(QStringLiteral("timeText"), moment.toString(QStringLiteral("MM-dd HH:mm")));
+	map.insert(QStringLiteral("unreadCount"), conversation.unreadCount);
+	map.insert(QStringLiteral("hidden"), conversation.hidden);
+	map.insert(QStringLiteral("kind"), static_cast<int>(conversation.type));
+	return map;
+}
+
+static QVariantMap contactToVariant(const JViewContact &contact)
+{
+	QVariantMap map;
+	map.insert(QStringLiteral("userName"), contact.userName);
+	map.insert(QStringLiteral("name"), contact.name);
+	map.insert(QStringLiteral("alias"), contact.alias);
+	map.insert(QStringLiteral("remark"), contact.remark);
+	map.insert(QStringLiteral("kind"), static_cast<int>(contact.type));
+	return map;
+}
+
+static QVariantMap hitToVariant(const JViewSearchHit &hit)
+{
+	const QDateTime moment = QDateTime::fromSecsSinceEpoch(hit.createTime);
+	QVariantMap map;
+	map.insert(QStringLiteral("talker"), hit.talker);
+	map.insert(QStringLiteral("conversationName"), hit.conversationName);
+	map.insert(QStringLiteral("preview"), singleLine(hit.preview));
+	map.insert(QStringLiteral("createTime"), hit.createTime);
+	map.insert(QStringLiteral("localId"), hit.localId);
+	map.insert(QStringLiteral("timeText"), moment.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
+	return map;
+}
+
+static QVariantList convertMessages(const QList<JViewMessage> &items)
+{
+	QVariantList list;
+	list.reserve(items.size());
+	for (const JViewMessage &item : items)
+		list.append(messageToVariant(item));
+	return list;
+}
+
+JViewClient::JViewClient(QObject *parent)
+	: QObject(parent)
+{
+	m_taskHost = new QObject();
+	m_taskHost->moveToThread(&m_taskThread);
+	connect(&m_taskThread, &QThread::finished, m_taskHost, &QObject::deleteLater);
+	m_taskThread.start();
+	IJCoreEntry *entry = GetCoreEntry();
+	IJCoreApplication *application = entry != nullptr ? entry->getCoreApplication() : nullptr;
+	if (application != nullptr)
+		m_manager = application->getViewManager();
+}
+
+JViewClient::~JViewClient()
+{
+	++m_generation;
+	if (m_manager != nullptr && m_taskHost != nullptr)
+	{
+		QMetaObject::invokeMethod(m_taskHost, [this]() { m_manager->closeDatabase(); }, Qt::BlockingQueuedConnection);
+	}
+	m_taskThread.quit();
+	m_taskThread.wait();
+	JAvatarImageProvider::clear();
+}
+
+QString JViewClient::state() const
+{
+	return m_state;
+}
+
+bool JViewClient::detected() const
+{
+	return m_detected;
+}
+
+QString JViewClient::detectedPath() const
+{
+	return m_detectedPath;
+}
+
+QString JViewClient::detectedSource() const
+{
+	return m_detectedSource;
+}
+
+QString JViewClient::databasePath() const
+{
+	return m_databasePath;
+}
+
+QString JViewClient::versionLabel() const
+{
+	return m_versionLabel;
+}
+
+QString JViewClient::selfName() const
+{
+	return m_selfName;
+}
+
+QVariantList JViewClient::conversations() const
+{
+	return m_conversations;
+}
+
+QVariantList JViewClient::contacts() const
+{
+	return m_contacts;
+}
+
+QVariantList JViewClient::members() const
+{
+	return m_members;
+}
+
+QVariantList JViewClient::messages() const
+{
+	return m_messages;
+}
+
+QString JViewClient::currentTalker() const
+{
+	return m_currentTalker;
+}
+
+QString JViewClient::currentTitle() const
+{
+	return m_currentTitle;
+}
+
+int JViewClient::currentKind() const
+{
+	return m_currentKind;
+}
+
+int JViewClient::messageCount() const
+{
+	return m_messageCount;
+}
+
+bool JViewClient::hasOlder() const
+{
+	return m_hasOlder;
+}
+
+bool JViewClient::loading() const
+{
+	return m_loading;
+}
+
+QVariantList JViewClient::searchResults() const
+{
+	return m_searchResults;
+}
+
+bool JViewClient::searching() const
+{
+	return m_searching;
+}
+
+QString JViewClient::errorText() const
+{
+	return m_errorText;
+}
+
+void JViewClient::post(const std::function<void()> &task)
+{
+	QMetaObject::invokeMethod(m_taskHost, task, Qt::QueuedConnection);
+}
+
+void JViewClient::setState(const QString &state)
+{
+	if (m_state == state)
+		return;
+	m_state = state;
+	emit stateChanged();
+}
+
+void JViewClient::setError(const QString &message)
+{
+	m_errorText = message;
+	emit errorChanged();
+}
+
+void JViewClient::resetConversation()
+{
+	m_messages.clear();
+	m_currentTalker.clear();
+	m_currentTitle.clear();
+	m_currentKind = 0;
+	m_messageCount = 0;
+	m_hasOlder = false;
+	m_firstTime = 0;
+	m_firstLocalId = 0;
+	emit messagesChanged();
+	emit conversationChanged();
+}
+
+void JViewClient::probeExisting(const QString &wxidHint)
+{
+	if (m_manager == nullptr)
+	{
+		setError(QStringLiteral("查阅组件初始化失败"));
+		return;
+	}
+	setState(QStringLiteral("probing"));
+	const quint64 generation = ++m_generation;
+	const QString hint = wxidHint;
+	post([this, hint, generation]() {
+		JViewLocation location;
+		const bool found = m_manager->locateDatabase(hint, QString(), &location);
+		const QString path = found ? location.path : QString();
+		const QString source = found ? location.sourceLabel : QString();
+		QMetaObject::invokeMethod(this, [this, found, path, source, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_detected = found;
+			m_detectedPath = path;
+			m_detectedSource = source;
+			emit detectedChanged();
+			setState(QStringLiteral("idle"));
+		}, Qt::QueuedConnection);
+	});
+}
+
+bool JViewClient::openDatabase(const QString &path)
+{
+	if (m_manager == nullptr)
+	{
+		setError(QStringLiteral("查阅组件初始化失败"));
+		return false;
+	}
+	if (m_state == QStringLiteral("opening"))
+		return false;
+	m_errorText.clear();
+	emit errorChanged();
+	setState(QStringLiteral("opening"));
+	m_loading = true;
+	emit loadingChanged();
+	const quint64 generation = ++m_generation;
+	QString target = path;
+	if (target.startsWith(QStringLiteral("file:")))
+		target = QUrl(target).toLocalFile();
+	post([this, target, generation]() {
+		QString resolved = target;
+		if (!resolved.isEmpty() && QFileInfo(resolved).isDir())
+			resolved = QDir(resolved).filePath(QStringLiteral("merged_db.db"));
+		if (m_manager->isOpen())
+			m_manager->closeDatabase();
+		JViewDatabaseInfo info;
+		QString errorMessage;
+		const bool opened = m_manager->openDatabase(resolved, &info, &errorMessage);
+		QVariantList conversations;
+		QVariantList contacts;
+		if (opened)
+		{
+			QList<JViewConversation> conversationItems;
+			QString conversationError;
+			if (m_manager->getConversations(&conversationItems, &conversationError))
+			{
+				conversations.reserve(conversationItems.size());
+				for (const JViewConversation &item : conversationItems)
+					conversations.append(conversationToVariant(item));
+			}
+			QList<JViewContact> contactItems;
+			QString contactError;
+			if (m_manager->getContacts(&contactItems, &contactError))
+			{
+				contacts.reserve(contactItems.size());
+				for (const JViewContact &item : contactItems)
+					contacts.append(contactToVariant(item));
+			}
+		}
+		const QString databasePath = opened ? info.databasePath : QString();
+		const QString versionLabel = opened ? info.versionLabel : QString();
+		const QString selfName = opened ? m_manager->getSelfUserName() : QString();
+		QMetaObject::invokeMethod(this, [this, opened, conversations, contacts, databasePath, versionLabel, selfName, errorMessage, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_loading = false;
+			emit loadingChanged();
+			if (!opened)
+			{
+				setState(QStringLiteral("error"));
+				setError(errorMessage.isEmpty() ? QStringLiteral("无法打开数据库文件") : errorMessage);
+				return;
+			}
+			m_state.clear();
+			m_databasePath = databasePath;
+			m_versionLabel = versionLabel;
+			m_selfName = selfName;
+			m_conversations = conversations;
+			m_contacts = contacts;
+			m_avatarRequested.clear();
+			m_detected = true;
+			m_detectedPath = databasePath;
+			if (m_detectedSource.isEmpty())
+				m_detectedSource = QStringLiteral("手动选择");
+			resetConversation();
+			emit databaseChanged();
+			emit conversationsChanged();
+			emit contactsChanged();
+			emit detectedChanged();
+			setState(QStringLiteral("ready"));
+		}, Qt::QueuedConnection);
+	});
+	return true;
+}
+
+void JViewClient::closeDatabase()
+{
+	if (m_manager == nullptr)
+		return;
+	++m_generation;
+	post([this]() { m_manager->closeDatabase(); });
+	m_detected = false;
+	m_detectedPath.clear();
+	m_detectedSource.clear();
+	m_databasePath.clear();
+	m_versionLabel.clear();
+	m_selfName.clear();
+	m_conversations.clear();
+	m_contacts.clear();
+	m_avatarRequested.clear();
+	resetConversation();
+	m_searchResults.clear();
+	emit detectedChanged();
+	emit databaseChanged();
+	emit conversationsChanged();
+	emit contactsChanged();
+	emit searchChanged();
+	setState(QStringLiteral("idle"));
+}
+
+void JViewClient::selectConversation(const QString &talker)
+{
+	if (m_manager == nullptr || talker.isEmpty())
+		return;
+	if (talker == m_currentTalker && !m_messages.isEmpty())
+		return;
+	int kind = 0;
+	QString title;
+	for (const QVariant &entry : m_conversations)
+	{
+		const QVariantMap map = entry.toMap();
+		if (map.value(QStringLiteral("talker")).toString() != talker)
+			continue;
+		title = map.value(QStringLiteral("name")).toString();
+		kind = map.value(QStringLiteral("kind")).toInt();
+		break;
+	}
+	if (title.isEmpty())
+		title = talker;
+	m_currentTalker = talker;
+	m_currentTitle = title;
+	m_currentKind = kind;
+	m_messages.clear();
+	m_messageCount = 0;
+	m_hasOlder = false;
+	m_firstTime = 0;
+	m_firstLocalId = 0;
+	m_loading = true;
+	emit messagesChanged();
+	emit conversationChanged();
+	emit loadingChanged();
+	const quint64 generation = ++m_generation;
+	post([this, talker, generation]() {
+		JViewMessageQuery query;
+		query.limit = 50;
+		query.older = true;
+		QList<JViewMessage> items;
+		JViewMessagePage page;
+		QString errorMessage;
+		const bool loaded = m_manager->loadMessages(talker, query, &items, &page, &errorMessage);
+		int count = 0;
+		QString countError;
+		m_manager->countMessages(talker, &count, &countError);
+		const QVariantList list = loaded ? convertMessages(items) : QVariantList();
+		const qint64 firstTime = items.isEmpty() ? 0 : items.first().createTime;
+		const qint64 firstLocalId = items.isEmpty() ? 0 : items.first().localId;
+		const bool hasOlder = loaded ? page.hasOlder : false;
+		QMetaObject::invokeMethod(this, [this, list, count, hasOlder, firstTime, firstLocalId, errorMessage, loaded, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_loading = false;
+			emit loadingChanged();
+			if (!loaded)
+			{
+				setError(errorMessage);
+				return;
+			}
+			m_messages = list;
+			m_messageCount = count;
+			m_hasOlder = hasOlder;
+			m_firstTime = firstTime;
+			m_firstLocalId = firstLocalId;
+			emit messagesChanged();
+			emit conversationChanged();
+		}, Qt::QueuedConnection);
+	});
+}
+
+void JViewClient::loadOlder()
+{
+	if (m_manager == nullptr || m_currentTalker.isEmpty() || !m_hasOlder || m_loading)
+		return;
+	m_loading = true;
+	emit loadingChanged();
+	const quint64 generation = m_generation.load();
+	const QString talker = m_currentTalker;
+	const qint64 beforeTime = m_firstTime;
+	const qint64 beforeLocalId = m_firstLocalId;
+	post([this, talker, beforeTime, beforeLocalId, generation]() {
+		JViewMessageQuery query;
+		query.limit = 50;
+		query.older = true;
+		query.beforeTime = beforeTime;
+		query.beforeLocalId = beforeLocalId;
+		QList<JViewMessage> items;
+		JViewMessagePage page;
+		QString errorMessage;
+		const bool loaded = m_manager->loadMessages(talker, query, &items, &page, &errorMessage);
+		const QVariantList list = loaded ? convertMessages(items) : QVariantList();
+		const qint64 firstTime = items.isEmpty() ? beforeTime : items.first().createTime;
+		const qint64 firstLocalId = items.isEmpty() ? beforeLocalId : items.first().localId;
+		const bool hasOlder = loaded ? page.hasOlder : false;
+		const int added = list.size();
+		QMetaObject::invokeMethod(this, [this, list, hasOlder, firstTime, firstLocalId, added, errorMessage, loaded, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_loading = false;
+			emit loadingChanged();
+			if (!loaded)
+			{
+				setError(errorMessage);
+				return;
+			}
+			m_messages = list + m_messages;
+			m_hasOlder = hasOlder;
+			m_firstTime = firstTime;
+			m_firstLocalId = firstLocalId;
+			emit messagesPrepended(added);
+			emit messagesChanged();
+			emit conversationChanged();
+		}, Qt::QueuedConnection);
+	});
+}
+
+void JViewClient::loadAround(qint64 createTime, qint64 localId)
+{
+	if (m_manager == nullptr || m_currentTalker.isEmpty())
+		return;
+	m_loading = true;
+	emit loadingChanged();
+	const quint64 generation = ++m_generation;
+	const QString talker = m_currentTalker;
+	post([this, talker, createTime, localId, generation]() {
+		QList<JViewMessage> items;
+		QString errorMessage;
+		const bool loaded = m_manager->loadMessagesAround(talker, createTime, localId, 25, &items, &errorMessage);
+		const QVariantList list = loaded ? convertMessages(items) : QVariantList();
+		const qint64 firstTime = items.isEmpty() ? 0 : items.first().createTime;
+		const qint64 firstLocalId = items.isEmpty() ? 0 : items.first().localId;
+		QMetaObject::invokeMethod(this, [this, list, firstTime, firstLocalId, errorMessage, loaded, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_loading = false;
+			emit loadingChanged();
+			if (!loaded)
+			{
+				setError(errorMessage);
+				return;
+			}
+			m_messages = list;
+			m_hasOlder = true;
+			m_firstTime = firstTime;
+			m_firstLocalId = firstLocalId;
+			emit messagesChanged();
+			emit conversationChanged();
+		}, Qt::QueuedConnection);
+	});
+}
+
+void JViewClient::search(const QString &keyword, const QString &talker)
+{
+	if (m_manager == nullptr)
+		return;
+	const QString trimmed = keyword.trimmed();
+	if (trimmed.isEmpty())
+	{
+		m_searchResults.clear();
+		emit searchChanged();
+		return;
+	}
+	m_searching = true;
+	emit searchChanged();
+	const quint64 generation = ++m_generation;
+	post([this, trimmed, talker, generation]() {
+		QList<JViewSearchHit> hits;
+		QString errorMessage;
+		const bool searched = m_manager->searchMessages(trimmed, talker, 200, &hits, &errorMessage);
+		QVariantList list;
+		if (searched)
+		{
+			list.reserve(hits.size());
+			for (const JViewSearchHit &hit : hits)
+				list.append(hitToVariant(hit));
+		}
+		const QString error = searched ? QString() : errorMessage;
+		QMetaObject::invokeMethod(this, [this, list, error, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_searching = false;
+			m_searchResults = list;
+			if (!error.isEmpty())
+				setError(error);
+			emit searchChanged();
+		}, Qt::QueuedConnection);
+	});
+}
+
+void JViewClient::clearSearch()
+{
+	m_searchResults.clear();
+	emit searchChanged();
+}
+
+void JViewClient::requestAvatar(const QString &userName)
+{
+	if (m_manager == nullptr || userName.isEmpty())
+		return;
+	if (m_avatarRequested.contains(userName))
+		return;
+	m_avatarRequested.insert(userName);
+	post([this, userName]() {
+		QByteArray data;
+		QString errorMessage;
+		if (!m_manager->loadAvatar(userName, &data, &errorMessage) || data.isEmpty())
+			return;
+		QImage image;
+		if (!image.loadFromData(data))
+			return;
+		JAvatarImageProvider::setImage(userName, image);
+		QMetaObject::invokeMethod(this, [this, userName]() { emit avatarLoaded(userName); }, Qt::QueuedConnection);
+	});
+}
+
+void JViewClient::loadMembers(const QString &room)
+{
+	if (m_manager == nullptr || room.isEmpty())
+		return;
+	const quint64 generation = m_generation.load();
+	post([this, room, generation]() {
+		QList<JViewGroupMember> items;
+		QString errorMessage;
+		const bool loaded = m_manager->getGroupMembers(room, &items, &errorMessage);
+		QVariantList list;
+		if (loaded)
+		{
+			list.reserve(items.size());
+			for (const JViewGroupMember &item : items)
+			{
+				QVariantMap map;
+				map.insert(QStringLiteral("userName"), item.userName);
+				map.insert(QStringLiteral("name"), item.name);
+				list.append(map);
+			}
+		}
+		QMetaObject::invokeMethod(this, [this, list, generation]() {
+			if (generation != m_generation.load())
+				return;
+			m_members = list;
+			emit membersChanged();
+		}, Qt::QueuedConnection);
+	});
+}

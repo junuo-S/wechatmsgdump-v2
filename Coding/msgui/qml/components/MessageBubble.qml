@@ -1,0 +1,238 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "."
+
+Item {
+    id: root
+    property var message: ({})
+    property var view: null
+    property bool showDay: false
+    property int maxBubbleWidth: 520
+    property int avatarRevision: 0
+    property bool highlighted: false
+
+    readonly property var content: message.content !== undefined ? message.content : ({})
+    readonly property bool isSelf: message.isSelf === true
+    readonly property bool isSystem: message.type === 17 || message.type === 18 || message.type === 19
+    readonly property bool isGroup: message.isGroup === true
+
+    implicitHeight: contentColumn.implicitHeight + 14
+
+    function hasText(value) {
+        return value !== undefined && value !== null && value.length > 0
+    }
+
+    function bodyText() {
+        var c = root.content
+        if (root.message.type === 1)
+            return hasText(c.text) ? c.text : ""
+        if (hasText(c.unavailableReason))
+            return c.unavailableReason
+        if (hasText(c.text))
+            return c.text
+        if (hasText(c.title))
+            return c.title
+        if (hasText(c.amount))
+            return c.amount
+        return ""
+    }
+
+    function metaText() {
+        var c = root.content
+        var parts = []
+        if (hasText(c.fileName))
+            parts.push(c.fileName)
+        if (c.fileSize > 0)
+            parts.push(formatSize(c.fileSize))
+        if (c.durationMs > 0)
+            parts.push(Math.round(c.durationMs / 1000) + "″")
+        if (hasText(c.sourceName))
+            parts.push(c.sourceName)
+        if (hasText(c.label))
+            parts.push(c.label)
+        return parts.join("  ·  ")
+    }
+
+    function formatSize(bytes) {
+        if (bytes >= 1048576)
+            return (bytes / 1048576).toFixed(1) + " MB"
+        if (bytes >= 1024)
+            return Math.round(bytes / 1024) + " KB"
+        return bytes + " B"
+    }
+
+    function avatarSource() {
+        if (!hasText(root.message.senderUserName))
+            return ""
+        return "image://wmdavatar/" + root.message.senderUserName + "?r=" + root.avatarRevision
+    }
+
+    Component.onCompleted: {
+        if (root.view && hasText(root.message.senderUserName) && !root.isSelf)
+            root.view.requestAvatar(root.message.senderUserName)
+    }
+
+    Column {
+        id: contentColumn
+        width: root.width
+        spacing: 8
+
+        Rectangle {
+            visible: root.showDay
+            width: parent.width
+            height: 26
+            color: "transparent"
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: dayLabel.implicitWidth + 20
+                height: 22
+                radius: 11
+                color: "#F1EAF5"
+
+                Text {
+                    id: dayLabel
+                    anchors.centerIn: parent
+                    text: root.message.dayText !== undefined ? root.message.dayText : ""
+                    color: "#9C8AA5"
+                    font.pixelSize: 11
+                }
+            }
+        }
+
+        Row {
+            visible: root.isSystem
+            width: parent.width
+            topPadding: 4
+            bottomPadding: 4
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.bodyText()
+                color: "#A593AE"
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
+        }
+
+        Row {
+            id: messageRow
+            visible: !root.isSystem
+            width: parent.width
+            spacing: 10
+            layoutDirection: root.isSelf ? Qt.RightToLeft : Qt.LeftToRight
+
+            Avatar {
+                visible: !root.isSelf
+                diameter: 34
+                userName: root.message.senderUserName !== undefined ? root.message.senderUserName : ""
+                displayName: root.message.senderName !== undefined ? root.message.senderName : ""
+                imageSource: root.avatarSource()
+                anchors.top: parent.top
+            }
+
+            Column {
+                id: bubbleColumn
+                spacing: 4
+                width: Math.min(root.maxBubbleWidth, root.width - 60)
+
+                Text {
+                    visible: root.isGroup && !root.isSelf && hasText(root.message.senderName)
+                    text: hasText(root.message.senderName) ? root.message.senderName : ""
+                    color: "#A593AE"
+                    font.pixelSize: 11
+                }
+
+                Rectangle {
+                    width: Math.min(root.maxBubbleWidth, bubbleContent.implicitWidth + 24)
+                    height: bubbleContent.implicitHeight + 18
+                    radius: 14
+                    color: root.isSelf ? "#FFE4EF" : "#FFFFFF"
+                    border.color: root.isSelf ? "#F7C3D8" : "#F0E2EA"
+                    border.width: root.highlighted ? 2 : 1
+
+                    Column {
+                        id: bubbleContent
+                        x: 12
+                        y: 9
+                        width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                        spacing: 5
+
+                        Text {
+                            width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                            text: root.bodyText()
+                            color: "#4B3B57"
+                            font.pixelSize: 14
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            visible: text.length > 0
+                        }
+
+                        Rectangle {
+                            visible: hasText(root.content.quoteText)
+                            width: parent.width
+                            height: quoteColumn.implicitHeight + 12
+                            radius: 8
+                            color: "#F7F1F6"
+
+                            Column {
+                                id: quoteColumn
+                                x: 8
+                                y: 6
+                                width: parent.width - 16
+                                spacing: 2
+
+                                Text {
+                                    text: hasText(root.content.quoteSender) ? root.content.quoteSender : ""
+                                    color: "#A593AE"
+                                    font.pixelSize: 11
+                                    visible: text.length > 0
+                                }
+
+                                Text {
+                                    text: root.content.quoteText
+                                    width: parent.width
+                                    color: "#8B7A95"
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 3
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: hasText(root.content.description) && root.content.description !== root.bodyText()
+                            width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                            text: root.content.description
+                            color: "#8B7A95"
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                            text: root.metaText()
+                            color: "#A593AE"
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                            visible: text.length > 0
+                        }
+                    }
+                }
+
+                Text {
+                    width: bubbleColumn.width
+                    text: root.message.timeText !== undefined ? root.message.timeText : ""
+                    color: "#BDAEC6"
+                    font.pixelSize: 10
+                    horizontalAlignment: root.isSelf ? Text.AlignRight : Text.AlignLeft
+                }
+            }
+        }
+    }
+}

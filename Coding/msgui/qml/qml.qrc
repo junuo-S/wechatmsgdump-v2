@@ -1,6 +1,12 @@
-﻿<RCC>
+<RCC>
     <qresource prefix="/qml">
         <file>Main.qml</file>
+        <file>pages/DecryptPage.qml</file>
+        <file>pages/ViewerPage.qml</file>
+        <file>components/PillButton.qml</file>
+        <file>components/WindowButton.qml</file>
+        <file>components/Avatar.qml</file>
+        <file>components/MessageBubble.qml</file>
     </qresource>
     <qresource prefix="/icons">
         <file>wechat.png</file>
