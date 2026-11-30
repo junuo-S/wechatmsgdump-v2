@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "hook_ipc.h"
+#include "hook_protocol.h"
 
 static constexpr DWORD gs_startWriteTimeoutMs = 5000;
 static constexpr DWORD gs_startReplyTimeoutMs = 20000;

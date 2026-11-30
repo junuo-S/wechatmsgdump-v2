@@ -14,7 +14,7 @@
 #include "decrypt/decryptor/wechat4page.h"
 #include "decrypt/hook/capturemonitor.h"
 #include "decrypt/hook/hookcapture.h"
-#include "hook_ipc.h"
+#include "hook_protocol.h"
 
 namespace
 {

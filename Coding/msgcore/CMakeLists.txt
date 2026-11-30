@@ -3,7 +3,8 @@ junuo_sources(
     ../include/core_events.h
     ../include/core_interface.h
     ../include/core_types.h
-    ../include/hook_ipc.h
+    ../include/hook_protocol.h
+    ../include/hook_ipc.cpp
     src/base/com_base.h
     src/build/version.cpp
     src/build/version.h

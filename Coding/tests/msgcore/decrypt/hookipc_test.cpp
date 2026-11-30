@@ -7,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-#include "hook_ipc.h"
+#include "hook_protocol.h"
 
 TEST(HookIpcTest, DerivesProcessScopedNames)
 {
@@ -86,6 +86,21 @@ TEST(HookIpcTest, JournalAppendAndRead)
 	ASSERT_TRUE(hookipc::JournalRead(journal.get(), 0, read));
 	EXPECT_EQ(std::memcmp(read, key, hookipc::KeySize), 0);
 	EXPECT_FALSE(hookipc::JournalRead(journal.get(), 1, read));
+}
+
+TEST(HookIpcTest, RejectsAJournalOfAnotherLayout)
+{
+	const std::unique_ptr<hookipc::KeyJournal> journal = std::make_unique<hookipc::KeyJournal>();
+	EXPECT_FALSE(hookipc::JournalCompatible(journal.get()));
+	hookipc::JournalInitialize(journal.get());
+	EXPECT_TRUE(hookipc::JournalCompatible(journal.get()));
+	EXPECT_EQ(journal->capacity, hookipc::JournalCapacity);
+	EXPECT_EQ(offsetof(hookipc::KeyJournal, entries), 32u);
+	journal->version = hookipc::JournalVersion + 1;
+	EXPECT_FALSE(hookipc::JournalCompatible(journal.get()));
+	journal->version = hookipc::JournalVersion;
+	journal->magic = 0;
+	EXPECT_FALSE(hookipc::JournalCompatible(journal.get()));
 }
 
 namespace

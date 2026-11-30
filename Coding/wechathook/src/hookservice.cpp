@@ -169,6 +169,13 @@ bool JHookService::attachJournal(const std::wstring &journalName, const std::wst
 		error = "key journal view is not available";
 		return false;
 	}
+	hookipc::KeyJournal *journal = static_cast<hookipc::KeyJournal *>(view);
+	if (!hookipc::JournalCompatible(journal))
+	{
+		UnmapViewOfFile(view);
+		error = "key journal layout does not match";
+		return false;
+	}
 	HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, eventName.c_str());
 	if (event == nullptr)
 	{
@@ -176,7 +183,7 @@ bool JHookService::attachJournal(const std::wstring &journalName, const std::wst
 		error = "key event is not available";
 		return false;
 	}
-	m_journal.store(static_cast<hookipc::KeyJournal *>(view), std::memory_order_release);
+	m_journal.store(journal, std::memory_order_release);
 	m_event.store(event, std::memory_order_release);
 	return true;
 }
@@ -185,7 +192,10 @@ void JHookService::wipeJournal()
 {
 	hookipc::KeyJournal *journal = m_journal.load(std::memory_order_acquire);
 	if (journal != nullptr)
+	{
 		SecureZeroMemory(journal, sizeof(hookipc::KeyJournal));
+		hookipc::JournalInitialize(journal);
+	}
 }
 
 void JHookService::detachJournal(bool releaseMappings)

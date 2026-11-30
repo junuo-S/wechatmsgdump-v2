@@ -12,7 +12,7 @@
 
 #include "core_types.h"
 #include "decrypt/hook/keymatcher.h"
-#include "hook_ipc.h"
+#include "hook_protocol.h"
 
 struct JCaptureSettings
 {

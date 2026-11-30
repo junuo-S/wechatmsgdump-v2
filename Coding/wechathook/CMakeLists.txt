@@ -1,12 +1,12 @@
 junuo_package(wechathook SHARED)
 junuo_sources(
-    ipc.thrift
     src/aeshook.cpp
     src/aeshook.h
     src/hookservice.cpp
     src/hookservice.h
     src/wechathook.cpp
-    ../include/hook_ipc.h
+    ../include/hook_protocol.h
+    ../include/hook_ipc.cpp
 )
 junuo_include_directories(../include ./src)
 set_property(TARGET wechathook PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

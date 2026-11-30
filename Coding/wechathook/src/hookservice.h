@@ -9,7 +9,7 @@
 #include <mutex>
 #include <string>
 
-#include "hook_ipc.h"
+#include "hook_protocol.h"
 
 class JAesHook;
 

@@ -1,56 +1,15 @@
-#pragma once
+#include "hook_protocol.h"
 
-#include <windows.h>
-
-#include <cstddef>
-#include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace hookipc
 {
-inline constexpr std::uint32_t KeySize = 32;
-inline constexpr std::uint32_t JournalCapacity = 1u << 18;
-inline constexpr std::uint32_t MaxFrameSize = 64u * 1024u;
-inline constexpr std::uint32_t MaxBlobSize = 4096u;
-inline constexpr std::uint32_t MaxNameSize = 256u;
-inline constexpr std::size_t MaxMessageNameSize = 64;
-
-inline std::wstring PipeName(std::uint32_t processId)
+namespace
 {
-	return L"\\\\.\\pipe\\wechatmsgdump_hook_" + std::to_wstring(processId);
-}
-
-enum class ThriftType : std::uint8_t
-{
-	Stop = 0,
-	Boolean = 2,
-	Byte = 3,
-	Double = 4,
-	I16 = 6,
-	I32 = 8,
-	I64 = 10,
-	String = 11,
-	Struct = 12
-};
-
-enum class MessageType : std::uint32_t
-{
-	Call = 1,
-	Reply = 2,
-	Exception = 3,
-	Oneway = 4
-};
-
-enum class FieldStatus
-{
-	Value,
-	Stop,
-	Error
-};
-
 class Writer
 {
 public:
@@ -147,10 +106,10 @@ private:
 	std::vector<std::uint8_t> m_data;
 };
 
-class Reader
+class JReaderImpl
 {
 public:
-	Reader(const std::uint8_t *data, std::size_t size)
+	JReaderImpl(const std::uint8_t *data, std::size_t size)
 	    : m_data(data)
 	    , m_size(size)
 	{
@@ -388,21 +347,13 @@ private:
 	bool m_ok = true;
 };
 
-struct StartRequest
+}
+std::wstring PipeName(std::uint32_t processId)
 {
-	std::int64_t aesRva = 0;
-	std::vector<std::uint8_t> prologue;
-	std::string journalName;
-	std::string eventName;
-};
+	return L"\\\\.\\pipe\\wechatmsgdump_hook_" + std::to_wstring(processId);
+}
 
-struct StartReply
-{
-	bool ok = false;
-	std::string error;
-};
-
-inline std::vector<std::uint8_t> EncodeStartCall(std::int32_t sequenceId, const StartRequest &request)
+std::vector<std::uint8_t> EncodeStartCall(std::int32_t sequenceId, const StartRequest &request)
 {
 	Writer writer;
 	writer.message("start", MessageType::Call, sequenceId);
@@ -418,7 +369,7 @@ inline std::vector<std::uint8_t> EncodeStartCall(std::int32_t sequenceId, const 
 	return writer.take();
 }
 
-inline bool DecodeStartCall(Reader &reader, StartRequest &request)
+bool DecodeStartCall(Reader &reader, StartRequest &request)
 {
 	ThriftType type = ThriftType::Stop;
 	std::int16_t id = 0;
@@ -458,7 +409,7 @@ inline bool DecodeStartCall(Reader &reader, StartRequest &request)
 	}
 }
 
-inline std::vector<std::uint8_t> EncodeStartReply(std::int32_t sequenceId, bool ok, const std::string &error)
+std::vector<std::uint8_t> EncodeStartReply(std::int32_t sequenceId, bool ok, const std::string &error)
 {
 	Writer writer;
 	writer.message("start", MessageType::Reply, sequenceId);
@@ -470,7 +421,7 @@ inline std::vector<std::uint8_t> EncodeStartReply(std::int32_t sequenceId, bool 
 	return writer.take();
 }
 
-inline bool DecodeStartReply(Reader &reader, StartReply &reply)
+bool DecodeStartReply(Reader &reader, StartReply &reply)
 {
 	ThriftType type = ThriftType::Stop;
 	std::int16_t id = 0;
@@ -498,7 +449,7 @@ inline bool DecodeStartReply(Reader &reader, StartReply &reply)
 	}
 }
 
-inline std::vector<std::uint8_t> EncodeStopCall(std::int32_t sequenceId)
+std::vector<std::uint8_t> EncodeStopCall(std::int32_t sequenceId)
 {
 	Writer writer;
 	writer.message("stop", MessageType::Call, sequenceId);
@@ -506,7 +457,7 @@ inline std::vector<std::uint8_t> EncodeStopCall(std::int32_t sequenceId)
 	return writer.take();
 }
 
-inline bool DecodeStopCall(Reader &reader)
+bool DecodeStopCall(Reader &reader)
 {
 	ThriftType type = ThriftType::Stop;
 	std::int16_t id = 0;
@@ -522,7 +473,7 @@ inline bool DecodeStopCall(Reader &reader)
 	}
 }
 
-inline std::vector<std::uint8_t> EncodeStopReply(std::int32_t sequenceId, bool ok)
+std::vector<std::uint8_t> EncodeStopReply(std::int32_t sequenceId, bool ok)
 {
 	Writer writer;
 	writer.message("stop", MessageType::Reply, sequenceId);
@@ -532,7 +483,7 @@ inline std::vector<std::uint8_t> EncodeStopReply(std::int32_t sequenceId, bool o
 	return writer.take();
 }
 
-inline bool DecodeStopReply(Reader &reader, bool &ok)
+bool DecodeStopReply(Reader &reader, bool &ok)
 {
 	ThriftType type = ThriftType::Stop;
 	std::int16_t id = 0;
@@ -554,7 +505,7 @@ inline bool DecodeStopReply(Reader &reader, bool &ok)
 	}
 }
 
-inline std::vector<std::uint8_t> Frame(std::vector<std::uint8_t> payload)
+std::vector<std::uint8_t> Frame(std::vector<std::uint8_t> payload)
 {
 	std::vector<std::uint8_t> frame;
 	frame.reserve(payload.size() + 4);
@@ -567,14 +518,14 @@ inline std::vector<std::uint8_t> Frame(std::vector<std::uint8_t> payload)
 	return frame;
 }
 
-inline bool ParseFrameSize(const std::uint8_t *header, std::uint32_t &size)
+bool ParseFrameSize(const std::uint8_t *header, std::uint32_t &size)
 {
 	size = (static_cast<std::uint32_t>(header[0]) << 24) | (static_cast<std::uint32_t>(header[1]) << 16) | (static_cast<std::uint32_t>(header[2]) << 8) |
 	       static_cast<std::uint32_t>(header[3]);
 	return size > 0 && size <= MaxFrameSize;
 }
 
-inline bool ReadBlocking(HANDLE pipe, std::uint8_t *data, std::size_t size)
+bool ReadBlocking(HANDLE pipe, std::uint8_t *data, std::size_t size)
 {
 	std::size_t offset = 0;
 	while (offset < size)
@@ -590,7 +541,7 @@ inline bool ReadBlocking(HANDLE pipe, std::uint8_t *data, std::size_t size)
 	return true;
 }
 
-inline bool WriteBlocking(HANDLE pipe, const std::uint8_t *data, std::size_t size)
+bool WriteBlocking(HANDLE pipe, const std::uint8_t *data, std::size_t size)
 {
 	std::size_t offset = 0;
 	while (offset < size)
@@ -608,7 +559,7 @@ inline bool WriteBlocking(HANDLE pipe, const std::uint8_t *data, std::size_t siz
 
 static constexpr DWORD IoCancelGraceMs = 5000;
 
-inline DWORD RemainingMilliseconds(ULONGLONG deadline)
+DWORD RemainingMilliseconds(ULONGLONG deadline)
 {
 	const ULONGLONG now = GetTickCount64();
 	if (now >= deadline)
@@ -617,7 +568,7 @@ inline DWORD RemainingMilliseconds(ULONGLONG deadline)
 	return remaining > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<DWORD>(remaining);
 }
 
-inline bool ReadExactTimed(HANDLE pipe, HANDLE completion, std::uint8_t *data, std::size_t size, DWORD timeoutMs)
+bool ReadExactTimed(HANDLE pipe, HANDLE completion, std::uint8_t *data, std::size_t size, DWORD timeoutMs)
 {
 	const ULONGLONG deadline = GetTickCount64() + timeoutMs;
 	HANDLE event = completion;
@@ -675,7 +626,7 @@ inline bool ReadExactTimed(HANDLE pipe, HANDLE completion, std::uint8_t *data, s
 	return completed;
 }
 
-inline bool WriteExactTimed(HANDLE pipe, HANDLE completion, const std::uint8_t *data, std::size_t size, DWORD timeoutMs)
+bool WriteExactTimed(HANDLE pipe, HANDLE completion, const std::uint8_t *data, std::size_t size, DWORD timeoutMs)
 {
 	const ULONGLONG deadline = GetTickCount64() + timeoutMs;
 	HANDLE event = completion;
@@ -733,7 +684,7 @@ inline bool WriteExactTimed(HANDLE pipe, HANDLE completion, const std::uint8_t *
 	return completed;
 }
 
-inline bool ReadBlockingFrame(HANDLE pipe, std::vector<std::uint8_t> &payload)
+bool ReadBlockingFrame(HANDLE pipe, std::vector<std::uint8_t> &payload)
 {
 	std::uint8_t header[4]{};
 	if (!ReadBlocking(pipe, header, sizeof(header)))
@@ -745,31 +696,26 @@ inline bool ReadBlockingFrame(HANDLE pipe, std::vector<std::uint8_t> &payload)
 	return ReadBlocking(pipe, payload.data(), payload.size());
 }
 
-inline bool WriteBlockingFrame(HANDLE pipe, const std::vector<std::uint8_t> &payload)
+bool WriteBlockingFrame(HANDLE pipe, const std::vector<std::uint8_t> &payload)
 {
 	const std::vector<std::uint8_t> frame = Frame(payload);
 	return WriteBlocking(pipe, frame.data(), frame.size());
 }
 
-#pragma pack(push, 8)
-struct KeySlot
+void JournalInitialize(KeyJournal *journal)
 {
-	volatile LONG64 committed;
-	std::uint8_t key[KeySize];
-};
+	std::memset(journal, 0, sizeof(KeyJournal));
+	journal->magic = JournalMagic;
+	journal->version = JournalVersion;
+	journal->capacity = JournalCapacity;
+}
 
-struct KeyJournal
+bool JournalCompatible(const KeyJournal *journal)
 {
-	volatile LONG64 reserved;
-	KeySlot entries[JournalCapacity];
-	volatile LONG64 dropped;
-};
-#pragma pack(pop)
+	return journal != nullptr && journal->magic == JournalMagic && journal->version == JournalVersion && journal->capacity == JournalCapacity;
+}
 
-static_assert(sizeof(KeySlot) == 8 + KeySize, "unexpected key slot layout");
-static_assert(offsetof(KeyJournal, entries) == 8, "unexpected key journal layout");
-
-inline bool JournalAppend(KeyJournal *journal, const std::uint8_t *key)
+bool JournalAppend(KeyJournal *journal, const std::uint8_t *key)
 {
 	const LONG64 index = InterlockedIncrement64(&journal->reserved) - 1;
 	if (index < 0 || index >= static_cast<LONG64>(JournalCapacity))
@@ -784,17 +730,17 @@ inline bool JournalAppend(KeyJournal *journal, const std::uint8_t *key)
 	return true;
 }
 
-inline LONG64 JournalReserved(const KeyJournal *journal)
+LONG64 JournalReserved(const KeyJournal *journal)
 {
 	return static_cast<LONG64>(journal->reserved);
 }
 
-inline LONG64 JournalDropped(const KeyJournal *journal)
+LONG64 JournalDropped(const KeyJournal *journal)
 {
 	return static_cast<LONG64>(journal->dropped);
 }
 
-inline bool JournalRead(const KeyJournal *journal, LONG64 index, std::uint8_t *key)
+bool JournalRead(const KeyJournal *journal, LONG64 index, std::uint8_t *key)
 {
 	if (index < 0 || index >= static_cast<LONG64>(JournalCapacity))
 		return false;
@@ -803,5 +749,67 @@ inline bool JournalRead(const KeyJournal *journal, LONG64 index, std::uint8_t *k
 		return false;
 	std::memcpy(key, slot.key, KeySize);
 	return true;
+}
+
+struct Reader::JState
+{
+	JState(const std::uint8_t *data, std::size_t size)
+	    : impl(data, size)
+	{
+	}
+
+	JReaderImpl impl;
+};
+
+Reader::Reader(const std::uint8_t *data, std::size_t size)
+    : m_state(std::make_unique<JState>(data, size))
+{
+}
+
+Reader::~Reader() = default;
+
+bool Reader::ok() const
+{
+	return m_state->impl.ok();
+}
+
+bool Reader::message(std::string &name, MessageType &type, std::int32_t &sequenceId)
+{
+	return m_state->impl.message(name, type, sequenceId);
+}
+
+FieldStatus Reader::field(ThriftType &type, std::int16_t &id)
+{
+	return m_state->impl.field(type, id);
+}
+
+bool Reader::boolean(bool &value)
+{
+	return m_state->impl.boolean(value);
+}
+
+bool Reader::i32(std::int32_t &value)
+{
+	return m_state->impl.i32(value);
+}
+
+bool Reader::i64(std::int64_t &value)
+{
+	return m_state->impl.i64(value);
+}
+
+bool Reader::blob(std::vector<std::uint8_t> &value, std::size_t maxSize)
+{
+	return m_state->impl.blob(value, maxSize);
+}
+
+bool Reader::string(std::string &value, std::size_t maxSize)
+{
+	return m_state->impl.string(value, maxSize);
+}
+
+bool Reader::skip(ThriftType type)
+{
+	return m_state->impl.skip(type);
 }
 }

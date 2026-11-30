@@ -108,10 +108,14 @@ bool JCaptureMonitor::openJournal(SECURITY_ATTRIBUTES *attributes, QString *erro
 			*errorMessage = QStringLiteral("Failed to map the key journal (%1)").arg(GetLastError());
 		return false;
 	}
-	SecureZeroMemory(m_journal, sizeof(hookipc::KeyJournal));
+	hookipc::JournalInitialize(m_journal);
 	m_event = CreateEventW(attributes, FALSE, FALSE, eventName.c_str());
 	if (m_event == nullptr)
 	{
+		UnmapViewOfFile(m_journal);
+		m_journal = nullptr;
+		CloseHandle(m_mapping);
+		m_mapping = nullptr;
 		if (errorMessage)
 			*errorMessage = QStringLiteral("Failed to create the key event (%1)").arg(GetLastError());
 		return false;
@@ -156,7 +160,10 @@ bool JCaptureMonitor::readKey(LONG64 index, std::uint8_t *key) const
 void JCaptureMonitor::wipeJournal()
 {
 	if (m_journal != nullptr)
+	{
 		SecureZeroMemory(m_journal, sizeof(hookipc::KeyJournal));
+		hookipc::JournalInitialize(m_journal);
+	}
 }
 
 bool JCaptureMonitor::run(HANDLE process, const std::function<bool()> &cancelled, const std::function<void(int, int)> &progress, CoreError &errorCode,
