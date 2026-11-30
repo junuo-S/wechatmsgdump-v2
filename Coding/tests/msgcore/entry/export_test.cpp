@@ -5,6 +5,23 @@
 #include <string>
 #include <vector>
 
+static std::wstring ExecutableDirectory()
+{
+	std::vector<wchar_t> buffer(MAX_PATH);
+	for (;;)
+	{
+		const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+		if (length == 0)
+			return std::wstring();
+		if (length < buffer.size())
+			break;
+		buffer.resize(buffer.size() * 2);
+	}
+	const std::wstring path(buffer.data());
+	const std::wstring::size_type separator = path.find_last_of(L'\\');
+	return separator == std::wstring::npos ? std::wstring() : path.substr(0, separator + 1);
+}
+
 static std::vector<std::string> ReadExportNames(HMODULE module)
 {
 	const auto *base = reinterpret_cast<const BYTE *>(module);
@@ -25,9 +42,11 @@ static std::vector<std::string> ReadExportNames(HMODULE module)
 
 TEST(ComExportTest, ExportsOnlyGetCoreEntry)
 {
-	HMODULE module = GetModuleHandleW(L"msgcore.dll");
+	const std::wstring path = ExecutableDirectory() + L"msgcore.dll";
+	HMODULE module = LoadLibraryW(path.c_str());
 	ASSERT_NE(module, nullptr);
 	const std::vector<std::string> names = ReadExportNames(module);
+	EXPECT_EQ(FreeLibrary(module), TRUE);
 	ASSERT_EQ(names.size(), 1u);
 	EXPECT_EQ(names.front(), "GetCoreEntry");
 }
