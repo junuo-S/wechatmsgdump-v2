@@ -4,6 +4,8 @@ junuo_sources(
     ../include/core_interface.h
     ../include/core_types.h
     ../include/hook_protocol.h
+    ../include/view_interface.h
+    ../include/view_types.h
     ../include/hook_ipc.cpp
     src/base/com_base.h
     src/build/version.cpp
@@ -55,9 +57,56 @@ junuo_sources(
     src/main.cpp
     src/runtime/event_hub.cpp
     src/runtime/event_hub.h
+    src/view/codec/appmessagexml.cpp
+    src/view/codec/appmessagexml.h
+    src/view/codec/lz4blockdecoder.cpp
+    src/view/codec/lz4blockdecoder.h
+    src/view/codec/messagebodydecoder.cpp
+    src/view/codec/messagebodydecoder.h
+    src/view/codec/payloaddecoder.cpp
+    src/view/codec/payloaddecoder.h
+    src/view/codec/protobufreader.cpp
+    src/view/codec/protobufreader.h
+    src/view/codec/zstddecoder.cpp
+    src/view/codec/zstddecoder.h
+    src/view/common/messageclassifier.cpp
+    src/view/common/messageclassifier.h
+    src/view/common/previewbuilder.cpp
+    src/view/common/previewbuilder.h
+    src/view/common/textutil.cpp
+    src/view/common/textutil.h
+    src/view/database/schemaprober.cpp
+    src/view/database/schemaprober.h
+    src/view/database/sqliteconnection.cpp
+    src/view/database/sqliteconnection.h
+    src/view/database/viewlocator.cpp
+    src/view/database/viewlocator.h
+    src/view/manager/viewmanager.cpp
+    src/view/manager/viewmanager.h
+    src/view/parser/databaseparser.cpp
+    src/view/parser/databaseparser.h
+    src/view/parser/parserfactory.cpp
+    src/view/parser/parserfactory.h
+    src/view/parser/parserv3.cpp
+    src/view/parser/parserv3.h
+    src/view/parser/parserv4.cpp
+    src/view/parser/parserv4.h
+    src/view/service/namedirectory.cpp
+    src/view/service/namedirectory.h
+    src/view/service/viewdataset.cpp
+    src/view/service/viewdataset.h
 )
 junuo_include_directories(. ./src ../include)
-junuo_use_packages(Qt6Core OpenSSL Qt6Sql)
+junuo_use_packages(Qt6Core OpenSSL Qt6Sql lz4)
+find_package(zstd CONFIG REQUIRED)
+if(TARGET zstd::libzstd_static)
+    set(junuo_zstd_target zstd::libzstd_static)
+elseif(TARGET zstd::libzstd_shared)
+    set(junuo_zstd_target zstd::libzstd_shared)
+else()
+    set(junuo_zstd_target zstd::libzstd)
+endif()
+junuo_link_packages(${junuo_zstd_target})
 set_target_properties(OpenSSL::Crypto PROPERTIES IMPORTED_GLOBAL TRUE)
 junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}" MSG_CORE_STATIC)
 if(MSVC)

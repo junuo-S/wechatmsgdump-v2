@@ -13,6 +13,7 @@ wechatmsgdump_add_module_tests(msgcore
     entry/com_entry_test.cpp
     entry/export_test.cpp
     runtime/event_hub_test.cpp
+    view/view_real_integration_test.cpp
 )
 target_link_libraries(msgcore_tests PRIVATE version)
 target_link_libraries(msgcore_tests PRIVATE Version)

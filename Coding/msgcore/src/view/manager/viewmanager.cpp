@@ -1,0 +1,192 @@
+#include "view/manager/viewmanager.h"
+
+#include <algorithm>
+
+#include "view/database/viewlocator.h"
+
+static bool NotOpen(QString *errorMessage)
+{
+	if (errorMessage != nullptr)
+		*errorMessage = QStringLiteral("尚未打开数据库");
+	return false;
+}
+
+static bool Cancelled(QString *errorMessage)
+{
+	if (errorMessage != nullptr)
+		*errorMessage = QStringLiteral("操作已取消");
+	return false;
+}
+
+JWeChatDBViewManager::JWeChatDBViewManager() = default;
+
+JWeChatDBViewManager::~JWeChatDBViewManager() = default;
+
+JDatabaseParser *JWeChatDBViewManager::parser() const
+{
+	return m_dataset == nullptr ? nullptr : m_dataset->parser();
+}
+
+bool JWeChatDBViewManager::locateDatabase(const QString &wxidHint, const QString &resultPathHint, JViewLocation *location)
+{
+	return JViewLocator::locate(QString(), wxidHint, resultPathHint, location, nullptr);
+}
+
+bool JWeChatDBViewManager::openDatabase(const QString &path, JViewDatabaseInfo *info, QString *errorMessage)
+{
+	std::lock_guard<std::mutex> lock(m_mutex);
+	if (info != nullptr)
+		*info = JViewDatabaseInfo();
+	auto dataset = std::make_unique<JViewDataset>();
+	if (!dataset->open(path, info, errorMessage))
+		return false;
+	m_dataset = std::move(dataset);
+	m_conversations.clear();
+	m_conversationsLoaded = false;
+	return true;
+}
+
+void JWeChatDBViewManager::closeDatabase()
+{
+	std::lock_guard<std::mutex> lock(m_mutex);
+	m_dataset.reset();
+	m_conversations.clear();
+	m_conversationsLoaded = false;
+}
+
+bool JWeChatDBViewManager::isOpen()
+{
+	std::lock_guard<std::mutex> lock(m_mutex);
+	return m_dataset != nullptr && m_dataset->isOpen();
+}
+
+bool JWeChatDBViewManager::getConversations(QList<JViewConversation> *items, QString *errorMessage)
+{
+	if (items == nullptr)
+		return false;
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	if (!m_conversationsLoaded)
+	{
+		QList<JViewConversation> loaded;
+		if (!databaseParser->loadConversations(&loaded, errorMessage))
+			return false;
+		m_conversations = loaded;
+		m_conversationsLoaded = true;
+	}
+	*items = m_conversations;
+	return true;
+}
+
+bool JWeChatDBViewManager::getContacts(QList<JViewContact> *items, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	if (items == nullptr)
+		return false;
+	QList<JViewContact> contacts;
+	const QHash<QString, JViewContact> &source = databaseParser->contactMap();
+	contacts.reserve(source.size());
+	for (auto it = source.cbegin(); it != source.cend(); ++it)
+	{
+		JViewContact contact = it.value();
+		contact.name = databaseParser->displayName(contact.userName);
+		contacts.push_back(contact);
+	}
+	std::sort(contacts.begin(), contacts.end(), [](const JViewContact &left, const JViewContact &right) {
+		return QString::localeAwareCompare(left.name, right.name) < 0;
+	});
+	*items = contacts;
+	return true;
+}
+
+bool JWeChatDBViewManager::getGroupMembers(const QString &room, QList<JViewGroupMember> *items, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	return databaseParser->loadGroupMembers(room, items, errorMessage);
+}
+
+bool JWeChatDBViewManager::loadMessages(const QString &talker, const JViewMessageQuery &query, QList<JViewMessage> *items,
+	JViewMessagePage *page, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	return databaseParser->loadMessages(talker, query, items, page, errorMessage);
+}
+
+bool JWeChatDBViewManager::loadMessagesAround(const QString &talker, std::int64_t createTime,
+	std::int64_t localId, std::int32_t radius, QList<JViewMessage> *items, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	const std::uint32_t capped = radius <= 0 ? 25 : static_cast<std::uint32_t>(radius);
+	return databaseParser->loadMessagesAround(talker, createTime, localId, capped, items, errorMessage);
+}
+
+bool JWeChatDBViewManager::countMessages(const QString &talker, std::int32_t *count, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	return databaseParser->countMessages(talker, count, errorMessage);
+}
+
+bool JWeChatDBViewManager::searchMessages(const QString &keyword, const QString &talker, std::int32_t limit,
+	QList<JViewSearchHit> *items, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	const std::uint32_t capped = limit <= 0 ? 200 : static_cast<std::uint32_t>(limit);
+	return databaseParser->searchMessages(keyword, talker, capped, items, errorMessage);
+}
+
+bool JWeChatDBViewManager::loadStats(JViewStats *stats, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	if (stats == nullptr)
+		return false;
+	JViewStats result;
+	std::int64_t total = 0;
+	if (!databaseParser->totalMessages(&total, errorMessage))
+		return false;
+	result.totalMessages = total;
+	result.contacts = static_cast<std::uint32_t>(databaseParser->contactMap().size());
+	result.orphanMessageTables = databaseParser->orphanMessageTables();
+	QList<JViewConversation> conversations;
+	if (!getConversations(&conversations, errorMessage))
+		return false;
+	result.conversations = static_cast<std::uint32_t>(conversations.size());
+	*stats = result;
+	return true;
+}
+
+bool JWeChatDBViewManager::loadAvatar(const QString &userName, QByteArray *imageBytes, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	return databaseParser->loadAvatar(userName, imageBytes, errorMessage);
+}
+
+QString JWeChatDBViewManager::getSelfUserName()
+{
+	JDatabaseParser *databaseParser = parser();
+	return databaseParser == nullptr ? QString() : databaseParser->selfUserName();
+}
+
+void JWeChatDBViewManager::cancel()
+{
+	std::lock_guard<std::mutex> lock(m_mutex);
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser != nullptr)
+		databaseParser->cancel();
+}

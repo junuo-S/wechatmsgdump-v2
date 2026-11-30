@@ -1,0 +1,588 @@
+#include "view/parser/parserv4.h"
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
+#include <QSqlQuery>
+#include <QVariant>
+
+#include <algorithm>
+
+#include "view/codec/payloaddecoder.h"
+#include "view/common/messageclassifier.h"
+#include "view/common/previewbuilder.h"
+#include "view/common/textutil.h"
+
+static const char *kMessageColumns = "local_id, server_id, create_time, local_type, real_sender_id, message_content, compress_content, WCDB_CT_message_content";
+
+static QString QuoteIdentifier(const QString &identifier)
+{
+	QString quoted = identifier;
+	quoted.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+	return QLatin1Char('"') + quoted + QLatin1Char('"');
+}
+
+JParserV4::JParserV4(JSqliteConnection *connection)
+	: JDatabaseParser(connection)
+{
+}
+
+WeChatVersion JParserV4::version() const
+{
+	return WeChatVersion::V4Version;
+}
+
+QString JParserV4::tableNameForTalker(const QString &talker)
+{
+	const QByteArray digest = QCryptographicHash::hash(talker.toUtf8(), QCryptographicHash::Md5).toHex();
+	return QStringLiteral("Msg_") + QString::fromLatin1(digest);
+}
+
+bool JParserV4::initialize(QString *errorMessage)
+{
+	if (!loadContactsTable(errorMessage))
+		return false;
+	if (!loadNameToId(errorMessage))
+		return false;
+	if (!buildTableMap(errorMessage))
+		return false;
+	detectSelfUserName();
+	detectSelfBySenders();
+	m_totalMessages = -1;
+	return true;
+}
+
+bool JParserV4::loadContactsTable(QString *errorMessage)
+{
+	QHash<QString, JViewContact> contacts;
+	QSqlQuery query(connection().database());
+	if (!query.exec(QStringLiteral("SELECT id, username, alias, remark, nick_name FROM contact")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取联系人失败");
+		return false;
+	}
+	while (query.next())
+	{
+		JViewContact contact;
+		contact.userName = query.value(1).toString();
+		if (contact.userName.isEmpty())
+			continue;
+		contact.alias = query.value(2).toString();
+		contact.remark = query.value(3).toString();
+		contact.name = query.value(4).toString();
+		contact.type = JMessageClassifier::conversationType(contact.userName);
+		contacts.insert(contact.userName, contact);
+	}
+	setContacts(contacts);
+	return true;
+}
+
+bool JParserV4::loadNameToId(QString *errorMessage)
+{
+	QSqlQuery query(connection().database());
+	if (!query.exec(QStringLiteral("SELECT rowid, username FROM name2id")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取联系人索引失败");
+		return false;
+	}
+	while (query.next())
+	{
+		const std::int64_t id = query.value(0).toLongLong();
+		const QString userName = query.value(1).toString();
+		if (!userName.isEmpty())
+			m_idToUserName.insert(id, userName);
+	}
+	return true;
+}
+
+bool JParserV4::buildTableMap(QString *errorMessage)
+{
+	QStringList tables;
+	if (!connection().getTableNames(&tables, errorMessage))
+		return false;
+	m_allMessageTables.clear();
+	for (const QString &table : tables)
+	{
+		if (table.startsWith(QStringLiteral("Msg_")))
+			m_allMessageTables.insert(table);
+	}
+	m_talkerToTable.clear();
+	m_tableToTalker.clear();
+	QSqlQuery query(connection().database());
+	if (!query.exec(QStringLiteral("SELECT username FROM SessionTable")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取会话列表失败");
+		return false;
+	}
+	while (query.next())
+	{
+		const QString talker = query.value(0).toString();
+		if (talker.isEmpty())
+			continue;
+		const QString table = tableNameForTalker(talker);
+		if (!m_allMessageTables.contains(table))
+			continue;
+		m_talkerToTable.insert(talker, table);
+		m_tableToTalker.insert(table, talker);
+	}
+	m_orphanTables = static_cast<std::uint32_t>(m_allMessageTables.size() - m_tableToTalker.size());
+	return true;
+}
+
+QString JParserV4::tableForTalker(const QString &talker) const
+{
+	return m_talkerToTable.value(talker);
+}
+
+QString JParserV4::talkerForTable(const QString &table) const
+{
+	return m_tableToTalker.value(table);
+}
+
+void JParserV4::detectSelfUserName()
+{
+	QString path = QDir::fromNativeSeparators(connection().filePath());
+	const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+	for (int index = 1; index < parts.size(); ++index)
+	{
+		if (parts.at(index) != QStringLiteral("decrypted"))
+			continue;
+		const QString candidate = parts.at(index - 1);
+		if (contactMap().contains(candidate))
+			setSelfUserName(candidate);
+		return;
+	}
+}
+
+void JParserV4::detectSelfBySenders()
+{
+	if (!selfUserName().isEmpty())
+		return;
+	QHash<QString, int> votes;
+	int inspected = 0;
+	for (auto it = m_talkerToTable.cbegin(); it != m_talkerToTable.cend() && inspected < 30; ++it)
+	{
+		const QString talker = it.key();
+		if (talker.endsWith(QStringLiteral("@chatroom")) || talker.startsWith(QStringLiteral("gh_")))
+			continue;
+		++inspected;
+		QSqlQuery query(connection().database());
+		const QString sql = QStringLiteral("SELECT DISTINCT real_sender_id FROM %1 LIMIT 5").arg(QuoteIdentifier(it.value()));
+		if (!query.exec(sql))
+			continue;
+		while (query.next())
+		{
+			const std::int64_t id = query.value(0).toLongLong();
+			const QString userName = m_idToUserName.value(id);
+			if (userName.isEmpty() || userName == talker)
+				continue;
+			votes[userName] += 1;
+		}
+	}
+	QString best;
+	int bestVotes = 0;
+	for (auto it = votes.cbegin(); it != votes.cend(); ++it)
+	{
+		if (it.value() > bestVotes)
+		{
+			best = it.key();
+			bestVotes = it.value();
+		}
+	}
+	if (bestVotes >= 2)
+		setSelfUserName(best);
+}
+
+QString JParserV4::decodePayload(const QVariant &content, const QVariant &compressed, int compressionType) const
+{
+	QString errorMessage;
+	return JPayloadDecoder::decodeV4(content, compressed, compressionType, &errorMessage);
+}
+
+JViewMessage JParserV4::decodeRow(const QSqlQuery &query, const QString &talker) const
+{
+	const std::int64_t localId = query.value(0).toLongLong();
+	const std::int64_t serverId = query.value(1).toLongLong();
+	const std::int64_t createTime = query.value(2).toLongLong();
+	const quint64 localType = query.value(3).toULongLong();
+	const std::uint32_t rawType = static_cast<std::uint32_t>(localType & 0x7FFFFFFFULL);
+	const std::uint32_t subType = static_cast<std::uint32_t>(localType >> 31);
+	const std::int64_t senderId = query.value(4).toLongLong();
+	const QString payload = decodePayload(query.value(5), query.value(6), query.value(7).toInt());
+	const QString sender = m_idToUserName.value(senderId);
+	const bool isSelf = !selfUserName().isEmpty() && sender == selfUserName();
+	return makeMessage(rawType, subType, payload, talker, sender, isSelf, createTime, localId, serverId);
+}
+
+bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QString *errorMessage)
+{
+	if (conversations == nullptr)
+		return false;
+	QSqlQuery query(connection().database());
+	const QString sql = QStringLiteral("SELECT username, unread_count, is_hidden, summary, sort_timestamp, last_timestamp, "
+		"last_msg_type, last_msg_sub_type FROM SessionTable");
+	if (!query.exec(sql))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取会话列表失败");
+		return false;
+	}
+	QList<JViewConversation> result;
+	while (query.next())
+	{
+		if (isCancelled())
+			return false;
+		const QString talker = query.value(0).toString();
+		if (talker.isEmpty())
+			continue;
+		JViewConversation conversation;
+		conversation.talker = talker;
+		conversation.type = JMessageClassifier::conversationType(talker);
+		conversation.name = displayName(talker);
+		conversation.unreadCount = query.value(1).toInt();
+		conversation.hidden = query.value(2).toInt() != 0;
+		conversation.preview = query.value(3).toString();
+		const std::int64_t sortTime = query.value(4).toLongLong();
+		const std::int64_t lastTime = query.value(5).toLongLong();
+		conversation.lastTime = sortTime != 0 ? sortTime : lastTime;
+		if (conversation.preview.isEmpty())
+		{
+			const std::uint32_t lastType = query.value(6).toUInt();
+			const std::uint32_t lastSubType = query.value(7).toUInt();
+			if (lastType != 0)
+			{
+				JViewMessage preview;
+				preview.rawType = lastType;
+				preview.rawSubType = lastSubType;
+				preview.type = JMessageClassifier::classify(lastType, lastSubType);
+				conversation.preview = JPreviewBuilder::build(preview);
+			}
+		}
+		result.push_back(conversation);
+	}
+	std::sort(result.begin(), result.end(), [this](const JViewConversation &left, const JViewConversation &right) {
+		const bool leftHasMessages = m_talkerToTable.contains(left.talker);
+		const bool rightHasMessages = m_talkerToTable.contains(right.talker);
+		if (leftHasMessages != rightHasMessages)
+			return leftHasMessages;
+		if (left.lastTime != right.lastTime)
+			return left.lastTime > right.lastTime;
+		return left.name < right.name;
+	});
+	m_conversationMap.clear();
+	for (const JViewConversation &conversation : result)
+		m_conversationMap.insert(conversation.talker, conversation);
+	*conversations = result;
+	return true;
+}
+
+bool JParserV4::loadMessages(const QString &talker, const JViewMessageQuery &query, QList<JViewMessage> *messages,
+	JViewMessagePage *page, QString *errorMessage)
+{
+	if (messages == nullptr || page == nullptr)
+		return false;
+	*messages = QList<JViewMessage>();
+	*page = JViewMessagePage();
+	const QString table = tableForTalker(talker);
+	if (table.isEmpty())
+		return true;
+	std::uint32_t limit = query.limit == 0 ? 50 : query.limit;
+	if (limit > 200)
+		limit = 200;
+	const QString quoted = QuoteIdentifier(table);
+	QString sql = QStringLiteral("SELECT %1 FROM %2 WHERE 1 = 1").arg(QLatin1String(kMessageColumns), quoted);
+	if (query.beforeTime > 0 || query.beforeLocalId > 0)
+		sql += QStringLiteral(" AND (create_time < ? OR (create_time = ? AND local_id < ?))");
+	sql += QStringLiteral(" ORDER BY create_time DESC, local_id DESC LIMIT ?");
+	QSqlQuery sqlQuery(connection().database());
+	if (!sqlQuery.prepare(sql))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取消息失败");
+		return false;
+	}
+	if (query.beforeTime > 0 || query.beforeLocalId > 0)
+	{
+		sqlQuery.addBindValue(query.beforeTime);
+		sqlQuery.addBindValue(query.beforeTime);
+		sqlQuery.addBindValue(query.beforeLocalId);
+	}
+	sqlQuery.addBindValue(static_cast<int>(limit) + 1);
+	if (!sqlQuery.exec())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取消息失败");
+		return false;
+	}
+	QList<JViewMessage> pageMessages;
+	while (sqlQuery.next())
+	{
+		if (isCancelled())
+			return false;
+		pageMessages.push_back(decodeRow(sqlQuery, talker));
+	}
+	const bool hasOlder = pageMessages.size() > static_cast<int>(limit);
+	if (hasOlder)
+		pageMessages.removeLast();
+	std::reverse(pageMessages.begin(), pageMessages.end());
+	page->hasOlder = hasOlder;
+	page->loaded = static_cast<std::uint32_t>(pageMessages.size());
+	*messages = pageMessages;
+	return true;
+}
+
+bool JParserV4::loadMessagesAround(const QString &talker, std::int64_t createTime, std::int64_t localId,
+	std::uint32_t radius, QList<JViewMessage> *messages, QString *errorMessage)
+{
+	if (messages == nullptr)
+		return false;
+	*messages = QList<JViewMessage>();
+	const QString table = tableForTalker(talker);
+	if (table.isEmpty())
+		return true;
+	std::uint32_t limit = radius == 0 ? 25 : radius;
+	if (limit > 100)
+		limit = 100;
+	const QString quoted = QuoteIdentifier(table);
+	const QString columns = QLatin1String(kMessageColumns);
+	QSqlQuery beforeQuery(connection().database());
+	const QString beforeSql = QStringLiteral("SELECT %1 FROM %2 WHERE (create_time < ? OR (create_time = ? AND local_id < ?)) "
+		"ORDER BY create_time DESC, local_id DESC LIMIT ?").arg(columns, quoted);
+	if (!beforeQuery.prepare(beforeSql))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取消息失败");
+		return false;
+	}
+	beforeQuery.addBindValue(createTime);
+	beforeQuery.addBindValue(createTime);
+	beforeQuery.addBindValue(localId);
+	beforeQuery.addBindValue(static_cast<int>(limit));
+	if (!beforeQuery.exec())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取消息失败");
+		return false;
+	}
+	QList<JViewMessage> result;
+	while (beforeQuery.next())
+		result.push_front(decodeRow(beforeQuery, talker));
+	QSqlQuery afterQuery(connection().database());
+	const QString afterSql = QStringLiteral("SELECT %1 FROM %2 WHERE (create_time > ? OR (create_time = ? AND local_id > ?)) "
+		"ORDER BY create_time ASC, local_id ASC LIMIT ?").arg(columns, quoted);
+	if (!afterQuery.prepare(afterSql))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取消息失败");
+		return false;
+	}
+	afterQuery.addBindValue(createTime);
+	afterQuery.addBindValue(createTime);
+	afterQuery.addBindValue(localId);
+	afterQuery.addBindValue(static_cast<int>(limit));
+	if (!afterQuery.exec())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取消息失败");
+		return false;
+	}
+	while (afterQuery.next())
+		result.push_back(decodeRow(afterQuery, talker));
+	*messages = result;
+	return true;
+}
+
+bool JParserV4::countMessages(const QString &talker, std::int32_t *count, QString *errorMessage)
+{
+	if (count == nullptr)
+		return false;
+	*count = 0;
+	const QString table = tableForTalker(talker);
+	if (table.isEmpty())
+		return true;
+	QSqlQuery query(connection().database());
+	if (!query.exec(QStringLiteral("SELECT COUNT(*) FROM ") + QuoteIdentifier(table)))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("统计消息数量失败");
+		return false;
+	}
+	if (!query.next())
+		return false;
+	*count = query.value(0).toInt();
+	return true;
+}
+
+bool JParserV4::searchMessages(const QString &keyword, const QString &talker, std::uint32_t limit, QList<JViewSearchHit> *hits, QString *errorMessage)
+{
+	if (hits == nullptr)
+		return false;
+	*hits = QList<JViewSearchHit>();
+	if (keyword.isEmpty())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请输入搜索关键词");
+		return false;
+	}
+	std::uint32_t capped = limit == 0 ? 200 : limit;
+	if (capped > 200)
+		capped = 200;
+	QString escaped = keyword;
+	escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+	escaped.replace(QLatin1Char('%'), QStringLiteral("\\%"));
+	escaped.replace(QLatin1Char('_'), QStringLiteral("\\_"));
+	const QString pattern = QStringLiteral("%") + escaped + QStringLiteral("%");
+	QStringList tables;
+	if (!talker.isEmpty())
+	{
+		const QString table = tableForTalker(talker);
+		if (!table.isEmpty())
+			tables.append(table);
+	}
+	else
+	{
+		tables = m_tableToTalker.keys();
+		tables.sort();
+	}
+	for (const QString &table : tables)
+	{
+		if (isCancelled())
+			return false;
+		if (hits->size() >= static_cast<int>(capped))
+			break;
+		const QString hitTalker = talkerForTable(table);
+		QSqlQuery query(connection().database());
+		const QString realSql = QStringLiteral("SELECT local_id, create_time, local_type, message_content, "
+			"WCDB_CT_message_content FROM %1 WHERE typeof(message_content) = 'text' AND message_content LIKE ? ESCAPE '\\' "
+			"ORDER BY create_time DESC LIMIT ?").arg(QuoteIdentifier(table));
+		if (!query.prepare(realSql))
+			continue;
+		query.addBindValue(pattern);
+		query.addBindValue(static_cast<int>(capped - static_cast<std::uint32_t>(hits->size())));
+		if (!query.exec())
+			continue;
+		while (query.next())
+		{
+			const std::int64_t localId = query.value(0).toLongLong();
+			const std::int64_t createTime = query.value(1).toLongLong();
+			const quint64 localType = query.value(2).toULongLong();
+			const std::uint32_t rawType = static_cast<std::uint32_t>(localType & 0x7FFFFFFFULL);
+			const std::uint32_t subType = static_cast<std::uint32_t>(localType >> 31);
+			const QString payload = decodePayload(query.value(3), QVariant(), query.value(4).toInt());
+			const JViewMessage message = makeMessage(rawType, subType, payload, hitTalker, QString(), false, createTime, localId, 0);
+			JViewSearchHit hit;
+			hit.talker = hitTalker;
+			hit.conversationName = displayName(hitTalker);
+			hit.preview = JPreviewBuilder::build(message);
+			hit.createTime = createTime;
+			hit.localId = localId;
+			hit.rawType = rawType;
+			hit.rawSubType = subType;
+			hits->push_back(hit);
+		}
+	}
+	return true;
+}
+
+bool JParserV4::loadGroupMembers(const QString &room, QList<JViewGroupMember> *members, QString *errorMessage)
+{
+	if (members == nullptr)
+		return false;
+	*members = QList<JViewGroupMember>();
+	QSqlQuery roomQuery(connection().database());
+	if (!roomQuery.prepare(QStringLiteral("SELECT id FROM chat_room WHERE username = ?")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取群成员失败");
+		return false;
+	}
+	roomQuery.addBindValue(room);
+	if (!roomQuery.exec() || !roomQuery.next())
+		return true;
+	const std::int64_t roomId = roomQuery.value(0).toLongLong();
+	QSqlQuery memberQuery(connection().database());
+	if (!memberQuery.prepare(QStringLiteral("SELECT member_id FROM chatroom_member WHERE room_id = ?")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取群成员失败");
+		return false;
+	}
+	memberQuery.addBindValue(roomId);
+	if (!memberQuery.exec())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取群成员失败");
+		return false;
+	}
+	QSet<QString> seen;
+	while (memberQuery.next())
+	{
+		const QString userName = m_idToUserName.value(memberQuery.value(0).toLongLong());
+		if (userName.isEmpty() || seen.contains(userName))
+			continue;
+		seen.insert(userName);
+		JViewGroupMember member;
+		member.userName = userName;
+		member.name = displayName(userName);
+		members->push_back(member);
+	}
+	return true;
+}
+
+bool JParserV4::loadAvatar(const QString &userName, QByteArray *image, QString *errorMessage)
+{
+	if (image == nullptr)
+		return false;
+	image->clear();
+	QSqlQuery query(connection().database());
+	if (!query.prepare(QStringLiteral("SELECT image_buffer FROM head_image WHERE username = ? ORDER BY update_time DESC LIMIT 1")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取头像失败");
+		return false;
+	}
+	query.addBindValue(userName);
+	if (!query.exec() || !query.next())
+		return true;
+	*image = query.value(0).toByteArray();
+	return true;
+}
+
+bool JParserV4::totalMessages(std::int64_t *total, QString *errorMessage)
+{
+	if (total == nullptr)
+		return false;
+	if (m_totalMessages >= 0)
+	{
+		*total = m_totalMessages;
+		return true;
+	}
+	std::int64_t sum = 0;
+	QStringList tables = m_allMessageTables.values();
+	tables.sort();
+	for (const QString &table : tables)
+	{
+		if (isCancelled())
+			return false;
+		QSqlQuery query(connection().database());
+		if (!query.exec(QStringLiteral("SELECT COUNT(*) FROM ") + QuoteIdentifier(table)))
+		{
+			if (errorMessage != nullptr)
+				*errorMessage = QStringLiteral("统计消息数量失败");
+			return false;
+		}
+		if (query.next())
+			sum += query.value(0).toLongLong();
+	}
+	m_totalMessages = sum;
+	*total = sum;
+	return true;
+}
+
+std::uint32_t JParserV4::orphanMessageTables() const
+{
+	return m_orphanTables;
+}

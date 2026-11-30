@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <combaseapi.h>
 #include <wrl/client.h>
@@ -19,6 +19,8 @@ using Microsoft::WRL::ComPtr;
 interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a01")) IJUnknown : public IUnknown{};
 
 interface IJCoreObserver;
+
+interface IJWeChatDBViewManager;
 
 interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a05")) IJCoreSubject : public IJUnknown
 {
@@ -46,6 +48,7 @@ interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a03")) IJCoreApplica
 {
 	virtual const char *getVersion() = 0;
 	virtual IJWeChatDBDecryptManager *getDecryptManager() = 0;
+	virtual IJWeChatDBViewManager *getViewManager() = 0;
 };
 
 interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a02")) IJCoreEntry : public IJUnknown
