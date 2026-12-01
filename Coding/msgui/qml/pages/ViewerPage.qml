@@ -39,8 +39,6 @@ Item {
         var text = needle.toLowerCase()
         for (var i = 0; i < source.length; ++i) {
             var item = source[i]
-            if (currentFilter === "unread" && item.unreadCount <= 0)
-                continue
             if (currentFilter === "group" && item.kind !== 2)
                 continue
             if (currentFilter === "official" && item.kind !== 3 && item.kind !== 4)
@@ -310,8 +308,7 @@ Item {
                         model: [
                             { key: "all", label: qsTr("全部") },
                             { key: "group", label: qsTr("群聊") },
-                            { key: "official", label: qsTr("公众号") },
-                            { key: "unread", label: qsTr("未读") }
+                            { key: "official", label: qsTr("公众号") }
                         ]
 
                         delegate: Rectangle {
@@ -370,6 +367,7 @@ Item {
                             diameter: 38
                             displayName: modelData.name
                             userName: modelData.talker
+                            view: page.view
                         }
 
                         Text {
@@ -403,7 +401,7 @@ Item {
                             anchors.left: rowAvatar.right
                             anchors.leftMargin: 10
                             anchors.right: parent.right
-                            anchors.rightMargin: modelData.unreadCount > 0 ? 44 : 10
+                            anchors.rightMargin: 74
                             anchors.top: rowName.bottom
                             anchors.topMargin: 3
                             text: modelData.preview
@@ -413,24 +411,14 @@ Item {
                             maximumLineCount: 1
                         }
 
-                        Rectangle {
+                        Text {
                             anchors.right: parent.right
                             anchors.rightMargin: 10
-                            anchors.top: rowTime.bottom
-                            anchors.topMargin: 3
-                            visible: modelData.unreadCount > 0
-                            implicitWidth: badgeText.implicitWidth + 10
-                            implicitHeight: 16
-                            radius: 8
-                            color: "#FF7FAE"
-
-                            Text {
-                                id: badgeText
-                                anchors.centerIn: parent
-                                text: modelData.unreadCount > 99 ? "99+" : String(modelData.unreadCount)
-                                color: "#FFFFFF"
-                                font.pixelSize: 9
-                            }
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 10
+                            text: modelData.messageCount > 0 ? qsTr("%1 条").arg(modelData.messageCount) : ""
+                            color: "#BDAEC6"
+                            font.pixelSize: 10
                         }
 
                         MouseArea {
@@ -469,6 +457,7 @@ Item {
                                 diameter: 34
                                 displayName: modelData.name
                                 userName: modelData.userName
+                                view: page.view
                             }
 
                             ColumnLayout {
@@ -703,6 +692,7 @@ Item {
                             x: 12
                             view: page.view
                             message: modelData
+                            avatarRevision: page.view !== null ? page.view.avatarRevision : 0
                             maxBubbleWidth: Math.max(240, messageList.width * 0.6)
                             showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
                         }
@@ -876,6 +866,7 @@ Item {
                         diameter: 44
                         displayName: page.view.currentTitle
                         userName: page.view.currentTalker
+                        view: page.view
                     }
 
                     ColumnLayout {
@@ -1011,6 +1002,7 @@ Item {
                             diameter: 24
                             displayName: modelData.name
                             userName: modelData.userName
+                            view: page.view
                         }
 
                         Text {

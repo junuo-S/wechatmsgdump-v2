@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImage>
+#include <QTimer>
 #include <QVariantMap>
 
 static QString singleLine(const QString &text)
@@ -41,6 +42,7 @@ static QVariantMap contentToVariant(const JViewContent &content)
 	map.insert(QStringLiteral("itemCount"), content.itemCount);
 	map.insert(QStringLiteral("playable"), content.playable);
 	map.insert(QStringLiteral("encrypted"), content.encrypted);
+	map.insert(QStringLiteral("placeholder"), content.placeholder);
 	return map;
 }
 
@@ -75,6 +77,7 @@ static QVariantMap conversationToVariant(const JViewConversation &conversation)
 	map.insert(QStringLiteral("lastTime"), conversation.lastTime);
 	map.insert(QStringLiteral("timeText"), moment.toString(QStringLiteral("MM-dd HH:mm")));
 	map.insert(QStringLiteral("unreadCount"), conversation.unreadCount);
+	map.insert(QStringLiteral("messageCount"), conversation.messageCount);
 	map.insert(QStringLiteral("hidden"), conversation.hidden);
 	map.insert(QStringLiteral("kind"), static_cast<int>(conversation.type));
 	return map;
@@ -120,6 +123,13 @@ JViewClient::JViewClient(QObject *parent)
 	m_taskHost->moveToThread(&m_taskThread);
 	connect(&m_taskThread, &QThread::finished, m_taskHost, &QObject::deleteLater);
 	m_taskThread.start();
+	m_avatarTimer = new QTimer(this);
+	m_avatarTimer->setSingleShot(true);
+	m_avatarTimer->setInterval(120);
+	connect(m_avatarTimer, &QTimer::timeout, this, [this]() {
+		++m_avatarRevision;
+		emit avatarRevisionChanged();
+	});
 	IJCoreEntry *entry = GetCoreEntry();
 	IJCoreApplication *application = entry != nullptr ? entry->getCoreApplication() : nullptr;
 	if (application != nullptr)
@@ -236,6 +246,11 @@ bool JViewClient::searching() const
 QString JViewClient::errorText() const
 {
 	return m_errorText;
+}
+
+int JViewClient::avatarRevision() const
+{
+	return m_avatarRevision;
 }
 
 void JViewClient::post(const std::function<void()> &task)
@@ -367,6 +382,8 @@ bool JViewClient::openDatabase(const QString &path)
 			m_conversations = conversations;
 			m_contacts = contacts;
 			m_avatarRequested.clear();
+			JAvatarImageProvider::clear();
+			++m_avatarRevision;
 			m_detected = true;
 			m_detectedPath = databasePath;
 			if (m_detectedSource.isEmpty())
@@ -397,6 +414,8 @@ void JViewClient::closeDatabase()
 	m_conversations.clear();
 	m_contacts.clear();
 	m_avatarRequested.clear();
+	JAvatarImageProvider::clear();
+	++m_avatarRevision;
 	resetConversation();
 	m_searchResults.clear();
 	emit detectedChanged();
@@ -616,7 +635,11 @@ void JViewClient::requestAvatar(const QString &userName)
 		if (!image.loadFromData(data))
 			return;
 		JAvatarImageProvider::setImage(userName, image);
-		QMetaObject::invokeMethod(this, [this, userName]() { emit avatarLoaded(userName); }, Qt::QueuedConnection);
+		QMetaObject::invokeMethod(this, [this, userName]() {
+			if (m_avatarTimer != nullptr)
+				m_avatarTimer->start();
+			emit avatarLoaded(userName);
+		}, Qt::QueuedConnection);
 	});
 }
 

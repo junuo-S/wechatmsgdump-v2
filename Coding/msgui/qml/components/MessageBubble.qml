@@ -16,6 +16,7 @@ Item {
     readonly property bool isSelf: message.isSelf === true
     readonly property bool isSystem: message.type === 17 || message.type === 18 || message.type === 19
     readonly property bool isGroup: message.isGroup === true
+    readonly property bool isPlaceholder: root.content.placeholder === true
 
     implicitHeight: contentColumn.implicitHeight + 14
 
@@ -69,7 +70,7 @@ Item {
     }
 
     Component.onCompleted: {
-        if (root.view && hasText(root.message.senderUserName) && !root.isSelf)
+        if (root.view && hasText(root.message.senderUserName))
             root.view.requestAvatar(root.message.senderUserName)
     }
 
@@ -125,7 +126,6 @@ Item {
             layoutDirection: root.isSelf ? Qt.RightToLeft : Qt.LeftToRight
 
             Avatar {
-                visible: !root.isSelf
                 diameter: 34
                 userName: root.message.senderUserName !== undefined ? root.message.senderUserName : ""
                 displayName: root.message.senderName !== undefined ? root.message.senderName : ""
@@ -152,8 +152,8 @@ Item {
                     width: Math.min(root.maxBubbleWidth, bubbleContent.implicitWidth + 24)
                     height: bubbleContent.implicitHeight + 18
                     radius: 14
-                    color: root.isSelf ? "#FFE4EF" : "#FFFFFF"
-                    border.color: root.isSelf ? "#F7C3D8" : "#F0E2EA"
+                    color: root.isPlaceholder ? "#F8F4FA" : (root.isSelf ? "#FFE4EF" : "#FFFFFF")
+                    border.color: root.isPlaceholder ? "#DCCBE8" : (root.isSelf ? "#F7C3D8" : "#F0E2EA")
                     border.width: root.highlighted ? 2 : 1
 
                     Column {
@@ -166,8 +166,9 @@ Item {
                         Text {
                             width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
                             text: root.bodyText()
-                            color: "#4B3B57"
+                            color: root.isPlaceholder ? "#8B7A95" : "#4B3B57"
                             font.pixelSize: 14
+                            font.italic: root.isPlaceholder
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             visible: text.length > 0

@@ -5,10 +5,18 @@ Item {
     property string userName: ""
     property string displayName: ""
     property string imageSource: ""
+    property var view: null
     property int diameter: 40
     property color fallbackColor: "#F5DCE9"
     property color fallbackTextColor: "#B05F86"
     readonly property bool hasPicture: picture.status === Image.Ready && picture.sourceSize.width > 8
+    readonly property string resolvedSource: {
+        if (root.imageSource.length > 0)
+            return root.imageSource
+        if (root.view !== null && root.userName.length > 0)
+            return "image://wmdavatar/" + root.userName + "?r=" + root.view.avatarRevision
+        return ""
+    }
     implicitWidth: diameter
     implicitHeight: diameter
 
@@ -16,6 +24,14 @@ Item {
         var name = root.displayName.length > 0 ? root.displayName : root.userName
         return name.length > 0 ? name.charAt(0).toUpperCase() : "?"
     }
+
+    function requestPicture() {
+        if (root.view !== null && root.userName.length > 0)
+            root.view.requestAvatar(root.userName)
+    }
+
+    onUserNameChanged: requestPicture()
+    Component.onCompleted: requestPicture()
 
     Rectangle {
         anchors.fill: parent
@@ -26,7 +42,7 @@ Item {
         Image {
             id: picture
             anchors.fill: parent
-            source: root.imageSource
+            source: root.resolvedSource
             visible: root.hasPicture
             fillMode: Image.PreserveAspectCrop
             asynchronous: true

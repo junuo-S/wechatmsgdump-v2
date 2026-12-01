@@ -69,6 +69,13 @@ ApplicationWindow {
         view.selectConversation(view.conversations[0].talker)
     }
 
+    function openConversationAt(index) {
+        if (view === null || index < 0 || index >= view.conversations.length)
+            return
+        window.viewerMode = true
+        view.selectConversation(view.conversations[index].talker)
+    }
+
     function leaveViewer() {
         window.viewerMode = false
     }

@@ -14,6 +14,8 @@
 #include "core_interface.h"
 #include "view_interface.h"
 
+class QTimer;
+
 class JViewClient : public QObject
 {
 	Q_OBJECT
@@ -37,6 +39,7 @@ class JViewClient : public QObject
 	Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchChanged)
 	Q_PROPERTY(bool searching READ searching NOTIFY searchChanged)
 	Q_PROPERTY(QString errorText READ errorText NOTIFY errorChanged)
+	Q_PROPERTY(int avatarRevision READ avatarRevision NOTIFY avatarRevisionChanged)
 
 public:
 	explicit JViewClient(QObject *parent = nullptr);
@@ -62,6 +65,7 @@ public:
 	QVariantList searchResults() const;
 	bool searching() const;
 	QString errorText() const;
+	int avatarRevision() const;
 
 	Q_INVOKABLE void probeExisting(const QString &wxidHint);
 	Q_INVOKABLE bool openDatabase(const QString &path);
@@ -88,6 +92,7 @@ signals:
 	void searchChanged();
 	void errorChanged();
 	void avatarLoaded(const QString &userName);
+	void avatarRevisionChanged();
 
 private:
 	void post(const std::function<void()> &task);
@@ -121,5 +126,7 @@ private:
 	qint64 m_firstTime = 0;
 	qint64 m_firstLocalId = 0;
 	QSet<QString> m_avatarRequested;
+	int m_avatarRevision = 0;
+	QTimer *m_avatarTimer = nullptr;
 	std::atomic<quint64> m_generation{0};
 };

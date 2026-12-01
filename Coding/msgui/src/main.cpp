@@ -41,6 +41,7 @@ static int RunApplication(int argc, char **argv)
 		bool waitReady = false;
 		bool selfTest = false;
 		bool openFirst = false;
+		int openIndex = -1;
 		for (int i = 1; i < argc; ++i)
 		{
 			const std::string_view argument(argv[i]);
@@ -52,6 +53,8 @@ static int RunApplication(int argc, char **argv)
 				waitReady = true;
 			else if (argument == "--open-first")
 				openFirst = true;
+			else if (argument == "--open-index" && i + 1 < argc)
+				openIndex = QString::fromLocal8Bit(argv[++i]).toInt();
 			else if (argument == "--self-test")
 				selfTest = true;
 		}
@@ -74,9 +77,12 @@ static int RunApplication(int argc, char **argv)
 				QThread::msleep(50);
 			}
 		}
-		if (openFirst && !databasePath.isEmpty())
+		if ((openFirst || openIndex >= 0) && !databasePath.isEmpty())
 		{
-			QMetaObject::invokeMethod(root, "openFirstConversation");
+			if (openIndex >= 0)
+				QMetaObject::invokeMethod(root, "openConversationAt", Q_ARG(QVariant, openIndex));
+			else
+				QMetaObject::invokeMethod(root, "openFirstConversation");
 			QElapsedTimer messageTimer;
 			messageTimer.start();
 			while (messageTimer.elapsed() < 8000)
