@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QSet>
 #include <QSqlQuery>
 #include <QStringList>
@@ -41,13 +42,20 @@ private:
 	bool buildTableMap(QString *errorMessage);
 	QString tableForTalker(const QString &talker) const;
 	QString talkerForTable(const QString &table) const;
-	QString senderFor(const QString &table, std::int64_t senderId) const;
+	QString senderFor(const QString &table, std::int64_t createTime, std::int64_t senderId) const;
 	JViewMessage decodeRow(const QSqlQuery &query, const QString &talker) const;
 	QString decodePayload(const QVariant &content, const QVariant &compressed, int compressionType) const;
 
+	struct JSenderRange
+	{
+		std::int64_t fromTime = 0;
+		std::int64_t toTime = 0;
+		QHash<std::int64_t, QString> names;
+	};
+
 	QHash<std::int64_t, QString> m_idToUserName;
 	QHash<QString, QHash<std::int64_t, QString>> m_senderNames;
-	QHash<QString, int> m_senderScores;
+	QHash<QString, QList<JSenderRange>> m_senderRanges;
 	QHash<QString, QString> m_talkerToTable;
 	QHash<QString, QString> m_tableToTalker;
 	QHash<QString, JViewConversation> m_conversationMap;

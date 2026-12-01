@@ -166,7 +166,6 @@ void JParserV4::loadShardSenders(const JSqliteConnection &shard)
 	}
 	if (names.isEmpty())
 		return;
-	const QString self = selfUserName();
 	QStringList tables;
 	QString errorMessage;
 	if (!shard.getTableNames(&tables, &errorMessage))
@@ -175,52 +174,65 @@ void JParserV4::loadShardSenders(const JSqliteConnection &shard)
 	{
 		if (!table.startsWith(QStringLiteral("Msg_")) || !m_allMessageTables.contains(table))
 			continue;
-		const QString talker = talkerForTable(table);
-		QHash<std::int64_t, QString> used;
-		bool hasTalker = false;
-		bool hasSelf = false;
-		int contactMatches = 0;
-		QSqlQuery idsQuery(shard.database());
-		const QString sql = QStringLiteral("SELECT DISTINCT real_sender_id FROM ") + QuoteIdentifier(table);
-		if (!idsQuery.exec(sql))
+		QSqlQuery rangeQuery(shard.database());
+		const QString rangeSql = QStringLiteral("SELECT MIN(create_time), MAX(create_time) FROM ") + QuoteIdentifier(table);
+		if (!rangeQuery.exec(rangeSql) || !rangeQuery.next())
 			continue;
-		while (idsQuery.next())
+		const std::int64_t fromTime = rangeQuery.value(0).toLongLong();
+		const std::int64_t toTime = rangeQuery.value(1).toLongLong();
+		if (fromTime <= 0 || toTime < fromTime)
+			continue;
+		JSenderRange range;
+		range.fromTime = fromTime;
+		range.toTime = toTime;
+		QSqlQuery senderQuery(shard.database());
+		const QString senderSql = QStringLiteral("SELECT DISTINCT real_sender_id FROM ") + QuoteIdentifier(table);
+		if (!senderQuery.exec(senderSql))
+			continue;
+		while (senderQuery.next())
 		{
-			const std::int64_t localId = idsQuery.value(0).toLongLong();
+			const std::int64_t localId = senderQuery.value(0).toLongLong();
 			const QString userName = names.value(localId);
-			if (userName.isEmpty())
-				continue;
-			used.insert(localId, userName);
-			if (!talker.isEmpty() && userName == talker)
-				hasTalker = true;
-			if (!self.isEmpty() && userName == self)
-				hasSelf = true;
-			if (contactMap().contains(userName))
-				++contactMatches;
+			if (!userName.isEmpty())
+				range.names.insert(localId, userName);
 		}
-		if (used.isEmpty())
+		if (range.names.isEmpty())
 			continue;
-		int score = 0;
-		if (hasTalker)
-			score += 4;
-		if (hasSelf)
-			score += 2;
-		score += qMin(contactMatches, 3);
-		const int previous = m_senderScores.value(table, -1);
-		if (score <= previous)
-			continue;
-		m_senderNames[table] = used;
-		m_senderScores.insert(table, score);
+		QList<JSenderRange> &ranges = m_senderRanges[table];
+		bool overlaps = false;
+		for (const JSenderRange &existing : ranges)
+		{
+			if (range.fromTime <= existing.toTime && existing.fromTime <= range.toTime)
+			{
+				overlaps = true;
+				break;
+			}
+		}
+		if (!overlaps)
+			ranges.append(range);
 	}
 }
 
-QString JParserV4::senderFor(const QString &table, std::int64_t senderId) const
+QString JParserV4::senderFor(const QString &table, std::int64_t createTime, std::int64_t senderId) const
 {
+	const auto iterator = m_senderRanges.constFind(table);
+	if (iterator != m_senderRanges.constEnd())
+	{
+		for (const JSenderRange &range : iterator.value())
+		{
+			if (createTime < range.fromTime || createTime > range.toTime)
+				continue;
+			const QString rangeName = range.names.value(senderId);
+			if (!rangeName.isEmpty())
+				return rangeName;
+		}
+	}
 	const QString userName = m_senderNames.value(table).value(senderId);
 	if (!userName.isEmpty())
 		return userName;
 	return m_idToUserName.value(senderId);
 }
+
 
 bool JParserV4::buildTableMap(QString *errorMessage)
 {
@@ -337,7 +349,7 @@ JViewMessage JParserV4::decodeRow(const QSqlQuery &query, const QString &talker)
 	const std::uint32_t subType = static_cast<std::uint32_t>(localType >> 31);
 	const std::int64_t senderId = query.value(4).toLongLong();
 	const QString payload = decodePayload(query.value(5), query.value(6), query.value(7).toInt());
-	const QString sender = senderFor(tableForTalker(talker), senderId);
+	const QString sender = senderFor(tableForTalker(talker), createTime, senderId);
 	const QString self = selfUserName();
 	bool isSelf = false;
 	if (!self.isEmpty())
