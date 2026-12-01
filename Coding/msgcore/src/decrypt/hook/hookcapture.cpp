@@ -17,6 +17,9 @@
 
 #include "decrypt/hook/capturemonitor.h"
 #include "decrypt/hook/hooksession.h"
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("core.hook");
 
 static constexpr DWORD gs_connectTimeoutMs = 15000;
 static constexpr int gs_patchSize = 14;
@@ -178,8 +181,12 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 	JHookCaptureError &failure = error != nullptr ? *error : ignored;
 	failure.code = CoreError::UnknownError;
 	failure.message.clear();
+	JUNUOLOG_INFO("key capture requested: pid={}, version='{}', idleTimeoutMs={}", request.environment.pid, request.environment.versionText.toStdString(),
+	              request.idleTimeoutMs);
 	if (request.environment.pid == 0 || request.environment.version != WeChatVersion::V4Version)
 	{
+		JUNUOLOG_WARN("key capture refused because WeChat 4.x is not running (pid={}, version={})", request.environment.pid,
+		              static_cast<int>(request.environment.version));
 		SetFailure(failure, CoreError::ProcessNotFound, QStringLiteral("WeChat 4.x is not running"));
 		return std::nullopt;
 	}
@@ -187,13 +194,16 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 	if (!target)
 	{
 		const QString versionText = request.environment.versionText.isEmpty() ? QStringLiteral("unknown") : request.environment.versionText;
+		JUNUOLOG_ERROR("no AES offset is configured for WeChat version '{}'", versionText.toStdString());
 		SetFailure(failure, CoreError::UnsupportedVersion,
 		           QStringLiteral("No AES offset for WeChat %1. Add this exact version to offsetv4.json.").arg(versionText));
 		return std::nullopt;
 	}
+	JUNUOLOG_DEBUG("capture target: aesRva=0x{:x}, prologue='{}'", target->aesRva, target->prologue.toHex().toStdString());
 	LocalIpcSecurity security;
 	if (!security.valid())
 	{
+		JUNUOLOG_ERROR("failed to build the local IPC security descriptor");
 		SetFailure(failure, CoreError::HookUnavailable, QStringLiteral("Failed to build the local security descriptor"));
 		return std::nullopt;
 	}
@@ -201,18 +211,22 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 	QString message;
 	if (!monitor.openJournal(security.attributes(), &message))
 	{
+		JUNUOLOG_ERROR("failed to open the key journal: '{}'", message.toStdString());
 		SetFailure(failure, CoreError::HookUnavailable, message);
 		return std::nullopt;
 	}
 	const QString modulePath = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("wechathook.dll"));
+	JUNUOLOG_DEBUG("connecting the hook module '{}' to pid {}", modulePath.toStdString(), request.environment.pid);
 	JHookSession session(request.environment.pid, modulePath);
 	if (!session.connect(security.attributes(), gs_connectTimeoutMs, &message))
 	{
+		JUNUOLOG_ERROR("failed to connect the hook module: '{}'", message.toStdString());
 		SetFailure(failure, CoreError::HookUnavailable, message);
 		return std::nullopt;
 	}
 	if (!session.start(target->aesRva, target->prologue, monitor.journalName(), monitor.eventName(), &message))
 	{
+		JUNUOLOG_ERROR("failed to start the hook: '{}'", message.toStdString());
 		SetFailure(failure, CoreError::HookUnavailable, message);
 		return std::nullopt;
 	}
@@ -225,11 +239,18 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 		CloseHandle(process);
 	if (!complete)
 	{
+		JUNUOLOG_WARN("key capture incomplete: code={}, message='{}', matched={}/{}, data='{}'", static_cast<int>(code), captureError.toStdString(),
+		              monitor.matchedCount(), monitor.databaseCount(), monitor.dataPath().toStdString());
 		DescribeCaptureFailure(monitor, code, captureError, failure);
 		if (!ShouldReturnPartial(code, monitor.matchedCount()))
+		{
+			JUNUOLOG_ERROR("key capture failed: '{}'", failure.message.toStdString());
 			return std::nullopt;
+		}
+		JUNUOLOG_WARN("returning a partial key capture: '{}'", failure.message.toStdString());
 		return JHookCapture::buildResult(monitor, false, failure.message);
 	}
+	JUNUOLOG_INFO("key capture completed: matched={}/{}", monitor.matchedCount(), monitor.databaseCount());
 	return JHookCapture::buildResult(monitor, true, QString());
 }
 
@@ -243,6 +264,7 @@ JHookCaptureResult JHookCapture::buildResult(JCaptureMonitor &monitor, bool comp
 	const qint64 dropped = static_cast<qint64>(monitor.droppedCount());
 	if (dropped > 0)
 	{
+		JUNUOLOG_WARN("{} captured keys were dropped by the hook", dropped);
 		const QString warning = QStringLiteral("%1 captured keys were dropped").arg(dropped);
 		result.message = result.message.isEmpty() ? warning : result.message + QStringLiteral("; ") + warning;
 	}

@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QThread>
 #include <QTranslator>
 #include <QUrl>
@@ -18,13 +19,52 @@
 #include "bridge/avatar_image_provider.h"
 #include "bridge/core_client.h"
 #include "bridge/view_client.h"
+#include "junuolog/junuolog.h"
+
+static junuolog::Level LogLevelFromEnvironment()
+{
+	junuolog::Level level =
+#ifdef NDEBUG
+		junuolog::Level::Info;
+#else
+		junuolog::Level::Debug;
+#endif
+	const QString value = QString::fromUtf8(qgetenv("WECHATMSGDUMP_LOG_LEVEL")).trimmed();
+	if (!value.isEmpty())
+		junuolog::ParseLevel(value, &level);
+	return level;
+}
+
+static QString LogDirectory()
+{
+	QString root = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+	if (root.isEmpty())
+		root = QDir::currentPath();
+	return QDir(root).absoluteFilePath(QStringLiteral("logs"));
+}
 
 static int RunApplication(int argc, char **argv)
 {
 	try
 	{
 		QGuiApplication application(argc, argv);
+		application.setApplicationName(QStringLiteral("wechatmsgdump"));
 		application.setQuitOnLastWindowClosed(true);
+		junuolog::JOptions logOptions;
+		logOptions.directory = LogDirectory();
+		logOptions.level = LogLevelFromEnvironment();
+		QString logError;
+		if (!junuolog::Init(logOptions, &logError))
+			qWarning("junuolog initialization failed: %s", qUtf8Printable(logError));
+		struct JLogSessionGuard
+		{
+			~JLogSessionGuard()
+			{
+				junuolog::Shutdown();
+			}
+		} logSessionGuard;
+		JUNUOLOG_INFO_M("msgui", "UI starting: pid={}, qt={}, executable={}, appData={}, log={}", QCoreApplication::applicationPid(), qVersion(),
+		                QCoreApplication::applicationFilePath(), QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), junuolog::CurrentFile());
 		QQuickStyle::setStyle(QStringLiteral("Basic"));
 		QTranslator translator;
 		const QString translationDirectory = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../translation"));
@@ -61,9 +101,15 @@ static int RunApplication(int argc, char **argv)
 			else if (argument == "--self-test")
 				selfTest = true;
 		}
+		JUNUOLOG_DEBUG_M("msgui", "arguments: db='{}', waitReady={}, selfTest={}, openFirst={}, openIndex={}, search={}, screenshot='{}'",
+		                 databasePath, waitReady, selfTest, openFirst, openIndex, !searchKeyword.isEmpty(), screenshotPath);
 		engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
+		JUNUOLOG_DEBUG_M("msgui", "QML loaded: rootObjects={}", static_cast<int>(engine.rootObjects().size()));
 		if (engine.rootObjects().isEmpty())
+		{
+			JUNUOLOG_ERROR_M("msgui", "the QML root object was not created");
 			return 3;
+		}
 		QObject *root = engine.rootObjects().constFirst();
 		QQuickWindow *window = qobject_cast<QQuickWindow *>(root);
 		if (!databasePath.isEmpty())
@@ -122,29 +168,55 @@ static int RunApplication(int argc, char **argv)
 		if (selfTest)
 		{
 			if (root->property("coreVersion").toString().isEmpty())
+			{
+				JUNUOLOG_ERROR_M("msgui", "self-test failed: the core version is empty");
 				return 4;
+			}
 			if (root->property("viewerRegistered").toBool() == false)
+			{
+				JUNUOLOG_ERROR_M("msgui", "self-test failed: the viewer is not registered");
 				return 5;
+			}
+			JUNUOLOG_INFO_M("msgui", "self-test passed");
 			return 0;
 		}
 		if (!screenshotPath.isEmpty() && window != nullptr)
-			return window->grabWindow().save(screenshotPath) ? 0 : 7;
-		return application.exec();
+		{
+			const bool saved = window->grabWindow().save(screenshotPath);
+			if (!saved)
+				JUNUOLOG_WARN_M("msgui", "failed to save the screenshot to '{}'", screenshotPath);
+			return saved ? 0 : 7;
+		}
+		const int exitCode = application.exec();
+		JUNUOLOG_INFO_M("msgui", "event loop finished: exitCode={}", exitCode);
+		return exitCode;
 	}
 	catch (...)
 	{
+		JUNUOLOG_ERROR_M("msgui", "unhandled C++ exception in the UI entry");
 		return 8;
 	}
 }
 
-extern "C" __declspec(dllexport) int MsgMainExec(int argc, char **argv)
+#if defined(_WIN32)
+#	define WMD_UI_EXPORT extern "C" __declspec(dllexport)
+#else
+#	define WMD_UI_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
+
+WMD_UI_EXPORT int MsgMainExec(int argc, char **argv)
 {
+#if defined(_MSC_VER)
 	__try
 	{
 		return RunApplication(argc, argv);
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
+		junuolog::Write(junuolog::Level::Critical, "msgui", __FILE__, __func__, __LINE__, "structured exception in the UI entry");
 		return 9;
 	}
+#else
+	return RunApplication(argc, argv);
+#endif
 }

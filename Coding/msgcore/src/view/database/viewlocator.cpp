@@ -7,6 +7,10 @@
 #include <QStandardPaths>
 #include <QVector>
 
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("core.view");
+
 struct JViewCandidate
 {
 	QString path;
@@ -63,6 +67,8 @@ bool JViewLocator::locate(const QString &explicitPath, const QString &wxidHint, 
 	if (location == nullptr)
 		return false;
 	*location = JViewLocation();
+	JUNUOLOG_DEBUG("locating the merged database: explicit='{}', wxid='{}', result='{}'", explicitPath.toStdString(), wxidHint.toStdString(),
+	               resultPathHint.toStdString());
 	QVector<JViewCandidate> candidates;
 	const QString trimmedExplicit = explicitPath.trimmed();
 	if (!trimmedExplicit.isEmpty())
@@ -89,12 +95,17 @@ bool JViewLocator::locate(const QString &explicitPath, const QString &wxidHint, 
 	for (const JViewCandidate &candidate : candidates)
 	{
 		if (!IsUsableFile(candidate.path))
+		{
+			JUNUOLOG_DEBUG("skipping unusable candidate '{}' ({})", candidate.path.toStdString(), candidate.label.toStdString());
 			continue;
+		}
 		location->path = candidate.path;
 		location->sourceLabel = candidate.label;
+		JUNUOLOG_INFO("located the merged database '{}' ({})", candidate.path.toStdString(), candidate.label.toStdString());
 		return true;
 	}
 	if (errorMessage != nullptr)
 		*errorMessage = QStringLiteral("未找到已解密的合并数据库（merged_db.db），请先完成解密或手动选择文件");
+	JUNUOLOG_WARN("no merged database was found in any of the {} candidate locations", static_cast<int>(candidates.size()));
 	return false;
 }

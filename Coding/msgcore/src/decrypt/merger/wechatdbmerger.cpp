@@ -4,9 +4,14 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSqlDatabase>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QThread>
 #include <QVariant>
+
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("core.merger");
 
 static QString QuoteIdentifier(const QString &name)
 {
@@ -184,24 +189,46 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QString &outputPath, const std::function<void(int, int)> &progress)
 {
 	JMergeReport report;
+	JUNUOLOG_INFO("merging {} databases into '{}'", static_cast<int>(databasePaths.size()), outputPath.toStdString());
 	QDir().mkpath(QFileInfo(outputPath).absolutePath());
 	if (!QFile::remove(outputPath) && QFile::exists(outputPath))
+	{
+		JUNUOLOG_ERROR("the existing merge output '{}' could not be removed", outputPath.toStdString());
 		return report;
+	}
 	const QString connectionName = QStringLiteral("wmd_merge_%1").arg(reinterpret_cast<quintptr>(QThread::currentThreadId()));
 	{
 		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
 		database.setDatabaseName(outputPath);
 		report.created = database.open();
-		if (report.created)
+		if (!report.created)
+		{
+			JUNUOLOG_ERROR("the merge database '{}' could not be opened: {}", outputPath.toStdString(), database.lastError().text().toStdString());
+			database.close();
+		}
+		else
 		{
 			for (qsizetype index = 0; index < databasePaths.size(); ++index)
 			{
 				bool merged = false;
-				if (MergeOneDatabase(database, databasePaths.at(index), &merged, &report.failedTables) && merged)
-					++report.mergedDatabases;
+				const QString sourcePath = databasePaths.at(index);
+				if (MergeOneDatabase(database, sourcePath, &merged, &report.failedTables))
+				{
+					if (merged)
+					{
+						++report.mergedDatabases;
+						JUNUOLOG_DEBUG("merged '{}': {}/{}", QFileInfo(sourcePath).fileName().toStdString(), static_cast<int>(index + 1),
+						               static_cast<int>(databasePaths.size()));
+					}
+					else
+						JUNUOLOG_DEBUG("'{}' had no tables that could be merged", QFileInfo(sourcePath).fileName().toStdString());
+				}
+				else
+					JUNUOLOG_WARN("failed to merge '{}'", QFileInfo(sourcePath).fileName().toStdString());
 				if (progress)
 					progress(static_cast<int>(index + 1), static_cast<int>(databasePaths.size()));
 			}
+			JUNUOLOG_INFO("merge report: created={}, mergedDatabases={}, failedTables={}", report.created, report.mergedDatabases, report.failedTables);
 			database.close();
 		}
 	}

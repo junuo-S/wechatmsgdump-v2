@@ -11,6 +11,9 @@
 #include <optional>
 
 #include "decrypt/environment/wechatenvironmentlocator.h"
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("core.capture");
 
 static constexpr DWORD gs_pollIntervalMs = 200;
 static constexpr qint64 gs_discoveryIntervalMs = 2000;
@@ -24,7 +27,10 @@ JCaptureSettings JCaptureSettings::load(const QString &path)
 	JCaptureSettings settings;
 	QFile file(path);
 	if (!file.open(QIODevice::ReadOnly))
+	{
+		JUNUOLOG_DEBUG("capture settings file '{}' was not found; using defaults", path.toStdString());
 		return settings;
+	}
 	const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
 	const QJsonValue minMatched = root.value(QStringLiteral("minMatched"));
 	if (minMatched.isDouble())
@@ -32,6 +38,7 @@ JCaptureSettings JCaptureSettings::load(const QString &path)
 	const QJsonValue settleMs = root.value(QStringLiteral("settleMs"));
 	if (settleMs.isDouble())
 		settings.settleMs = qBound(0, settleMs.toInt(settings.settleMs), gs_maximumSettleMs);
+	JUNUOLOG_DEBUG("capture settings: minMatched={}, settleMs={}", settings.minMatched, settings.settleMs);
 	return settings;
 }
 
@@ -64,6 +71,8 @@ JCaptureMonitor::JCaptureMonitor(const JCaptureSettings &settings, const QString
 		m_matcher.setDataPath(dataPath);
 		m_matcher.refresh();
 	}
+	JUNUOLOG_DEBUG("capture monitor created: data='{}', databases={}, idleTimeoutMs={}, minMatched={}, settleMs={}", dataPath.toStdString(),
+	               m_matcher.databaseCount(), idleTimeoutMs, settings.minMatched, settings.settleMs);
 }
 
 JCaptureMonitor::~JCaptureMonitor()
@@ -97,32 +106,39 @@ bool JCaptureMonitor::openJournal(SECURITY_ATTRIBUTES *attributes, QString *erro
 	m_mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, attributes, PAGE_READWRITE, 0, size, journalName.c_str());
 	if (m_mapping == nullptr)
 	{
+		const DWORD error = GetLastError();
+		JUNUOLOG_ERROR("failed to create the key journal (win32 error {})", error);
 		if (errorMessage)
-			*errorMessage = QStringLiteral("Failed to create the key journal (%1)").arg(GetLastError());
+			*errorMessage = QStringLiteral("Failed to create the key journal (%1)").arg(error);
 		return false;
 	}
 	m_journal = static_cast<hookipc::KeyJournal *>(MapViewOfFile(m_mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(hookipc::KeyJournal)));
 	if (m_journal == nullptr)
 	{
+		const DWORD error = GetLastError();
+		JUNUOLOG_ERROR("failed to map the key journal (win32 error {})", error);
 		if (errorMessage)
-			*errorMessage = QStringLiteral("Failed to map the key journal (%1)").arg(GetLastError());
+			*errorMessage = QStringLiteral("Failed to map the key journal (%1)").arg(error);
 		return false;
 	}
 	hookipc::JournalInitialize(m_journal);
 	m_event = CreateEventW(attributes, FALSE, FALSE, eventName.c_str());
 	if (m_event == nullptr)
 	{
+		const DWORD error = GetLastError();
+		JUNUOLOG_ERROR("failed to create the key event (win32 error {})", error);
 		UnmapViewOfFile(m_journal);
 		m_journal = nullptr;
 		CloseHandle(m_mapping);
 		m_mapping = nullptr;
 		if (errorMessage)
-			*errorMessage = QStringLiteral("Failed to create the key event (%1)").arg(GetLastError());
+			*errorMessage = QStringLiteral("Failed to create the key event (%1)").arg(error);
 		return false;
 	}
 	ResetEvent(m_event);
 	m_journalName = journal.toUtf8().toStdString();
 	m_eventName = event.toUtf8().toStdString();
+	JUNUOLOG_DEBUG("key journal '{}' and event '{}' are ready", m_journalName, m_eventName);
 	return true;
 }
 
@@ -176,10 +192,13 @@ bool JCaptureMonitor::run(HANDLE process, const std::function<bool()> &cancelled
 	int lastMatched = -1;
 	int lastDatabases = -1;
 	const DWORD idleTimeout = static_cast<DWORD>(qMax(m_idleTimeoutMs, gs_minimumIdleTimeoutMs));
+	JUNUOLOG_INFO("waiting for captured keys: data='{}', databases={}, idleTimeoutMs={}", m_matcher.dataPath().toStdString(), m_matcher.databaseCount(),
+	              idleTimeout);
 	for (;;)
 	{
 		if (cancelled && cancelled())
 		{
+			JUNUOLOG_INFO("the key capture was cancelled");
 			errorCode = CoreError::Cancelled;
 			errorMessage = QStringLiteral("The key capture was cancelled");
 			return false;
@@ -189,12 +208,14 @@ bool JCaptureMonitor::run(HANDLE process, const std::function<bool()> &cancelled
 		const DWORD wait = WaitForMultipleObjects(handleCount, handles, FALSE, gs_pollIntervalMs);
 		if (wait == WAIT_OBJECT_0 + 1)
 		{
+			JUNUOLOG_WARN("WeChat exited before the key capture finished");
 			errorCode = CoreError::ProcessNotFound;
 			errorMessage = QStringLiteral("WeChat exited before the key capture finished");
 			return false;
 		}
 		if (wait == WAIT_FAILED)
 		{
+			JUNUOLOG_ERROR("failed to wait for the key event (win32 error {})", GetLastError());
 			errorCode = CoreError::HookUnavailable;
 			errorMessage = QStringLiteral("Failed to wait for the hook module");
 			return false;
@@ -215,6 +236,7 @@ bool JCaptureMonitor::run(HANDLE process, const std::function<bool()> &cancelled
 			const std::optional<WeChatProcessInfo> discovered = JWeChatEnvironmentLocator::locate();
 			if (discovered && !discovered->dataPath.isEmpty())
 			{
+				JUNUOLOG_INFO("discovered the WeChat data path '{}'", discovered->dataPath.toStdString());
 				m_matcher.setDataPath(discovered->dataPath);
 				m_matcher.refresh();
 				lastActivity = now;
@@ -230,15 +252,20 @@ bool JCaptureMonitor::run(HANDLE process, const std::function<bool()> &cancelled
 		{
 			lastMatched = m_matcher.matchedCount();
 			lastDatabases = m_matcher.databaseCount();
+			JUNUOLOG_INFO("key capture progress: matched={}/{}", lastMatched, lastDatabases);
 			if (progress)
 				progress(lastMatched, lastDatabases);
 			if (lastMatched > 0)
 				lastActivity = now;
 		}
 		if (m_settle.observe(m_matcher.matchedCount(), m_matcher.databaseCount(), now))
+		{
+			JUNUOLOG_INFO("the captured keys have settled: matched={}/{}", m_matcher.matchedCount(), m_matcher.databaseCount());
 			return true;
+		}
 		if (now - lastActivity >= static_cast<qint64>(idleTimeout))
 		{
+			JUNUOLOG_WARN("the key capture timed out after {} ms with matched={}/{}", idleTimeout, m_matcher.matchedCount(), m_matcher.databaseCount());
 			errorCode = CoreError::KeyUnavailable;
 			return false;
 		}

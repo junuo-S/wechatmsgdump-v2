@@ -14,7 +14,7 @@ junuo_sources(
 )
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6QuickControls2)
-junuo_link_packages(msgcore)
+junuo_link_packages(msgcore junuolog)
 if(MSVC)
     junuo_compile_options(/W4 /permissive- /utf-8)
 endif()

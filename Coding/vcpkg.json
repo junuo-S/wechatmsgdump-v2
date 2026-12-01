@@ -6,6 +6,7 @@
     "gtest",
     "lz4",
     "openssl",
+    "spdlog",
     "zstd"
   ]
 }

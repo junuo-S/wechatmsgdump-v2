@@ -3,6 +3,9 @@
 #include <algorithm>
 
 #include "view/database/viewlocator.h"
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("core.view");
 
 static bool NotOpen(QString *errorMessage)
 {
@@ -35,20 +38,27 @@ bool JWeChatDBViewManager::locateDatabase(const QString &wxidHint, const QString
 bool JWeChatDBViewManager::openDatabase(const QString &path, JViewDatabaseInfo *info, QString *errorMessage)
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
+	JUNUOLOG_INFO("opening the merged database '{}'", path.toStdString());
 	if (info != nullptr)
 		*info = JViewDatabaseInfo();
 	auto dataset = std::make_unique<JViewDataset>();
 	if (!dataset->open(path, info, errorMessage))
+	{
+		const QString reason = errorMessage != nullptr ? *errorMessage : QStringLiteral("unknown error");
+		JUNUOLOG_ERROR("failed to open the merged database '{}': {}", path.toStdString(), reason.toStdString());
 		return false;
+	}
 	m_dataset = std::move(dataset);
 	m_conversations.clear();
 	m_conversationsLoaded = false;
+	JUNUOLOG_INFO("the merged database is open");
 	return true;
 }
 
 void JWeChatDBViewManager::closeDatabase()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
+	JUNUOLOG_DEBUG("closing the merged database");
 	m_dataset.reset();
 	m_conversations.clear();
 	m_conversationsLoaded = false;
@@ -74,6 +84,7 @@ bool JWeChatDBViewManager::getConversations(QList<JViewConversation> *items, QSt
 			return false;
 		m_conversations = loaded;
 		m_conversationsLoaded = true;
+		JUNUOLOG_DEBUG("loaded {} conversations", static_cast<int>(loaded.size()));
 	}
 	*items = m_conversations;
 	return true;
@@ -116,7 +127,9 @@ bool JWeChatDBViewManager::loadMessages(const QString &talker, const JViewMessag
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
-	return databaseParser->loadMessages(talker, query, items, page, errorMessage);
+	const bool loaded = databaseParser->loadMessages(talker, query, items, page, errorMessage);
+	JUNUOLOG_DEBUG("loaded messages for '{}': success={}, items={}", talker.toStdString(), loaded, items != nullptr ? static_cast<int>(items->size()) : 0);
+	return loaded;
 }
 
 bool JWeChatDBViewManager::loadMessagesAround(const QString &talker, std::int64_t createTime,
@@ -144,7 +157,9 @@ bool JWeChatDBViewManager::searchMessages(const QString &keyword, const QString 
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
 	const std::uint32_t capped = limit <= 0 ? 200 : static_cast<std::uint32_t>(limit);
-	return databaseParser->searchMessages(keyword, talker, capped, items, errorMessage);
+	const bool loaded = databaseParser->searchMessages(keyword, talker, capped, items, errorMessage);
+	JUNUOLOG_DEBUG("search in '{}' finished: success={}, hits={}", talker.toStdString(), loaded, items != nullptr ? static_cast<int>(items->size()) : 0);
+	return loaded;
 }
 
 bool JWeChatDBViewManager::loadStats(JViewStats *stats, QString *errorMessage)
@@ -166,6 +181,8 @@ bool JWeChatDBViewManager::loadStats(JViewStats *stats, QString *errorMessage)
 		return false;
 	result.conversations = static_cast<std::uint32_t>(conversations.size());
 	*stats = result;
+	JUNUOLOG_INFO("database stats: messages={}, contacts={}, conversations={}, orphanTables={}", result.totalMessages, result.contacts, result.conversations,
+	              result.orphanMessageTables);
 	return true;
 }
 
@@ -186,6 +203,7 @@ QString JWeChatDBViewManager::getSelfUserName()
 void JWeChatDBViewManager::cancel()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
+	JUNUOLOG_INFO("cancelling the pending database operation");
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser != nullptr)
 		databaseParser->cancel();

@@ -112,6 +112,7 @@ junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}" MSG_CORE_ST
 if(MSVC)
     junuo_compile_options(/W4 /permissive- /utf-8)
 endif()
+junuo_link_packages(junuolog)
 junuo_link_packages(psapi)
 junuo_link_packages(advapi32)
 junuo_link_packages(Version)

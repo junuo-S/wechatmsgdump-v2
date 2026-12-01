@@ -9,6 +9,10 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("msgui.view");
+
 static QString singleLine(const QString &text)
 {
 	QString result = text;
@@ -135,6 +139,10 @@ JViewClient::JViewClient(QObject *parent)
 	IJCoreApplication *application = entry != nullptr ? entry->getCoreApplication() : nullptr;
 	if (application != nullptr)
 		m_manager = application->getViewManager();
+	if (m_manager == nullptr)
+		JUNUOLOG_ERROR("the database view manager is unavailable");
+	else
+		JUNUOLOG_DEBUG("database view manager resolved");
 }
 
 JViewClient::~JViewClient()
@@ -300,6 +308,7 @@ void JViewClient::probeExisting(const QString &wxidHint)
 		return;
 	}
 	setState(QStringLiteral("probing"));
+	JUNUOLOG_DEBUG("probing for a merged database: wxid='{}'", wxidHint.toStdString());
 	const quint64 generation = ++m_generation;
 	const QString hint = wxidHint;
 	post([this, hint, generation]() {
@@ -307,6 +316,10 @@ void JViewClient::probeExisting(const QString &wxidHint)
 		const bool found = m_manager->locateDatabase(hint, QString(), &location);
 		const QString path = found ? location.path : QString();
 		const QString source = found ? location.sourceLabel : QString();
+		if (found)
+			JUNUOLOG_DEBUG("detected the merged database '{}' ({})", path.toStdString(), source.toStdString());
+		else
+			JUNUOLOG_DEBUG("no merged database was detected for wxid '{}'", hint.toStdString());
 		QMetaObject::invokeMethod(this, [this, found, path, source, generation]() {
 			if (generation != m_generation.load())
 				return;
@@ -341,11 +354,14 @@ bool JViewClient::openDatabase(const QString &path)
 		QString resolved = target;
 		if (!resolved.isEmpty() && QFileInfo(resolved).isDir())
 			resolved = QDir(resolved).filePath(QStringLiteral("merged_db.db"));
+		JUNUOLOG_INFO("opening the database '{}'", resolved.toStdString());
 		if (m_manager->isOpen())
 			m_manager->closeDatabase();
 		JViewDatabaseInfo info;
 		QString errorMessage;
 		const bool opened = m_manager->openDatabase(resolved, &info, &errorMessage);
+		if (!opened)
+			JUNUOLOG_ERROR("failed to open the database '{}': {}", resolved.toStdString(), errorMessage.toStdString());
 		QVariantList conversations;
 		QVariantList contacts;
 		if (opened)
@@ -395,6 +411,8 @@ bool JViewClient::openDatabase(const QString &path)
 			if (m_detectedSource.isEmpty())
 				m_detectedSource = QStringLiteral("手动选择");
 			resetConversation();
+			JUNUOLOG_INFO("database ready: path='{}', version='{}', conversations={}, contacts={}", databasePath.toStdString(),
+				versionLabel.toStdString(), conversations.size(), contacts.size());
 			emit databaseChanged();
 			emit conversationsChanged();
 			emit contactsChanged();
@@ -409,6 +427,7 @@ void JViewClient::closeDatabase()
 {
 	if (m_manager == nullptr)
 		return;
+	JUNUOLOG_DEBUG("closing the database");
 	++m_generation;
 	post([this]() { m_manager->closeDatabase(); });
 	m_detected = false;
