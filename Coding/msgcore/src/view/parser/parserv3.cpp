@@ -349,6 +349,16 @@ bool JParserV3::loadMessagesAround(const QString &talker, std::int64_t createTim
 	QList<JViewMessage> result;
 	while (beforeQuery.next())
 		result.push_front(decodeRow(beforeQuery, talker));
+	QSqlQuery targetQuery(connection().database());
+	const QString targetSql = QStringLiteral("SELECT %1 FROM MSG WHERE StrTalker = ? AND CreateTime = ? AND localId = ? LIMIT 1").arg(columns);
+	if (targetQuery.prepare(targetSql))
+	{
+		targetQuery.addBindValue(talker);
+		targetQuery.addBindValue(createTime);
+		targetQuery.addBindValue(localId);
+		if (targetQuery.exec() && targetQuery.next())
+			result.push_back(decodeRow(targetQuery, talker));
+	}
 	QSqlQuery afterQuery(connection().database());
 	const QString afterSql = QStringLiteral("SELECT %1 FROM MSG WHERE StrTalker = ? AND (CreateTime > ? OR "
 		"(CreateTime = ? AND localId > ?)) ORDER BY CreateTime ASC, localId ASC LIMIT ?").arg(columns);

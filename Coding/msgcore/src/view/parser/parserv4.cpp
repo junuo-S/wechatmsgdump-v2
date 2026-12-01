@@ -136,7 +136,7 @@ void JParserV4::loadSenderNamesFromShards()
 	QDir shardDirectory(directory);
 	if (!shardDirectory.exists())
 		return;
-	const QStringList files = shardDirectory.entryList(QStringList() << QStringLiteral("message_*.db"), QDir::Files, QDir::Name);
+	const QStringList files = shardDirectory.entryList(QStringList() << QStringLiteral("*.db"), QDir::Files, QDir::Name);
 	for (const QString &file : files)
 	{
 		if (isCancelled())
@@ -198,6 +198,7 @@ void JParserV4::loadShardSenders(const JSqliteConnection &shard)
 		}
 		if (range.names.isEmpty())
 			continue;
+		m_shardTables.insert(table);
 		QList<JSenderRange> &ranges = m_senderRanges[table];
 		bool overlaps = false;
 		for (const JSenderRange &existing : ranges)
@@ -230,6 +231,8 @@ QString JParserV4::senderFor(const QString &table, std::int64_t createTime, std:
 	const QString userName = m_senderNames.value(table).value(senderId);
 	if (!userName.isEmpty())
 		return userName;
+	if (m_shardTables.contains(table))
+		return QString();
 	return m_idToUserName.value(senderId);
 }
 
@@ -520,6 +523,15 @@ bool JParserV4::loadMessagesAround(const QString &talker, std::int64_t createTim
 	QList<JViewMessage> result;
 	while (beforeQuery.next())
 		result.push_front(decodeRow(beforeQuery, talker));
+	QSqlQuery targetQuery(connection().database());
+	const QString targetSql = QStringLiteral("SELECT %1 FROM %2 WHERE create_time = ? AND local_id = ? LIMIT 1").arg(columns, quoted);
+	if (targetQuery.prepare(targetSql))
+	{
+		targetQuery.addBindValue(createTime);
+		targetQuery.addBindValue(localId);
+		if (targetQuery.exec() && targetQuery.next())
+			result.push_back(decodeRow(targetQuery, talker));
+	}
 	QSqlQuery afterQuery(connection().database());
 	const QString afterSql = QStringLiteral("SELECT %1 FROM %2 WHERE (create_time > ? OR (create_time = ? AND local_id > ?)) "
 		"ORDER BY create_time ASC, local_id ASC LIMIT ?").arg(columns, quoted);
