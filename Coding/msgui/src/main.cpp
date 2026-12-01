@@ -42,6 +42,7 @@ static int RunApplication(int argc, char **argv)
 		bool selfTest = false;
 		bool openFirst = false;
 		int openIndex = -1;
+		QString searchKeyword;
 		for (int i = 1; i < argc; ++i)
 		{
 			const std::string_view argument(argv[i]);
@@ -55,6 +56,8 @@ static int RunApplication(int argc, char **argv)
 				openFirst = true;
 			else if (argument == "--open-index" && i + 1 < argc)
 				openIndex = QString::fromLocal8Bit(argv[++i]).toInt();
+			else if (argument == "--search" && i + 1 < argc)
+				searchKeyword = QString::fromLocal8Bit(argv[++i]);
 			else if (argument == "--self-test")
 				selfTest = true;
 		}
@@ -90,6 +93,17 @@ static int RunApplication(int argc, char **argv)
 				application.processEvents(QEventLoop::AllEvents, 50);
 				if (root->property("messageCount").toInt() > 0)
 					break;
+				QThread::msleep(50);
+			}
+		}
+		if (!searchKeyword.isEmpty() && !databasePath.isEmpty())
+		{
+			QMetaObject::invokeMethod(root, "searchFromOutside", Q_ARG(QVariant, searchKeyword));
+			QElapsedTimer searchTimer;
+			searchTimer.start();
+			while (searchTimer.elapsed() < 2500)
+			{
+				application.processEvents(QEventLoop::AllEvents, 50);
 				QThread::msleep(50);
 			}
 		}

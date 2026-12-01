@@ -76,6 +76,13 @@ ApplicationWindow {
         view.selectConversation(view.conversations[index].talker)
     }
 
+    function searchFromOutside(keyword) {
+        if (view === null || keyword.length === 0)
+            return
+        window.viewerMode = true
+        viewerPage.searchFromOutside(keyword)
+    }
+
     function leaveViewer() {
         window.viewerMode = false
     }
@@ -152,6 +159,16 @@ ApplicationWindow {
         anchors.right: parent.right
         height: 48
 
+        Rectangle {
+            anchors.fill: parent
+            visible: window.viewerMode
+            color: "#FFFFFF"
+            topLeftRadius: window.maximized ? 0 : 18
+            topRightRadius: window.maximized ? 0 : 18
+            bottomLeftRadius: 0
+            bottomRightRadius: 0
+        }
+
         MouseArea {
             anchors.fill: parent
             onPressed: window.startSystemMove()
@@ -162,6 +179,7 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.leftMargin: 22
             anchors.verticalCenter: parent.verticalCenter
+            visible: !window.viewerMode
             text: qsTr("微信聊天记录工具")
             color: "#6B5A78"
             font.pixelSize: 13
@@ -195,10 +213,10 @@ ApplicationWindow {
     Item {
         id: contentArea
         anchors.fill: parent
-        anchors.topMargin: 56
-        anchors.leftMargin: 20
-        anchors.rightMargin: 20
-        anchors.bottomMargin: 18
+        anchors.topMargin: window.viewerMode ? 48 : 56
+        anchors.leftMargin: window.viewerMode ? 0 : 20
+        anchors.rightMargin: window.viewerMode ? 0 : 20
+        anchors.bottomMargin: window.viewerMode ? 0 : 18
 
         DecryptPage {
             id: decryptPage

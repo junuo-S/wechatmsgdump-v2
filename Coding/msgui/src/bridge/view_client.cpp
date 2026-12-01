@@ -104,6 +104,7 @@ static QVariantMap hitToVariant(const JViewSearchHit &hit)
 	map.insert(QStringLiteral("createTime"), hit.createTime);
 	map.insert(QStringLiteral("localId"), hit.localId);
 	map.insert(QStringLiteral("timeText"), moment.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
+	map.insert(QStringLiteral("fullTime"), moment.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
 	return map;
 }
 

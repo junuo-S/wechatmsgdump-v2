@@ -1,6 +1,23 @@
 #include "avatar_image_provider.h"
 
 #include <QMutexLocker>
+#include <QPainter>
+#include <QPainterPath>
+
+static QImage MakeRoundImage(const QImage &source)
+{
+	QImage result(source.size(), QImage::Format_ARGB32_Premultiplied);
+	result.fill(Qt::transparent);
+	QPainter painter(&result);
+	painter.setRenderHint(QPainter::Antialiasing, true);
+	painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+	QPainterPath path;
+	path.addEllipse(QRectF(0.5, 0.5, source.width() - 1.0, source.height() - 1.0));
+	painter.setClipPath(path);
+	painter.drawImage(0, 0, source);
+	painter.end();
+	return result;
+}
 
 JAvatarImageProvider::JAvatarImageProvider()
 	: QQuickImageProvider(QQuickImageProvider::Image)
@@ -37,7 +54,7 @@ void JAvatarImageProvider::setImage(const QString &userName, const QImage &image
 	if (userName.isEmpty() || image.isNull())
 		return;
 	QMutexLocker locker(&lock());
-	images().insert(userName, image);
+	images().insert(userName, MakeRoundImage(image));
 }
 
 void JAvatarImageProvider::clear()

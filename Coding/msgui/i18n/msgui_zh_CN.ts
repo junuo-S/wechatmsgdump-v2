@@ -245,7 +245,7 @@
     <name>Main</name>
     <message>
         <location filename="../qml/Main.qml" line="16"/>
-        <location filename="../qml/Main.qml" line="165"/>
+        <location filename="../qml/Main.qml" line="183"/>
         <source>微信聊天记录工具</source>
         <translation>微信聊天记录工具</translation>
     </message>
@@ -254,13 +254,13 @@
     <name>ViewerPage</name>
     <message>
         <location filename="../qml/pages/ViewerPage.qml" line="25"/>
-        <location filename="../qml/pages/ViewerPage.qml" line="310"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="316"/>
         <source>群聊</source>
         <translation>群聊</translation>
     </message>
     <message>
         <location filename="../qml/pages/ViewerPage.qml" line="27"/>
-        <location filename="../qml/pages/ViewerPage.qml" line="311"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="317"/>
         <source>公众号</source>
         <translation>公众号</translation>
     </message>
@@ -281,191 +281,197 @@
     </message>
     <message>
         <location filename="../qml/pages/ViewerPage.qml" line="34"/>
-        <location filename="../qml/pages/ViewerPage.qml" line="270"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="276"/>
         <source>会话</source>
         <translation>会话</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="270"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="276"/>
         <source>联系人</source>
         <translation>联系人</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="287"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="293"/>
         <source>筛选会话</source>
         <translation>筛选会话</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="287"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="293"/>
         <source>筛选联系人</source>
         <translation>筛选联系人</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="309"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="315"/>
         <source>全部</source>
         <translation>全部</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="419"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="425"/>
         <source>%1 条</source>
         <translation>%1 条</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="477"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="483"/>
         <source>备注：%1</source>
         <translation>备注：%1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="534"/>
-        <location filename="../qml/pages/ViewerPage.qml" line="721"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="540"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="838"/>
         <source>正在打开数据库…</source>
         <translation>正在打开数据库…</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="534"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="540"/>
         <source>无法打开数据库</source>
         <translation>无法打开数据库</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="534"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="540"/>
         <source>选择左侧会话开始查阅</source>
         <translation>选择左侧会话开始查阅</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="543"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="549"/>
         <source>%1 · %2 条消息</source>
         <translation>%1 · %2 条消息</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="555"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="561"/>
         <source>收起</source>
         <translation>收起</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="555"/>
-        <location filename="../qml/pages/ViewerPage.qml" line="635"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="561"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="641"/>
         <source>搜索</source>
         <translation>搜索</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="565"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="571"/>
         <source>收起详情</source>
         <translation>收起详情</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="565"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="571"/>
         <source>详情</source>
         <translation>详情</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="593"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="599"/>
         <source>搜索消息内容（仅匹配未压缩的文本）</source>
         <translation>搜索消息内容（仅匹配未压缩的文本）</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="619"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="625"/>
         <source>当前会话</source>
         <translation>当前会话</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="619"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="625"/>
         <source>全部会话</source>
         <translation>全部会话</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="646"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="652"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="725"/>
         <source>正在搜索…</source>
         <translation>正在搜索…</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="646"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="652"/>
         <source>%1 条结果</source>
         <translation>%1 条结果</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="646"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="652"/>
         <source>输入关键词后回车开始搜索</source>
         <translation>输入关键词后回车开始搜索</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="682"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="685"/>
         <source>加载更早消息</source>
         <translation>加载更早消息</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="728"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="725"/>
+        <source>搜索结果 · %1 条</source>
+        <translation>搜索结果 · %1 条</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/ViewerPage.qml" line="736"/>
+        <source>关闭</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/ViewerPage.qml" line="756"/>
+        <source>没有找到匹配的消息，换个关键词试试</source>
+        <translation>没有找到匹配的消息，换个关键词试试</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/ViewerPage.qml" line="845"/>
         <source>首次打开较大的合并库需要几秒钟</source>
         <translation>首次打开较大的合并库需要几秒钟</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="759"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="876"/>
         <source>无法打开这个数据库</source>
         <translation>无法打开这个数据库</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="779"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="896"/>
         <source>返回解密页</source>
         <translation>返回解密页</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="813"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="930"/>
         <source>这个数据库里没有可展示的会话</source>
         <translation>这个数据库里没有可展示的会话</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="813"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="930"/>
         <source>从左侧选择一个会话，即可查看聊天记录</source>
         <translation>从左侧选择一个会话，即可查看聊天记录</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="820"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="937"/>
         <source>数据只在本机读取，程序不会修改数据库文件</source>
         <translation>数据只在本机读取，程序不会修改数据库文件</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="834"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="951"/>
         <source>只读查阅模式 · 内容不会离开本机</source>
         <translation>只读查阅模式 · 内容不会离开本机</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="855"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="972"/>
         <source>会话信息</source>
         <translation>会话信息</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="908"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="1025"/>
         <source>会话标识</source>
         <translation>会话标识</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="922"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="1039"/>
         <source>点击复制</source>
         <translation>点击复制</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="948"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="1065"/>
         <source>数据库</source>
         <translation>数据库</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="970"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="1087"/>
         <source>本人：%1</source>
         <translation>本人：%1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="980"/>
+        <location filename="../qml/pages/ViewerPage.qml" line="1097"/>
         <source>群成员（%1）</source>
         <translation>群成员（%1）</translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="1040"/>
-        <source>搜索结果</source>
-        <translation>搜索结果</translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/ViewerPage.qml" line="1104"/>
-        <source>关闭</source>
-        <translation>关闭</translation>
     </message>
 </context>
 </TS>

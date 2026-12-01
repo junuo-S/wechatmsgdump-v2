@@ -9,14 +9,8 @@ Item {
     property int diameter: 40
     property color fallbackColor: "#F5DCE9"
     property color fallbackTextColor: "#B05F86"
+    property string loadedSource: ""
     readonly property bool hasPicture: picture.status === Image.Ready && picture.sourceSize.width > 8
-    readonly property string resolvedSource: {
-        if (root.imageSource.length > 0)
-            return root.imageSource
-        if (root.view !== null && root.userName.length > 0)
-            return "image://wmdavatar/" + root.userName + "?r=" + root.view.avatarRevision
-        return ""
-    }
     implicitWidth: diameter
     implicitHeight: diameter
 
@@ -30,8 +24,34 @@ Item {
             root.view.requestAvatar(root.userName)
     }
 
-    onUserNameChanged: requestPicture()
-    Component.onCompleted: requestPicture()
+    function refresh() {
+        if (root.hasPicture)
+            return
+        var url = ""
+        if (root.imageSource.length > 0)
+            url = root.imageSource
+        else if (root.view !== null && root.userName.length > 0)
+            url = "image://wmdavatar/" + root.userName + "?r=" + root.view.avatarRevision
+        if (url !== root.loadedSource)
+            root.loadedSource = url
+    }
+
+    onUserNameChanged: {
+        root.loadedSource = ""
+        root.requestPicture()
+        root.refresh()
+    }
+    Component.onCompleted: {
+        root.requestPicture()
+        root.refresh()
+    }
+
+    Connections {
+        target: root.view
+        function onAvatarRevisionChanged() {
+            root.refresh()
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -42,10 +62,11 @@ Item {
         Image {
             id: picture
             anchors.fill: parent
-            source: root.resolvedSource
+            source: root.loadedSource
             visible: root.hasPicture
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            cache: true
         }
 
         Text {

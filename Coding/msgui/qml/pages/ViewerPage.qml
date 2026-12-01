@@ -85,6 +85,12 @@ Item {
         page.view.selectConversation(talker)
     }
 
+    function searchFromOutside(keyword) {
+        page.searchKeyword = keyword
+        page.searchOpen = true
+        page.runSearch()
+    }
+
     function runSearch() {
         page.searchOpen = true
         var scope = page.searchCurrentOnly ? page.view.currentTalker : ""
@@ -116,21 +122,21 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "#FFFFFF"
-        radius: 18
-        border.color: "#F0E2EA"
-        border.width: 1
+        topLeftRadius: 0
+        topRightRadius: 0
+        bottomLeftRadius: 18
+        bottomRightRadius: 18
     }
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 1
         spacing: 0
 
         Rectangle {
             Layout.fillHeight: true
             Layout.preferredWidth: 64
             color: "#FBF6FA"
-            radius: 18
+            bottomLeftRadius: 18
 
             ColumnLayout {
                 anchors.fill: parent
@@ -658,10 +664,7 @@ Item {
 
                     ListView {
                         id: messageList
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: Math.min(parent.height, contentHeight)
+                        anchors.fill: parent
                         clip: true
                         spacing: 10
                         model: page.view !== null ? page.view.messages : []
@@ -671,12 +674,12 @@ Item {
 
                         header: Item {
                             width: messageList.width
-                            height: page.view !== null && page.view.hasOlder ? 36 : 0
+                            height: page.view !== null && page.view.hasOlder ? 44 : 0
 
                             PillButton {
                                 anchors.centerIn: parent
                                 implicitWidth: 110
-                                implicitHeight: 28
+                                implicitHeight: 26
                                 fontSize: 11
                                 primary: false
                                 label: qsTr("加载更早消息")
@@ -688,15 +691,129 @@ Item {
                         delegate: MessageBubble {
                             required property int index
                             required property var modelData
-                            width: messageList.width - 24
-                            x: 12
+                            width: messageList.width - 40
+                            x: 20
                             view: page.view
                             message: modelData
                             avatarRevision: page.view !== null ? page.view.avatarRevision : 0
-                            maxBubbleWidth: Math.max(240, messageList.width * 0.6)
+                            maxBubbleWidth: Math.max(200, messageList.width * 0.62)
                             showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
                         }
                     }
+                Loader {
+                    anchors.fill: parent
+                    active: page.searchOpen && page.view !== null
+                    visible: active
+                    z: 3
+
+                    sourceComponent: Rectangle {
+                        color: "#FAFFFFFF"
+                        radius: 14
+                        border.color: "#F2E4EC"
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 8
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: page.view.searching ? qsTr("正在搜索…") : qsTr("搜索结果 · %1 条").arg(page.view.searchResults.length)
+                                    color: "#4B3B57"
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+
+                                PillButton {
+                                    implicitWidth: 78
+                                    implicitHeight: 28
+                                    fontSize: 11
+                                    primary: false
+                                    label: qsTr("关闭")
+                                    onClicked: {
+                                        page.searchOpen = false
+                                        page.view.clearSearch()
+                                    }
+                                }
+                            }
+
+                            BusyIndicator {
+                                Layout.alignment: Qt.AlignHCenter
+                                running: page.view.searching
+                                visible: page.view.searching
+                                implicitWidth: 28
+                                implicitHeight: 28
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: !page.view.searching && page.view.searchResults.length === 0
+                                text: qsTr("没有找到匹配的消息，换个关键词试试")
+                                color: "#A593AE"
+                                font.pixelSize: 12
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+
+                            ListView {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                visible: page.view.searchResults.length > 0
+                                clip: true
+                                model: page.view.searchResults
+                                spacing: 4
+                                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    width: ListView.view.width
+                                    height: 54
+                                    radius: 10
+                                    color: resultArea.containsMouse ? "#FFF0F6" : "#FFFFFF"
+                                    border.color: "#F3E4EE"
+
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 8
+                                        spacing: 2
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData.conversationName + " · " + modelData.fullTime
+                                            color: "#B089A8"
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData.preview
+                                            color: "#5A4A66"
+                                            font.pixelSize: 12
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: resultArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            page.view.selectConversation(modelData.talker)
+                                            page.view.loadAround(modelData.createTime, modelData.localId)
+                                            page.searchOpen = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 }
 
                 Item {
@@ -1016,97 +1133,6 @@ Item {
                 }
 
                 Item { Layout.fillHeight: true }
-            }
-        }
-    }
-
-    Loader {
-        anchors.fill: parent
-        active: page.view !== null && page.view.searchResults.length > 0 && page.searchOpen
-        visible: active
-        z: 2
-
-        sourceComponent: Rectangle {
-            color: "#F4FFFFFF"
-            radius: 16
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 6
-
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("搜索结果")
-                    color: "#4B3B57"
-                    font.pixelSize: 13
-                    font.bold: true
-                }
-
-                ListView {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    model: page.view.searchResults
-                    spacing: 4
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: ListView.view.width
-                        height: 54
-                        radius: 10
-                        color: resultArea.containsMouse ? "#FFF0F6" : "#FFFFFF"
-                        border.color: "#F3E4EE"
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 2
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.conversationName + " · " + modelData.fullTime
-                                color: "#B089A8"
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.preview
-                                color: "#5A4A66"
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        MouseArea {
-                            id: resultArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                page.view.selectConversation(modelData.talker)
-                                page.view.loadAround(modelData.createTime, modelData.localId)
-                                page.searchOpen = false
-                            }
-                        }
-                    }
-                }
-
-                PillButton {
-                    Layout.alignment: Qt.AlignRight
-                    implicitWidth: 92
-                    implicitHeight: 30
-                    fontSize: 11
-                    primary: false
-                    label: qsTr("关闭")
-                    onClicked: {
-                        page.searchOpen = false
-                        page.view.clearSearch()
-                    }
-                }
             }
         }
     }

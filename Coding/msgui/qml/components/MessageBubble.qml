@@ -20,6 +20,27 @@ Item {
 
     implicitHeight: contentColumn.implicitHeight + 14
 
+    TextMetrics {
+        id: bodyMetrics
+        font.pixelSize: 14
+        font.italic: root.isPlaceholder
+        text: root.bodyText()
+    }
+
+    TextMetrics {
+        id: descriptionMetrics
+        font.pixelSize: 12
+        text: hasText(root.content.description) ? root.content.description : ""
+    }
+
+    TextMetrics {
+        id: metaMetrics
+        font.pixelSize: 11
+        text: root.metaText()
+    }
+
+    readonly property int contentWidth: Math.min(root.maxBubbleWidth - 24, Math.max(20, Math.max(bodyMetrics.advanceWidth, Math.max(descriptionMetrics.advanceWidth, metaMetrics.advanceWidth))))
+
     function hasText(value) {
         return value !== undefined && value !== null && value.length > 0
     }
@@ -50,7 +71,7 @@ Item {
             parts.push(Math.round(c.durationMs / 1000) + "″")
         if (hasText(c.sourceName))
             parts.push(c.sourceName)
-        if (hasText(c.label))
+        if (hasText(c.label) && !hasText(c.title) && !hasText(c.text))
             parts.push(c.label)
         return parts.join("  ·  ")
     }
@@ -149,7 +170,7 @@ Item {
 
                 Rectangle {
                     id: bubbleBox
-                    width: Math.min(root.maxBubbleWidth, bubbleContent.implicitWidth + 24)
+                    width: root.contentWidth + 24
                     height: bubbleContent.implicitHeight + 18
                     radius: 14
                     color: root.isPlaceholder ? "#F8F4FA" : (root.isSelf ? "#FFE4EF" : "#FFFFFF")
@@ -160,11 +181,11 @@ Item {
                         id: bubbleContent
                         x: 12
                         y: 9
-                        width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                        width: root.contentWidth
                         spacing: 5
 
                         Text {
-                            width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                            width: root.contentWidth
                             text: root.bodyText()
                             color: root.isPlaceholder ? "#8B7A95" : "#4B3B57"
                             font.pixelSize: 14
@@ -209,7 +230,7 @@ Item {
 
                         Text {
                             visible: hasText(root.content.description) && root.content.description !== root.bodyText()
-                            width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                            width: root.contentWidth
                             text: root.content.description
                             color: "#8B7A95"
                             font.pixelSize: 12
@@ -219,7 +240,7 @@ Item {
                         }
 
                         Text {
-                            width: Math.min(root.maxBubbleWidth - 24, implicitWidth)
+                            width: root.contentWidth
                             text: root.metaText()
                             color: "#A593AE"
                             font.pixelSize: 11
