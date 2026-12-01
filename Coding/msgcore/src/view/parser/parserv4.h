@@ -47,6 +47,7 @@ private:
 
 	QHash<std::int64_t, QString> m_idToUserName;
 	QHash<QString, QHash<std::int64_t, QString>> m_senderNames;
+	QHash<QString, int> m_senderScores;
 	QHash<QString, QString> m_talkerToTable;
 	QHash<QString, QString> m_tableToTalker;
 	QHash<QString, JViewConversation> m_conversationMap;

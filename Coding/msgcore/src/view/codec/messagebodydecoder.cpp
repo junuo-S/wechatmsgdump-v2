@@ -26,6 +26,27 @@ static QString PayloadForParsing(const QString &payload)
 	return payload;
 }
 
+static QString StripSenderPrefix(const QString &text)
+{
+	if (!text.startsWith(QStringLiteral("wxid_")))
+		return text;
+	const int colon = text.indexOf(QLatin1Char(':'));
+	if (colon <= 5 || colon > 64)
+		return text;
+	return text.mid(colon + 1).trimmed();
+}
+
+static bool IsGreetingNotice(const QString &text)
+{
+	if (text.startsWith(QStringLiteral("我通过了你的朋友验证请求")))
+		return true;
+	if (text.startsWith(QStringLiteral("以上是打招呼的消息")))
+		return true;
+	if (text.startsWith(QStringLiteral("你已添加了")))
+		return true;
+	return false;
+}
+
 static void FillMedia(JViewContent *content, const QString &unavailableReason)
 {
 	content->unavailableReason = unavailableReason;
@@ -145,8 +166,17 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 	switch (type)
 	{
 	case JMessageType::Text:
-		content->text = payload;
+	{
+		const QString text = StripSenderPrefix(payload);
+		if (IsGreetingNotice(text))
+		{
+			type = JMessageType::SystemNotice;
+			content->text = text;
+		}
+		else
+			content->text = text;
 		break;
+	}
 	case JMessageType::Image:
 		content->width = JAppMessageXml::attribute(payload, QStringLiteral("img"), QStringLiteral("cdnthumbwidth")).toInt();
 		content->height = JAppMessageXml::attribute(payload, QStringLiteral("img"), QStringLiteral("cdnthumbheight")).toInt();

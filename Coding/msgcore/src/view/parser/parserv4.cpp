@@ -46,9 +46,9 @@ bool JParserV4::initialize(QString *errorMessage)
 		return false;
 	if (!buildTableMap(errorMessage))
 		return false;
+	detectSelfUserName();
 	if (!loadSenderNames(errorMessage))
 		return false;
-	detectSelfUserName();
 	detectSelfBySenders();
 	m_totalMessages = -1;
 	return true;
@@ -166,6 +166,7 @@ void JParserV4::loadShardSenders(const JSqliteConnection &shard)
 	}
 	if (names.isEmpty())
 		return;
+	const QString self = selfUserName();
 	QStringList tables;
 	QString errorMessage;
 	if (!shard.getTableNames(&tables, &errorMessage))
@@ -174,6 +175,11 @@ void JParserV4::loadShardSenders(const JSqliteConnection &shard)
 	{
 		if (!table.startsWith(QStringLiteral("Msg_")) || !m_allMessageTables.contains(table))
 			continue;
+		const QString talker = talkerForTable(table);
+		QHash<std::int64_t, QString> used;
+		bool hasTalker = false;
+		bool hasSelf = false;
+		int contactMatches = 0;
 		QSqlQuery idsQuery(shard.database());
 		const QString sql = QStringLiteral("SELECT DISTINCT real_sender_id FROM ") + QuoteIdentifier(table);
 		if (!idsQuery.exec(sql))
@@ -182,9 +188,29 @@ void JParserV4::loadShardSenders(const JSqliteConnection &shard)
 		{
 			const std::int64_t localId = idsQuery.value(0).toLongLong();
 			const QString userName = names.value(localId);
-			if (!userName.isEmpty())
-				m_senderNames[table].insert(localId, userName);
+			if (userName.isEmpty())
+				continue;
+			used.insert(localId, userName);
+			if (!talker.isEmpty() && userName == talker)
+				hasTalker = true;
+			if (!self.isEmpty() && userName == self)
+				hasSelf = true;
+			if (contactMap().contains(userName))
+				++contactMatches;
 		}
+		if (used.isEmpty())
+			continue;
+		int score = 0;
+		if (hasTalker)
+			score += 4;
+		if (hasSelf)
+			score += 2;
+		score += qMin(contactMatches, 3);
+		const int previous = m_senderScores.value(table, -1);
+		if (score <= previous)
+			continue;
+		m_senderNames[table] = used;
+		m_senderScores.insert(table, score);
 	}
 }
 
