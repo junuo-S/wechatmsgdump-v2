@@ -13,7 +13,7 @@ Item {
     property string filter: "all"
     property string query: ""
     property string searchKeyword: ""
-    property bool searchCurrentOnly: false
+    property bool searchScopeAll: false
     signal back()
 
     readonly property bool hasSelection: view !== null && view.currentTalker.length > 0
@@ -86,6 +86,11 @@ Item {
     }
 
     function searchFromOutside(keyword) {
+        page.globalSearch(keyword)
+    }
+
+    function globalSearch(keyword) {
+        page.searchScopeAll = true
         page.searchKeyword = keyword
         page.searchOpen = true
         page.runSearch()
@@ -93,7 +98,11 @@ Item {
 
     function runSearch() {
         page.searchOpen = true
-        var scope = page.searchCurrentOnly ? page.view.currentTalker : ""
+        if (page.searchKeyword.length === 0)
+            return
+        var scope = page.searchScopeAll ? "" : page.view.currentTalker
+        if (scope.length === 0 && !page.searchScopeAll)
+            return
         page.view.search(page.searchKeyword, scope)
     }
 
@@ -290,7 +299,7 @@ Item {
                 TextField {
                     id: listFilter
                     Layout.fillWidth: true
-                    placeholderText: page.mode === "conversations" ? qsTr("筛选会话") : qsTr("筛选联系人")
+                    placeholderText: page.mode === "conversations" ? qsTr("筛选会话，回车搜索全部聊天") : qsTr("筛选联系人")
                     color: "#5A4A66"
                     font.pixelSize: 12
                     selectByMouse: true
@@ -303,6 +312,7 @@ Item {
                         border.color: "#EFE3ED"
                     }
                     onTextChanged: page.query = text
+                    onAccepted: page.globalSearch(text)
                 }
 
                 RowLayout {
@@ -559,7 +569,16 @@ Item {
                             fontSize: 11
                             primary: false
                             label: page.searchOpen ? qsTr("收起") : qsTr("搜索")
-                            onClicked: page.searchOpen = !page.searchOpen
+                            onClicked: {
+                                if (page.searchOpen) {
+                                    page.searchOpen = false
+                                    page.view.clearSearch()
+                                    return
+                                }
+                                page.searchScopeAll = false
+                                page.searchKeyword = searchField.text
+                                page.searchOpen = true
+                            }
                         }
 
                         PillButton {
@@ -580,8 +599,8 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: page.searchOpen ? 96 : 0
-                    visible: page.searchOpen
+                    Layout.preferredHeight: visible ? 96 : 0
+                    visible: page.searchOpen && !page.searchScopeAll
                     color: "#FDF8FB"
 
                     ColumnLayout {
@@ -596,7 +615,7 @@ Item {
                             TextField {
                                 id: searchField
                                 Layout.fillWidth: true
-                                placeholderText: qsTr("搜索消息内容（仅匹配未压缩的文本）")
+                                placeholderText: qsTr("搜索本聊天记录（仅匹配未压缩的文本）")
                                 color: "#5A4A66"
                                 font.pixelSize: 12
                                 leftPadding: 10
@@ -622,15 +641,9 @@ Item {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: page.searchCurrentOnly ? qsTr("当前会话") : qsTr("全部会话")
+                                    text: page.searchScopeAll ? qsTr("全部聊天记录") : qsTr("当前聊天")
                                     color: "#8B7A95"
                                     font.pixelSize: 11
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: page.searchCurrentOnly = !page.searchCurrentOnly
                                 }
                             }
 
@@ -722,7 +735,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: page.view.searching ? qsTr("正在搜索…") : qsTr("搜索结果 · %1 条").arg(page.view.searchResults.length)
+                                    text: page.view.searching ? qsTr("正在搜索…") : qsTr("搜索结果 · %1 条 · %2").arg(page.view.searchResults.length).arg(page.searchScopeAll ? qsTr("全部聊天记录") : qsTr("当前聊天"))
                                     color: "#4B3B57"
                                     font.pixelSize: 13
                                     font.bold: true

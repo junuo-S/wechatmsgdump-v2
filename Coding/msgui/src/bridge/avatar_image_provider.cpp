@@ -8,17 +8,15 @@ static QImage MakeRoundImage(const QImage &source)
 {
 	QImage result(source.size(), QImage::Format_ARGB32_Premultiplied);
 	result.fill(Qt::transparent);
+	const qreal radius = qMax<qreal>(3.0, source.width() / 8.0);
 	QPainter painter(&result);
 	painter.setRenderHint(QPainter::Antialiasing, true);
-	painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 	QPainterPath path;
-	path.addEllipse(QRectF(0.5, 0.5, source.width() - 1.0, source.height() - 1.0));
+	path.addRoundedRect(QRectF(0.5, 0.5, source.width() - 1.0, source.height() - 1.0), radius, radius);
 	painter.setClipPath(path);
 	painter.drawImage(0, 0, source);
-	painter.end();
 	return result;
 }
-
 JAvatarImageProvider::JAvatarImageProvider()
 	: QQuickImageProvider(QQuickImageProvider::Image)
 {

@@ -39,7 +39,7 @@ Item {
         text: root.metaText()
     }
 
-    readonly property int contentWidth: Math.min(root.maxBubbleWidth - 24, Math.max(20, Math.max(bodyMetrics.advanceWidth, Math.max(descriptionMetrics.advanceWidth, metaMetrics.advanceWidth))))
+    readonly property int contentWidth: Math.min(root.maxBubbleWidth - 24, Math.max(20, Math.max(bodyMetrics.advanceWidth, Math.max(descriptionMetrics.advanceWidth, metaMetrics.advanceWidth)) + 2))
 
     function hasText(value) {
         return value !== undefined && value !== null && value.length > 0

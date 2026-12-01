@@ -132,121 +132,135 @@ ApplicationWindow {
         }
     }
 
-    Rectangle {
-        id: background
-        anchors.fill: parent
-        radius: window.maximized ? 0 : 20
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#FFF1F7" }
-            GradientStop { position: 0.55; color: "#F7F2FF" }
-            GradientStop { position: 1.0; color: "#EEF6FF" }
-        }
-    }
-
-    Rectangle {
-        anchors.fill: background
-        anchors.margins: 2
-        radius: background.radius
-        color: "transparent"
-        border.color: "#F0DDE9"
-        border.width: 1
-    }
-
     Item {
-        id: titleBar
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 48
+        id: cardHost
+        anchors.fill: parent
+        anchors.margins: window.maximized ? 0 : 12
+
+        MultiEffect {
+            anchors.fill: background
+            anchors.margins: -13
+            source: background
+            autoPaddingEnabled: true
+            shadowEnabled: !window.maximized
+            shadowColor: "#000000"
+            shadowBlur: 0.9
+            shadowOpacity: 0.18
+            shadowVerticalOffset: 4
+        }
 
         Rectangle {
+            id: background
             anchors.fill: parent
-            visible: window.viewerMode
+            radius: window.maximized ? 0 : 18
             color: "#FFFFFF"
-            topLeftRadius: window.maximized ? 0 : 18
-            topRightRadius: window.maximized ? 0 : 18
-            bottomLeftRadius: 0
-            bottomRightRadius: 0
+
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                visible: !window.viewerMode
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#FFF1F7" }
+                    GradientStop { position: 0.55; color: "#F7F2FF" }
+                    GradientStop { position: 1.0; color: "#EEF6FF" }
+                }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: background
+            anchors.margins: 1
+            radius: background.radius
+            color: "transparent"
+            border.color: window.viewerMode ? "#EFE6F2" : "#F0DDE9"
+            border.width: 1
+        }
+
+        Item {
+            id: titleBar
+            anchors.top: background.top
+            anchors.left: background.left
+            anchors.right: background.right
+            height: 48
+
+            MouseArea {
+                anchors.fill: parent
+                onPressed: window.startSystemMove()
+                onDoubleClicked: window.toggleMaximize()
+            }
+
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 22
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !window.viewerMode
+                text: qsTr("微信聊天记录工具")
+                color: "#6B5A78"
+                font.pixelSize: 13
+                font.bold: true
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+
+                WindowButton {
+                    kind: "min"
+                    onClicked: window.showMinimized()
+                }
+
+                WindowButton {
+                    kind: window.maximized ? "restore" : "max"
+                    onClicked: window.toggleMaximize()
+                }
+
+                WindowButton {
+                    kind: "close"
+                    danger: true
+                    onClicked: window.close()
+                }
+            }
+        }
+
+        Item {
+            id: contentArea
+            anchors.fill: background
+            anchors.topMargin: window.viewerMode ? 48 : 56
+            anchors.leftMargin: window.viewerMode ? 0 : 20
+            anchors.rightMargin: window.viewerMode ? 0 : 20
+            anchors.bottomMargin: window.viewerMode ? 0 : 18
+
+            DecryptPage {
+                id: decryptPage
+                anchors.fill: parent
+                visible: !window.viewerMode
+                core: core
+                view: view
+                onOpenViewer: function(path) {
+                    window.openDatabasePath(path)
+                }
+            }
+
+            ViewerPage {
+                id: viewerPage
+                anchors.fill: parent
+                visible: window.viewerMode
+                view: view
+                onBack: window.leaveViewer()
+            }
         }
 
         MouseArea {
-            anchors.fill: parent
-            onPressed: window.startSystemMove()
-            onDoubleClicked: window.toggleMaximize()
-        }
-
-        Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 22
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !window.viewerMode
-            text: qsTr("微信聊天记录工具")
-            color: "#6B5A78"
-            font.pixelSize: 13
-            font.bold: true
-        }
-
-        Row {
             anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
-
-            WindowButton {
-                kind: "min"
-                onClicked: window.showMinimized()
-            }
-
-            WindowButton {
-                kind: window.maximized ? "restore" : "max"
-                onClicked: window.toggleMaximize()
-            }
-
-            WindowButton {
-                kind: "close"
-                danger: true
-                onClicked: window.close()
-            }
+            anchors.bottom: parent.bottom
+            width: 16
+            height: 16
+            cursorShape: Qt.SizeFDiagCursor
+            onPressed: window.startSystemResize(Qt.BottomRightCorner)
         }
     }
-
-    Item {
-        id: contentArea
-        anchors.fill: parent
-        anchors.topMargin: window.viewerMode ? 48 : 56
-        anchors.leftMargin: window.viewerMode ? 0 : 20
-        anchors.rightMargin: window.viewerMode ? 0 : 20
-        anchors.bottomMargin: window.viewerMode ? 0 : 18
-
-        DecryptPage {
-            id: decryptPage
-            anchors.fill: parent
-            visible: !window.viewerMode
-            core: core
-            view: view
-            onOpenViewer: function(path) {
-                window.openDatabasePath(path)
-            }
-        }
-
-        ViewerPage {
-            id: viewerPage
-            anchors.fill: parent
-            visible: window.viewerMode
-            view: view
-            onBack: window.leaveViewer()
-        }
-    }
-
-    MouseArea {
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        width: 16
-        height: 16
-        cursorShape: Qt.SizeFDiagCursor
-        onPressed: window.startSystemResize(Qt.BottomRightCorner)
-    }
-
     CoreClient {
         id: core
 
