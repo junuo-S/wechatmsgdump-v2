@@ -142,20 +142,20 @@ ApplicationWindow {
         RectangularShadow {
             anchors.fill: background
             radius: background.radius
-            blur: 60
+            blur: 48
             spread: 2
-            offset.y: 12
-            color: "#50000000"
+            offset.y: 10
+            color: "#30000000"
             visible: !window.maximized
         }
 
         RectangularShadow {
             anchors.fill: background
             radius: background.radius
-            blur: 24
+            blur: 16
             spread: 0
-            offset.y: 4
-            color: "#C0000000"
+            offset.y: 3
+            color: "#66000000"
             visible: !window.maximized
         }
 
