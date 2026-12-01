@@ -23,6 +23,8 @@ Item {
     readonly property string detectedPath: view !== null ? view.detectedPath : ""
 
     function startDecryptFlow() {
+        if (page.view !== null)
+            page.view.closeDatabase()
         page.resultVisible = false
         page.resultSuccess = false
         page.resultMessage = ""
@@ -70,8 +72,8 @@ Item {
             id: column
             x: Math.max(0, (scroller.width - width) / 2)
             y: Math.max(0, (scroller.height - column.height) / 2)
-            width: Math.min(scroller.width, 660)
-            spacing: 12
+            width: Math.min(scroller.width, 700)
+            spacing: 10
 
             RowLayout {
                 Layout.fillWidth: true
@@ -79,9 +81,9 @@ Item {
                 spacing: 14
 
                 Rectangle {
-                    width: 46
-                    height: 46
-                    radius: 14
+                    width: 42
+                    height: 42
+                    radius: 13
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: "#FFA8C8" }
                         GradientStop { position: 1.0; color: "#B49BFF" }
@@ -113,7 +115,7 @@ Item {
                         Layout.fillWidth: true
                         text: qsTr("微信聊天记录工具")
                         color: "#43344F"
-                        font.pixelSize: 23
+                        font.pixelSize: 20
                         font.bold: true
                         elide: Text.ElideRight
                     }
@@ -127,8 +129,8 @@ Item {
                     }
                 }
 
-                ColumnLayout {
-                    spacing: 4
+                RowLayout {
+                    spacing: 6
                     Layout.alignment: Qt.AlignTop
 
                     Rectangle {

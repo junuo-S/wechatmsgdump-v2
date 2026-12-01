@@ -253,6 +253,10 @@ int JViewClient::avatarRevision() const
 {
 	return m_avatarRevision;
 }
+qint64 JViewClient::focusLocalId() const
+{
+	return m_focusLocalId;
+}
 
 void JViewClient::post(const std::function<void()> &task)
 {
@@ -283,6 +287,7 @@ void JViewClient::resetConversation()
 	m_hasOlder = false;
 	m_firstTime = 0;
 	m_firstLocalId = 0;
+	m_focusLocalId = 0;
 	emit messagesChanged();
 	emit conversationChanged();
 }
@@ -556,7 +561,7 @@ void JViewClient::loadAround(qint64 createTime, qint64 localId)
 		const QVariantList list = loaded ? convertMessages(items) : QVariantList();
 		const qint64 firstTime = items.isEmpty() ? 0 : items.first().createTime;
 		const qint64 firstLocalId = items.isEmpty() ? 0 : items.first().localId;
-		QMetaObject::invokeMethod(this, [this, list, firstTime, firstLocalId, errorMessage, loaded, generation]() {
+		QMetaObject::invokeMethod(this, [this, list, firstTime, firstLocalId, localId, errorMessage, loaded, generation]() {
 			if (generation != m_generation.load())
 				return;
 			m_loading = false;
@@ -570,7 +575,9 @@ void JViewClient::loadAround(qint64 createTime, qint64 localId)
 			m_hasOlder = true;
 			m_firstTime = firstTime;
 			m_firstLocalId = firstLocalId;
+			m_focusLocalId = localId;
 			emit messagesChanged();
+			emit focusChanged();
 			emit conversationChanged();
 		}, Qt::QueuedConnection);
 	});

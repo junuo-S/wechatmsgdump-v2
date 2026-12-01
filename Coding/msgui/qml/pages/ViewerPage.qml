@@ -106,6 +106,15 @@ Item {
         page.view.search(page.searchKeyword, scope)
     }
 
+    property real highlightLocalId: 0
+
+    Timer {
+        id: highlightTimer
+        interval: 1800
+        repeat: false
+        onTriggered: page.highlightLocalId = 0
+    }
+
     TextEdit {
         id: clip
         visible: false
@@ -115,6 +124,18 @@ Item {
         target: page.view
 
         function onMessagesChanged() {
+            if (page.view !== null && page.view.focusLocalId > 0) {
+                var target = page.view.focusLocalId
+                for (var index = 0; index < page.view.messages.length; ++index) {
+                    if (page.view.messages[index].localId === target) {
+                        messageList.positionViewAtIndex(index, ListView.Center)
+                        page.highlightLocalId = target
+                        highlightTimer.restart()
+                        return
+                    }
+                }
+            }
+            page.highlightLocalId = 0
             messageList.positionViewAtEnd()
         }
 
@@ -704,12 +725,13 @@ Item {
                         delegate: MessageBubble {
                             required property int index
                             required property var modelData
-                            width: messageList.width - 40
-                            x: 20
+                            width: messageList.width - 56
+                            x: 28
                             view: page.view
                             message: modelData
                             avatarRevision: page.view !== null ? page.view.avatarRevision : 0
                             maxBubbleWidth: Math.max(200, messageList.width * 0.62)
+                            highlighted: page.highlightLocalId > 0 && modelData.localId === page.highlightLocalId
                             showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
                         }
                     }

@@ -85,6 +85,8 @@ ApplicationWindow {
 
     function leaveViewer() {
         window.viewerMode = false
+        if (view !== null)
+            view.closeDatabase()
     }
 
     function toggleMaximize() {
@@ -135,18 +137,26 @@ ApplicationWindow {
     Item {
         id: cardHost
         anchors.fill: parent
-        anchors.margins: window.maximized ? 0 : 12
+        anchors.margins: window.maximized ? 0 : 34
 
-        MultiEffect {
+        RectangularShadow {
             anchors.fill: background
-            anchors.margins: -13
-            source: background
-            autoPaddingEnabled: true
-            shadowEnabled: !window.maximized
-            shadowColor: "#000000"
-            shadowBlur: 0.9
-            shadowOpacity: 0.18
-            shadowVerticalOffset: 4
+            radius: background.radius
+            blur: 60
+            spread: 2
+            offset.y: 12
+            color: "#50000000"
+            visible: !window.maximized
+        }
+
+        RectangularShadow {
+            anchors.fill: background
+            radius: background.radius
+            blur: 24
+            spread: 0
+            offset.y: 4
+            color: "#C0000000"
+            visible: !window.maximized
         }
 
         Rectangle {
@@ -189,16 +199,6 @@ ApplicationWindow {
                 onDoubleClicked: window.toggleMaximize()
             }
 
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 22
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !window.viewerMode
-                text: qsTr("微信聊天记录工具")
-                color: "#6B5A78"
-                font.pixelSize: 13
-                font.bold: true
-            }
 
             Row {
                 anchors.right: parent.right
