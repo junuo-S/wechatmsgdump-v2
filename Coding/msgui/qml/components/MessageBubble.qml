@@ -136,16 +136,19 @@ Item {
             Column {
                 id: bubbleColumn
                 spacing: 4
-                width: Math.min(root.maxBubbleWidth, root.width - 60)
+                width: bubbleBox.width
 
                 Text {
                     visible: root.isGroup && !root.isSelf && hasText(root.message.senderName)
+                    width: bubbleBox.width
                     text: hasText(root.message.senderName) ? root.message.senderName : ""
                     color: "#A593AE"
                     font.pixelSize: 11
+                    elide: Text.ElideRight
                 }
 
                 Rectangle {
+                    id: bubbleBox
                     width: Math.min(root.maxBubbleWidth, bubbleContent.implicitWidth + 24)
                     height: bubbleContent.implicitHeight + 18
                     radius: 14

@@ -542,7 +542,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: page.hasSelection ? page.view.currentTitle : qsTr("选择左侧会话开始查阅")
+                                text: page.hasSelection ? page.view.currentTitle : (page.view !== null && page.view.state === "opening" ? qsTr("正在打开数据库…") : (page.view !== null && page.view.state === "error" ? qsTr("无法打开数据库") : qsTr("选择左侧会话开始查阅")))
                                 color: "#4B3B57"
                                 font.pixelSize: 15
                                 font.bold: true
@@ -661,43 +661,51 @@ Item {
                     }
                 }
 
-                ListView {
-                    id: messageList
+                Item {
+                    id: messageArea
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: page.hasSelection
-                    clip: true
-                    spacing: 10
-                    model: page.view !== null ? page.view.messages : []
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                    topMargin: 10
-                    bottomMargin: 10
 
-                    header: Item {
-                        width: messageList.width
-                        height: page.view !== null && page.view.hasOlder ? 36 : 0
+                    ListView {
+                        id: messageList
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: Math.min(parent.height, contentHeight)
+                        clip: true
+                        spacing: 10
+                        model: page.view !== null ? page.view.messages : []
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        topMargin: 10
+                        bottomMargin: 10
 
-                        PillButton {
-                            anchors.centerIn: parent
-                            implicitWidth: 110
-                            implicitHeight: 28
-                            fontSize: 11
-                            primary: false
-                            label: qsTr("加载更早消息")
-                            enabled: page.view !== null && !page.view.loading
-                            onClicked: page.view.loadOlder()
+                        header: Item {
+                            width: messageList.width
+                            height: page.view !== null && page.view.hasOlder ? 36 : 0
+
+                            PillButton {
+                                anchors.centerIn: parent
+                                implicitWidth: 110
+                                implicitHeight: 28
+                                fontSize: 11
+                                primary: false
+                                label: qsTr("加载更早消息")
+                                enabled: page.view !== null && !page.view.loading
+                                onClicked: page.view.loadOlder()
+                            }
                         }
-                    }
 
-                    delegate: MessageBubble {
-                        required property int index
-                        required property var modelData
-                        width: messageList.width - 24
-                        x: 12
-                        view: page.view
-                        message: modelData
-                        maxBubbleWidth: Math.max(240, messageList.width * 0.6)
-                        showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
+                        delegate: MessageBubble {
+                            required property int index
+                            required property var modelData
+                            width: messageList.width - 24
+                            x: 12
+                            view: page.view
+                            message: modelData
+                            maxBubbleWidth: Math.max(240, messageList.width * 0.6)
+                            showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
+                        }
                     }
                 }
 
@@ -708,7 +716,85 @@ Item {
 
                     ColumnLayout {
                         anchors.centerIn: parent
+                        spacing: 10
+                        visible: page.view !== null && page.view.state === "opening"
+
+                        BusyIndicator {
+                            Layout.alignment: Qt.AlignHCenter
+                            running: true
+                            implicitWidth: 30
+                            implicitHeight: 30
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("正在打开数据库…")
+                            color: "#8B7A95"
+                            font.pixelSize: 12
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("首次打开较大的合并库需要几秒钟")
+                            color: "#C0B2C9"
+                            font.pixelSize: 10
+                        }
+                    }
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 60, 360)
+                        spacing: 10
+                        visible: page.view !== null && page.view.state === "error"
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            width: 42
+                            height: 42
+                            radius: 21
+                            color: "#FDECF1"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "!"
+                                color: "#D05A7A"
+                                font.pixelSize: 20
+                                font.bold: true
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("无法打开这个数据库")
+                            color: "#5A4A66"
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: page.view !== null ? page.view.errorText : ""
+                            color: "#A593AE"
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+
+                        PillButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            implicitWidth: 126
+                            implicitHeight: 34
+                            fontSize: 12
+                            label: qsTr("返回解密页")
+                            onClicked: page.back()
+                        }
+                    }
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
                         spacing: 8
+                        visible: page.view !== null && page.view.state !== "opening" && page.view.state !== "error"
 
                         Item {
                             Layout.alignment: Qt.AlignHCenter
@@ -734,7 +820,7 @@ Item {
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("从左侧选择一个会话，即可查看聊天记录")
+                            text: page.view !== null && page.view.conversations.length === 0 ? qsTr("这个数据库里没有可展示的会话") : qsTr("从左侧选择一个会话，即可查看聊天记录")
                             color: "#B0A0B9"
                             font.pixelSize: 12
                         }

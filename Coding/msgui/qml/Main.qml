@@ -20,6 +20,8 @@ ApplicationWindow {
     property bool viewerMode: false
     property bool quitting: false
     property bool maximized: visibility === Window.Maximized
+    property real restoreWidth: 820
+    property real restoreHeight: 760
     readonly property string coreVersion: core.version
     readonly property bool viewerRegistered: view !== null
     readonly property string viewerState: view !== null ? view.state : "idle"
@@ -30,6 +32,30 @@ ApplicationWindow {
             return
         window.viewerMode = true
         view.openDatabase(path)
+    }
+
+    function applyModeSize(toViewer) {
+        if (window.visibility === Window.Maximized || window.visibility === Window.FullScreen)
+            return
+        const currentScreen = window.screen
+        const availableWidth = currentScreen !== null ? currentScreen.width : 1920
+        const availableHeight = currentScreen !== null ? currentScreen.height : 1080
+        const wantedWidth = toViewer ? 1180 : window.restoreWidth
+        const wantedHeight = toViewer ? 760 : window.restoreHeight
+        const targetWidth = Math.min(wantedWidth, availableWidth - 80)
+        const targetHeight = Math.min(wantedHeight, availableHeight - 80)
+        const centerX = window.x + window.width / 2
+        const centerY = window.y + window.height / 2
+        window.width = Math.max(targetWidth, window.minimumWidth)
+        window.height = Math.max(targetHeight, window.minimumHeight)
+        let nextX = Math.round(centerX - window.width / 2)
+        let nextY = Math.round(centerY - window.height / 2)
+        if (currentScreen !== null) {
+            nextX = Math.max(currentScreen.virtualX, Math.min(nextX, currentScreen.virtualX + currentScreen.width - window.width))
+            nextY = Math.max(currentScreen.virtualY, Math.min(nextY, currentScreen.virtualY + currentScreen.height - window.height))
+        }
+        window.x = nextX
+        window.y = nextY
     }
 
     function enterViewer() {
@@ -56,12 +82,10 @@ ApplicationWindow {
 
     onViewerModeChanged: {
         if (viewerMode) {
-            window.width = Math.max(window.width, 1180)
-            window.height = Math.max(window.height, 760)
-        } else {
-            window.width = 820
-            window.height = 760
+            window.restoreWidth = window.width
+            window.restoreHeight = window.height
         }
+        window.applyModeSize(viewerMode)
     }
 
     onClosing: function(close) {
@@ -175,7 +199,9 @@ ApplicationWindow {
             visible: !window.viewerMode
             core: core
             view: view
-            onOpenViewer: window.enterViewer()
+            onOpenViewer: function(path) {
+                window.openDatabasePath(path)
+            }
         }
 
         ViewerPage {
