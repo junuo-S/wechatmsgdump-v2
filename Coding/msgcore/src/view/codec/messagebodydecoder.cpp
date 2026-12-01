@@ -10,10 +10,27 @@ static bool LooksLikeXml(const QString &payload)
 	return trimmed.startsWith(QLatin1Char('<'));
 }
 
+static QString PayloadForParsing(const QString &payload)
+{
+	if (LooksLikeXml(payload))
+		return payload;
+	const int messageIndex = payload.indexOf(QStringLiteral("<msg"));
+	const int declarationIndex = payload.indexOf(QStringLiteral("<?xml"));
+	int index = -1;
+	if (messageIndex > 0)
+		index = messageIndex;
+	if (declarationIndex > 0 && (index < 0 || declarationIndex < index))
+		index = declarationIndex;
+	if (index > 0 && index <= 256)
+		return payload.mid(index);
+	return payload;
+}
+
 static void FillMedia(JViewContent *content, const QString &unavailableReason)
 {
 	content->unavailableReason = unavailableReason;
 	content->encrypted = true;
+	content->placeholder = true;
 }
 
 static void FillLocation(const QString &payload, JViewContent *content)
@@ -39,8 +56,8 @@ static void FillAppMessage(const QString &payload, JMessageType type, JViewConte
 	const QString title = JAppMessageXml::field(payload, QStringLiteral("title"));
 	const QString description = JAppMessageXml::field(payload, QStringLiteral("des"));
 	const QString url = JAppMessageXml::field(payload, QStringLiteral("url"));
-	content->title = title;
-	content->description = description;
+	content->title = JTextUtil::truncate(title, 300);
+	content->description = JTextUtil::truncate(description, 300);
 	content->url = url;
 	content->sourceName = JAppMessageXml::field(payload, QStringLiteral("sourcedisplayname"));
 	switch (type)
@@ -59,6 +76,8 @@ static void FillAppMessage(const QString &payload, JMessageType type, JViewConte
 	}
 	case JMessageType::MergedForward:
 		content->itemCount = payload.count(QStringLiteral("<dataitem"));
+		content->placeholder = true;
+		content->unavailableReason = QStringLiteral("聊天记录内容未包含在本库");
 		break;
 	case JMessageType::Transfer:
 		content->amount = JAppMessageXml::field(payload, QStringLiteral("feedesc"));
@@ -113,10 +132,11 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 	if (content == nullptr)
 		return JMessageType::Unknown;
 	*content = JViewContent();
+	const QString payload = input.rawType == 1 ? input.payload : PayloadForParsing(input.payload);
 	JMessageType type = JMessageClassifier::classify(input.rawType, input.rawSubType);
-	if (input.rawType == 49 && LooksLikeXml(input.payload))
+	if (input.rawType == 49 && LooksLikeXml(payload))
 	{
-		const std::uint32_t xmlType = JAppMessageXml::field(input.payload, QStringLiteral("type")).toUInt();
+		const std::uint32_t xmlType = JAppMessageXml::field(payload, QStringLiteral("type")).toUInt();
 		if (xmlType > 0)
 			type = JMessageClassifier::classify(49, xmlType);
 		else
@@ -125,46 +145,48 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 	switch (type)
 	{
 	case JMessageType::Text:
-		content->text = input.payload;
+		content->text = payload;
 		break;
 	case JMessageType::Image:
-		content->width = JAppMessageXml::attribute(input.payload, QStringLiteral("img"), QStringLiteral("cdnthumbwidth")).toInt();
-		content->height = JAppMessageXml::attribute(input.payload, QStringLiteral("img"), QStringLiteral("cdnthumbheight")).toInt();
+		content->width = JAppMessageXml::attribute(payload, QStringLiteral("img"), QStringLiteral("cdnthumbwidth")).toInt();
+		content->height = JAppMessageXml::attribute(payload, QStringLiteral("img"), QStringLiteral("cdnthumbheight")).toInt();
 		FillMedia(content, QStringLiteral("图片已加密，需原始文件才能显示"));
 		break;
 	case JMessageType::Voice:
-		content->durationMs = JAppMessageXml::attribute(input.payload, QStringLiteral("voicemsg"), QStringLiteral("voicelength")).toLongLong();
+		content->durationMs = JAppMessageXml::attribute(payload, QStringLiteral("voicemsg"), QStringLiteral("voicelength")).toLongLong();
 		FillMedia(content, QStringLiteral("语音数据未包含在本库"));
 		break;
 	case JMessageType::Video:
-		content->durationMs = JAppMessageXml::attribute(input.payload, QStringLiteral("videomsg"), QStringLiteral("playlength")).toLongLong() * 1000;
+		content->durationMs = JAppMessageXml::attribute(payload, QStringLiteral("videomsg"), QStringLiteral("playlength")).toLongLong() * 1000;
 		FillMedia(content, QStringLiteral("视频数据未包含在本库"));
 		break;
 	case JMessageType::Sticker:
 		FillMedia(content, QStringLiteral("表情数据未包含在本库"));
 		break;
 	case JMessageType::Location:
-		FillLocation(input.payload, content);
+		FillLocation(payload, content);
 		break;
 	case JMessageType::ContactCard:
-		FillContactCard(input.payload, content);
+		FillContactCard(payload, content);
 		break;
 	case JMessageType::Call:
-		content->text = input.payload.isEmpty() ? QStringLiteral("[通话]") : input.payload;
+		content->text = payload.isEmpty() ? QStringLiteral("[通话]") : payload;
 		break;
 	case JMessageType::SystemNotice:
 	case JMessageType::Pat:
-		content->text = LooksLikeXml(input.payload) ? JAppMessageXml::plainText(input.payload) : input.payload;
-		if (content->text.isEmpty() && LooksLikeXml(input.payload))
-			content->text = input.payload;
+		content->text = LooksLikeXml(payload) ? JAppMessageXml::plainText(payload) : payload;
+		if (content->text.isEmpty() && LooksLikeXml(payload))
+			content->text = payload;
 		break;
 	case JMessageType::Unknown:
 		content->label = QStringLiteral("类型 %1").arg(input.rawType);
-		if (!LooksLikeXml(input.payload))
-			content->text = JTextUtil::truncate(input.payload, 4000);
+		if (LooksLikeXml(payload))
+			FillAppMessage(payload, JMessageType::Unknown, content);
+		else
+			content->text = JTextUtil::truncate(payload, 4000);
 		break;
 	default:
-		FillAppMessage(input.payload, type, content);
+		FillAppMessage(payload, type, content);
 		break;
 	}
 	return type;

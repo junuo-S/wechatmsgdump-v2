@@ -63,6 +63,7 @@ struct JViewContent
 	std::int32_t itemCount = 0;
 	bool playable = false;
 	bool encrypted = false;
+	bool placeholder = false;
 };
 
 struct JViewMessage
@@ -87,6 +88,7 @@ struct JViewConversation
 	QString preview;
 	std::int64_t lastTime = 0;
 	std::int32_t unreadCount = 0;
+	std::int32_t messageCount = 0;
 	bool hidden = false;
 	JConversationType type = JConversationType::Unknown;
 };

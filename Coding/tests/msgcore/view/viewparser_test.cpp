@@ -72,6 +72,7 @@ TEST(JViewParserTest, OpensV39Fixture)
 	const JViewConversation *alice = FindConversation(conversations, QStringLiteral("alice"));
 	ASSERT_NE(alice, nullptr);
 	EXPECT_EQ(alice->unreadCount, 2);
+	EXPECT_EQ(alice->messageCount, 6);
 	EXPECT_FALSE(alice->name.isEmpty());
 	EXPECT_NE(FindConversation(conversations, JViewFixture::GroupTalker()), nullptr);
 	EXPECT_NE(FindConversation(conversations, QStringLiteral("dave")), nullptr);
@@ -106,6 +107,7 @@ TEST(JViewParserTest, ReadsV39Messages)
 	ASSERT_NE(image, nullptr);
 	EXPECT_EQ(image->type, JMessageType::Image);
 	EXPECT_FALSE(image->content.unavailableReason.isEmpty());
+	EXPECT_TRUE(image->content.placeholder);
 	const JViewMessage *link = FindMessage(messages, 4);
 	ASSERT_NE(link, nullptr);
 	EXPECT_EQ(link->type, JMessageType::Link);
@@ -175,7 +177,9 @@ TEST(JViewParserTest, OpensV4Fixture)
 	QList<JViewConversation> conversations;
 	ASSERT_TRUE(manager->getConversations(&conversations, &errorMessage)) << errorMessage.toStdString();
 	ASSERT_GE(conversations.size(), 3);
-	EXPECT_NE(FindConversation(conversations, QStringLiteral("alice")), nullptr);
+	const JViewConversation *alice = FindConversation(conversations, QStringLiteral("alice"));
+	ASSERT_NE(alice, nullptr);
+	EXPECT_EQ(alice->messageCount, 5);
 	EXPECT_NE(FindConversation(conversations, JViewFixture::GroupTalker()), nullptr);
 	EXPECT_NE(FindConversation(conversations, QStringLiteral("ghost")), nullptr);
 	manager->closeDatabase();
@@ -206,6 +210,7 @@ TEST(JViewParserTest, ReadsV4Messages)
 	ASSERT_NE(image, nullptr);
 	EXPECT_EQ(image->type, JMessageType::Image);
 	EXPECT_FALSE(image->content.unavailableReason.isEmpty());
+	EXPECT_TRUE(image->content.placeholder);
 	const JViewMessage *link = FindMessage(messages, 4);
 	ASSERT_NE(link, nullptr);
 	EXPECT_EQ(link->type, JMessageType::Link);

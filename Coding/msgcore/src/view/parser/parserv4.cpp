@@ -46,6 +46,8 @@ bool JParserV4::initialize(QString *errorMessage)
 		return false;
 	if (!buildTableMap(errorMessage))
 		return false;
+	if (!loadSenderNames(errorMessage))
+		return false;
 	detectSelfUserName();
 	detectSelfBySenders();
 	m_totalMessages = -1;
@@ -95,6 +97,103 @@ bool JParserV4::loadNameToId(QString *errorMessage)
 			m_idToUserName.insert(id, userName);
 	}
 	return true;
+}
+
+bool JParserV4::loadSenderNames(QString *errorMessage)
+{
+	m_senderNames.clear();
+	bool exists = false;
+	if (!connection().hasTable(QStringLiteral("wmd_sender"), &exists, errorMessage))
+		return false;
+	if (exists)
+		return loadSenderNamesFromTable(errorMessage);
+	loadSenderNamesFromShards();
+	return true;
+}
+
+bool JParserV4::loadSenderNamesFromTable(QString *errorMessage)
+{
+	QSqlQuery query(connection().database());
+	if (!query.exec(QStringLiteral("SELECT table_name, local_id, user_name FROM wmd_sender")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取发送者索引失败");
+		return false;
+	}
+	while (query.next())
+	{
+		const QString userName = query.value(2).toString();
+		if (userName.isEmpty())
+			continue;
+		m_senderNames[query.value(0).toString()].insert(query.value(1).toLongLong(), userName);
+	}
+	return true;
+}
+
+void JParserV4::loadSenderNamesFromShards()
+{
+	const QString directory = QFileInfo(connection().filePath()).absolutePath() + QStringLiteral("/db_storage/message");
+	QDir shardDirectory(directory);
+	if (!shardDirectory.exists())
+		return;
+	const QStringList files = shardDirectory.entryList(QStringList() << QStringLiteral("message_*.db"), QDir::Files, QDir::Name);
+	for (const QString &file : files)
+	{
+		if (isCancelled())
+			return;
+		JSqliteConnection shard;
+		QString errorMessage;
+		if (!shard.open(shardDirectory.filePath(file), &errorMessage))
+			continue;
+		bool hasNames = false;
+		if (!shard.hasTable(QStringLiteral("Name2Id"), &hasNames, &errorMessage) || !hasNames)
+			continue;
+		loadShardSenders(shard);
+	}
+}
+
+void JParserV4::loadShardSenders(const JSqliteConnection &shard)
+{
+	QHash<std::int64_t, QString> names;
+	QSqlQuery nameQuery(shard.database());
+	if (!nameQuery.exec(QStringLiteral("SELECT rowid, user_name FROM Name2Id")))
+		return;
+	while (nameQuery.next())
+	{
+		const QString userName = nameQuery.value(1).toString();
+		if (!userName.isEmpty())
+			names.insert(nameQuery.value(0).toLongLong(), userName);
+	}
+	if (names.isEmpty())
+		return;
+	QStringList tables;
+	QString errorMessage;
+	if (!shard.getTableNames(&tables, &errorMessage))
+		return;
+	for (const QString &table : tables)
+	{
+		if (!table.startsWith(QStringLiteral("Msg_")) || !m_allMessageTables.contains(table))
+			continue;
+		QSqlQuery idsQuery(shard.database());
+		const QString sql = QStringLiteral("SELECT DISTINCT real_sender_id FROM ") + QuoteIdentifier(table);
+		if (!idsQuery.exec(sql))
+			continue;
+		while (idsQuery.next())
+		{
+			const std::int64_t localId = idsQuery.value(0).toLongLong();
+			const QString userName = names.value(localId);
+			if (!userName.isEmpty())
+				m_senderNames[table].insert(localId, userName);
+		}
+	}
+}
+
+QString JParserV4::senderFor(const QString &table, std::int64_t senderId) const
+{
+	const QString userName = m_senderNames.value(table).value(senderId);
+	if (!userName.isEmpty())
+		return userName;
+	return m_idToUserName.value(senderId);
 }
 
 bool JParserV4::buildTableMap(QString *errorMessage)
@@ -212,7 +311,7 @@ JViewMessage JParserV4::decodeRow(const QSqlQuery &query, const QString &talker)
 	const std::uint32_t subType = static_cast<std::uint32_t>(localType >> 31);
 	const std::int64_t senderId = query.value(4).toLongLong();
 	const QString payload = decodePayload(query.value(5), query.value(6), query.value(7).toInt());
-	const QString sender = m_idToUserName.value(senderId);
+	const QString sender = senderFor(tableForTalker(talker), senderId);
 	const QString self = selfUserName();
 	bool isSelf = false;
 	if (!self.isEmpty())
@@ -265,6 +364,14 @@ bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QStri
 				preview.type = JMessageClassifier::classify(lastType, lastSubType);
 				conversation.preview = JPreviewBuilder::build(preview);
 			}
+		}
+		const QString messageTable = tableForTalker(talker);
+		if (!messageTable.isEmpty())
+		{
+			QSqlQuery countQuery(connection().database());
+			const QString countSql = QStringLiteral("SELECT COUNT(*) FROM ") + QuoteIdentifier(messageTable);
+			if (countQuery.exec(countSql) && countQuery.next())
+				conversation.messageCount = countQuery.value(0).toInt();
 		}
 		result.push_back(conversation);
 	}

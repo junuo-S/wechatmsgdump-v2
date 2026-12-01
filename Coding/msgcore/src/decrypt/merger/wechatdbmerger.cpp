@@ -43,12 +43,48 @@ static bool ListTables(QSqlDatabase &database, QStringList &tables)
 	return true;
 }
 
-static bool TableExists(QSqlDatabase &database, const QString &table)
+static bool FindTableName(QSqlDatabase &database, const QString &table, QString *existing)
 {
+	existing->clear();
 	QSqlQuery query(database);
-	query.prepare(QStringLiteral("SELECT 1 FROM main.sqlite_master WHERE type='table' AND name = ?"));
+	query.prepare(QStringLiteral("SELECT name FROM main.sqlite_master WHERE type='table' AND lower(name) = lower(?)"));
 	query.addBindValue(table);
-	return query.exec() && query.next();
+	if (!query.exec())
+		return false;
+	if (query.next())
+		*existing = query.value(0).toString();
+	return true;
+}
+
+static bool EnsureSenderTable(QSqlDatabase &database)
+{
+	QSqlQuery create(database);
+	return create.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS main.wmd_sender (table_name TEXT NOT NULL, local_id INTEGER NOT NULL, user_name TEXT)"));
+}
+
+static bool EmbedSenderNames(QSqlDatabase &database, const QStringList &tables)
+{
+	const QStringList nameColumns = ListColumns(database, QStringLiteral("src"), QStringLiteral("Name2Id"));
+	if (nameColumns.isEmpty() || !nameColumns.contains(QStringLiteral("user_name")))
+		return true;
+	QString existing;
+	if (!FindTableName(database, QStringLiteral("wmd_sender"), &existing) || !EnsureSenderTable(database))
+		return false;
+	for (const QString &table : tables)
+	{
+		if (!table.startsWith(QStringLiteral("Msg_")))
+			continue;
+		const QStringList messageColumns = ListColumns(database, QStringLiteral("main"), table);
+		if (!messageColumns.contains(QStringLiteral("real_sender_id")))
+			continue;
+		QSqlQuery insert(database);
+		const QString sql = QStringLiteral("INSERT INTO main.wmd_sender (table_name, local_id, user_name) "
+			"SELECT %1, m.real_sender_id, n.user_name FROM src.%2 AS m JOIN src.Name2Id AS n ON n.rowid = m.real_sender_id "
+			"GROUP BY m.real_sender_id").arg(QuoteLiteral(table), QuoteIdentifier(table));
+		if (!insert.exec(sql))
+			return false;
+	}
+	return true;
 }
 
 static bool CreateTable(QSqlDatabase &database, const QString &table)
@@ -77,7 +113,12 @@ static bool CreateTable(QSqlDatabase &database, const QString &table)
 static bool MergeTable(QSqlDatabase &database, const QString &table, bool *merged)
 {
 	*merged = false;
-	if (!TableExists(database, table) && !CreateTable(database, table))
+	QString existing;
+	if (!FindTableName(database, table, &existing))
+		return false;
+	if (!existing.isEmpty() && existing != table)
+		return true;
+	if (existing.isEmpty() && !CreateTable(database, table))
 		return false;
 	const QStringList mainColumns = ListColumns(database, QStringLiteral("main"), table);
 	const QStringList sourceColumns = ListColumns(database, QStringLiteral("src"), table);
@@ -126,6 +167,11 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 			++*failedTables;
 		else if (tableMerged)
 			*merged = true;
+	}
+	if (succeeded && !EmbedSenderNames(database, tables))
+	{
+		QSqlQuery drop(database);
+		drop.exec(QStringLiteral("DROP TABLE IF EXISTS main.wmd_sender"));
 	}
 	if (!EndTransaction(database, succeeded))
 		succeeded = false;

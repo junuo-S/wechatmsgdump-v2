@@ -221,6 +221,7 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 		conversation.unreadCount = session.unreadCount;
 		const JAggregateRow aggregate = aggregates.value(talker);
 		conversation.lastTime = std::max<std::int64_t>(aggregate.lastTime, session.lastTime);
+		conversation.messageCount = static_cast<std::int32_t>(aggregate.count);
 		const auto lastIt = lastMessages.constFind(talker);
 		if (lastIt != lastMessages.cend())
 			conversation.preview = JPreviewBuilder::build(lastIt.value());
