@@ -63,7 +63,7 @@ Item {
     Flickable {
         id: scroller
         anchors.fill: parent
-        contentHeight: Math.max(scroller.height, column.height + 8)
+        contentHeight: Math.max(scroller.height, column.height + 48)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -72,18 +72,17 @@ Item {
             id: column
             x: Math.max(0, (scroller.width - width) / 2)
             y: Math.max(0, (scroller.height - column.height) / 2)
-            width: Math.min(scroller.width, 700)
-            spacing: 10
+            width: Math.min(scroller.width - 48, 700)
+            spacing: 12
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 2
                 spacing: 14
 
                 Rectangle {
-                    width: 42
-                    height: 42
-                    radius: 13
+                    width: 46
+                    height: 46
+                    radius: 15
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: "#FFA8C8" }
                         GradientStop { position: 1.0; color: "#B49BFF" }
@@ -109,66 +108,39 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 3
+                    spacing: 4
 
                     Text {
                         Layout.fillWidth: true
                         text: qsTr("微信聊天记录工具")
                         color: "#43344F"
-                        font.pixelSize: 20
+                        font.pixelSize: 21
                         font.bold: true
                         elide: Text.ElideRight
                     }
 
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("读取本机微信账号，解密数据库并合并为可直接查阅的结果")
+                        text: qsTr("读取本机微信账号，解密并合并为可查阅的记录")
                         color: "#A593AE"
                         font.pixelSize: 12
                         elide: Text.ElideRight
                     }
                 }
 
-                RowLayout {
-                    spacing: 6
-                    Layout.alignment: Qt.AlignTop
-
-                    Rectangle {
-                        implicitWidth: 66
-                        implicitHeight: 20
-                        radius: 10
-                        color: "#FFF2F8"
-                        border.color: "#F6DCE8"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("本机运行")
-                            color: "#C86496"
-                            font.pixelSize: 10
-                        }
-                    }
-
-                    Rectangle {
-                        implicitWidth: 66
-                        implicitHeight: 20
-                        radius: 10
-                        color: "#F3F1FB"
-                        border.color: "#E4DFF4"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("只读查阅")
-                            color: "#8B7DC0"
-                            font.pixelSize: 10
-                        }
-                    }
+                Text {
+                    Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                    Layout.topMargin: 5
+                    text: page.core.version.length > 0 ? qsTr("版本 %1").arg(page.core.version) : ""
+                    color: "#C4B6CC"
+                    font.pixelSize: 10
                 }
             }
 
             Rectangle {
                 id: environmentCard
                 Layout.fillWidth: true
-                Layout.preferredHeight: environmentColumn.implicitHeight + 28
+                Layout.preferredHeight: environmentColumn.implicitHeight + 32
                 radius: 18
                 color: "#FFFFFF"
                 border.color: "#F3E4EE"
@@ -177,7 +149,7 @@ Item {
                 ColumnLayout {
                     id: environmentColumn
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: 16
                     spacing: 10
 
                     RowLayout {
@@ -185,9 +157,9 @@ Item {
                         spacing: 8
 
                         Rectangle {
-                            width: 8
-                            height: 8
-                            radius: 4
+                            width: 7
+                            height: 7
+                            radius: 3.5
                             color: page.core.wxid.length > 0 ? "#7CC79A" : "#D8C9D9"
                         }
 
@@ -200,8 +172,8 @@ Item {
                         }
 
                         Text {
-                            text: page.core.busy ? qsTr("读取中…") : qsTr("刷新状态")
-                            color: page.core.busy ? "#C0B2C9" : "#C86496"
+                            text: page.core.busy ? qsTr("读取中…") : qsTr("刷新")
+                            color: page.core.busy ? "#C8BBD0" : "#C86496"
                             font.pixelSize: 11
 
                             MouseArea {
@@ -224,25 +196,19 @@ Item {
                         Layout.fillWidth: true
                         columns: 2
                         columnSpacing: 12
-                        rowSpacing: 7
-
-                        Text { text: qsTr("内核版本"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.version.length > 0 ? page.core.version : qsTr("未知"); color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
+                        rowSpacing: 8
 
                         Text { text: qsTr("微信版本"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.versionText.length > 0 ? page.core.versionText : qsTr("未检测"); color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
-
-                        Text { text: qsTr("安装路径"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.installPath.length > 0 ? page.core.installPath : qsTr("未检测"); color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideMiddle }
-
-                        Text { text: qsTr("数据目录"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.dataPath.length > 0 ? page.core.dataPath : qsTr("未检测"); color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                        Text { text: page.core.versionText.length > 0 ? page.core.versionText : "—"; color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
 
                         Text { text: qsTr("账号"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.wxid.length > 0 ? page.core.wxid : qsTr("未登录或未识别"); color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Text { text: page.core.wxid.length > 0 ? page.core.wxid : qsTr("未登录"); color: page.core.wxid.length > 0 ? "#5A4A66" : "#B0A0B9"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
 
-                        Text { text: qsTr("进程号"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.processId > 0 ? String(page.core.processId) : qsTr("未运行"); color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true }
+                        Text { text: qsTr("数据目录"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                        Text { text: page.core.dataPath.length > 0 ? page.core.dataPath : "—"; color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideMiddle }
+
+                        Text { text: qsTr("安装路径"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                        Text { text: page.core.installPath.length > 0 ? page.core.installPath : "—"; color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideMiddle }
                     }
                 }
             }
@@ -250,7 +216,7 @@ Item {
             Rectangle {
                 id: viewerCard
                 Layout.fillWidth: true
-                Layout.preferredHeight: viewerColumn.implicitHeight + 28
+                Layout.preferredHeight: viewerColumn.implicitHeight + 32
                 radius: 18
                 color: page.detected ? "#FFFBFD" : "#FFFFFF"
                 border.color: page.detected ? "#F3C6DB" : "#F3E4EE"
@@ -258,7 +224,7 @@ Item {
 
                 Rectangle {
                     width: 3
-                    height: parent.height - 28
+                    height: parent.height - 32
                     radius: 2
                     anchors.left: parent.left
                     anchors.leftMargin: 10
@@ -273,11 +239,11 @@ Item {
                 ColumnLayout {
                     id: viewerColumn
                     anchors.fill: parent
-                    anchors.leftMargin: page.detected ? 24 : 14
-                    anchors.rightMargin: 14
-                    anchors.topMargin: 14
-                    anchors.bottomMargin: 14
-                    spacing: 7
+                    anchors.leftMargin: page.detected ? 24 : 16
+                    anchors.rightMargin: 16
+                    anchors.topMargin: 16
+                    anchors.bottomMargin: 16
+                    spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -313,15 +279,6 @@ Item {
                         }
                     }
 
-                    Text {
-                        visible: page.detected
-                        Layout.fillWidth: true
-                        text: qsTr("已检测到已存在的解密结果")
-                        color: "#C4578C"
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-
                     Rectangle {
                         visible: page.detected
                         Layout.fillWidth: true
@@ -344,7 +301,7 @@ Item {
                     Text {
                         visible: page.detected && page.view !== null && page.view.detectedSource.length > 0
                         Layout.fillWidth: true
-                        text: page.view !== null ? qsTr("来源：%1").arg(page.view.detectedSource) : ""
+                        text: page.view !== null ? qsTr("来源 · %1").arg(page.view.detectedSource) : ""
                         color: "#B9A9C2"
                         font.pixelSize: 10
                     }
@@ -352,7 +309,7 @@ Item {
                     Text {
                         visible: !page.detected && !page.probing && page.viewError.length === 0
                         Layout.fillWidth: true
-                        text: qsTr("未检测到已解密的合并数据库，请先执行解密，或手动选择数据库文件")
+                        text: qsTr("还没有解密结果，先执行解密，或手动选择数据库文件")
                         color: "#A593AE"
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
@@ -377,7 +334,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.topMargin: 3
+                        Layout.topMargin: 2
                         spacing: 10
 
                         PillButton {
@@ -390,24 +347,24 @@ Item {
                         }
 
                         PillButton {
-                            implicitWidth: page.detected ? 134 : 150
+                            implicitWidth: page.detected ? 122 : 150
                             implicitHeight: 36
                             fontSize: 12
                             primary: !page.detected
-                            label: qsTr("选择数据库文件")
+                            label: page.detected ? qsTr("更换数据库") : qsTr("选择数据库文件")
                             onClicked: databaseDialog.open()
                         }
 
                         Text {
                             text: qsTr("重新检测")
-                            color: page.core.busy ? "#C8BBD0" : "#A593AE"
+                            color: page.probing ? "#C8BBD0" : "#A593AE"
                             font.pixelSize: 11
 
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -6
                                 cursorShape: Qt.PointingHandCursor
-                                enabled: !page.core.busy
+                                enabled: !page.probing
                                 onClicked: {
                                     if (page.view)
                                         page.view.probeExisting(page.core.wxid)
@@ -420,7 +377,7 @@ Item {
                 }
             }
 
-Rectangle {
+            Rectangle {
                 id: decryptCard
                 Layout.fillWidth: true
                 Layout.preferredHeight: decryptRow.implicitHeight + 32
@@ -437,7 +394,7 @@ Rectangle {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 7
+                        spacing: 8
 
                         RowLayout {
                             spacing: 7
@@ -462,7 +419,7 @@ Rectangle {
 
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("从运行中的微信读取密钥，解密数据库并合并为可查阅的结果。解密与查阅都在本机完成。")
+                            text: qsTr("从运行中的微信读取密钥，解密并合并成可查阅的数据库。")
                             color: "#A593AE"
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
@@ -554,21 +511,12 @@ Rectangle {
                         Text {
                             visible: !page.core.busy && !page.hasResult
                             Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("需要微信保持登录")
+                            text: qsTr("需保持微信登录")
                             color: "#C4B6CC"
                             font.pixelSize: 9
                         }
                     }
                 }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.topMargin: 2
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("提示：解密与查阅都在本机完成，程序不会上传任何数据。")
-                color: "#C4B6CC"
-                font.pixelSize: 10
             }
 
             Item {

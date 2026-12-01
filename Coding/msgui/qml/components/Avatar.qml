@@ -25,8 +25,6 @@ Item {
     }
 
     function refresh() {
-        if (root.hasPicture)
-            return
         var url = ""
         if (root.imageSource.length > 0)
             url = root.imageSource
@@ -41,6 +39,7 @@ Item {
         root.requestPicture()
         root.refresh()
     }
+    onImageSourceChanged: root.refresh()
     Component.onCompleted: {
         root.requestPicture()
         root.refresh()

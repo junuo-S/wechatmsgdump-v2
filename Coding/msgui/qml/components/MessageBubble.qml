@@ -90,6 +90,34 @@ Item {
         return "image://wmdavatar/" + root.message.senderUserName + "?r=" + root.avatarRevision
     }
 
+    function messageTextForCopy() {
+        var parts = []
+        var body = root.bodyText()
+        if (hasText(body))
+            parts.push(body)
+        if (hasText(root.content.quoteText)) {
+            var quote = hasText(root.content.quoteSender)
+                    ? root.content.quoteSender + "：" + root.content.quoteText
+                    : root.content.quoteText
+            parts.push("「" + quote + "」")
+        }
+        if (hasText(root.content.description) && root.content.description !== body)
+            parts.push(root.content.description)
+        var meta = root.metaText()
+        if (hasText(meta))
+            parts.push(meta)
+        return parts.join("\n")
+    }
+
+    function copyMessage() {
+        var value = root.messageTextForCopy()
+        if (!hasText(value))
+            return
+        clipboard.text = value
+        clipboard.selectAll()
+        clipboard.copy()
+    }
+
     Component.onCompleted: {
         if (root.view && hasText(root.message.senderUserName))
             root.view.requestAvatar(root.message.senderUserName)
@@ -151,6 +179,7 @@ Item {
                 userName: root.message.senderUserName !== undefined ? root.message.senderUserName : ""
                 displayName: root.message.senderName !== undefined ? root.message.senderName : ""
                 imageSource: root.avatarSource()
+                view: root.view
                 anchors.top: parent.top
             }
 
@@ -184,15 +213,28 @@ Item {
                         width: root.contentWidth
                         spacing: 5
 
-                        Text {
+                        TextEdit {
+                            id: bodyEdit
                             width: root.contentWidth
+                            height: text.length > 0 ? contentHeight : 0
                             text: root.bodyText()
                             color: root.isPlaceholder ? "#8B7A95" : "#4B3B57"
                             font.pixelSize: 14
                             font.italic: root.isPlaceholder
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
+                            wrapMode: TextEdit.Wrap
+                            textFormat: TextEdit.PlainText
                             visible: text.length > 0
+                            readOnly: true
+                            selectByMouse: true
+                            persistentSelection: true
+                            activeFocusOnPress: true
+                            cursorVisible: false
+                            selectionColor: "#F7C3D8"
+                            selectedTextColor: "#4B3B57"
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 0
+                            bottomPadding: 0
                         }
 
                         Rectangle {
@@ -248,6 +290,18 @@ Item {
                             visible: text.length > 0
                         }
                     }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.RightButton
+                        cursorShape: Qt.IBeamCursor
+                        onClicked: {
+                            var point = mapToItem(root, mouse.x, mouse.y)
+                            textMenu.x = point.x
+                            textMenu.y = point.y
+                            textMenu.open()
+                        }
+                    }
                 }
 
                 Text {
@@ -259,5 +313,75 @@ Item {
                 }
             }
         }
+    }
+
+    Menu {
+        id: textMenu
+        width: 140
+        padding: 4
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            radius: 10
+            color: "#FFFFFF"
+            border.color: "#EFE3ED"
+        }
+
+        MenuItem {
+            id: copySelectionItem
+            text: qsTr("复制选中")
+            enabled: bodyEdit.selectedText.length > 0
+            implicitHeight: 30
+            contentItem: Text {
+                text: copySelectionItem.text
+                color: copySelectionItem.enabled ? "#4B3B57" : "#C8BBD0"
+                font.pixelSize: 12
+                leftPadding: 8
+            }
+            background: Rectangle {
+                radius: 6
+                color: copySelectionItem.highlighted ? "#FFF0F6" : "transparent"
+            }
+            onTriggered: bodyEdit.copy()
+        }
+
+        MenuItem {
+            id: copyMessageItem
+            text: qsTr("复制消息")
+            implicitHeight: 30
+            contentItem: Text {
+                text: copyMessageItem.text
+                color: copyMessageItem.enabled ? "#4B3B57" : "#C8BBD0"
+                font.pixelSize: 12
+                leftPadding: 8
+            }
+            background: Rectangle {
+                radius: 6
+                color: copyMessageItem.highlighted ? "#FFF0F6" : "transparent"
+            }
+            onTriggered: root.copyMessage()
+        }
+
+        MenuItem {
+            id: selectAllItem
+            text: qsTr("全选")
+            implicitHeight: 30
+            contentItem: Text {
+                text: selectAllItem.text
+                color: selectAllItem.enabled ? "#4B3B57" : "#C8BBD0"
+                font.pixelSize: 12
+                leftPadding: 8
+            }
+            background: Rectangle {
+                radius: 6
+                color: selectAllItem.highlighted ? "#FFF0F6" : "transparent"
+            }
+            onTriggered: bodyEdit.selectAll()
+        }
+    }
+
+    TextEdit {
+        id: clipboard
+        visible: false
     }
 }

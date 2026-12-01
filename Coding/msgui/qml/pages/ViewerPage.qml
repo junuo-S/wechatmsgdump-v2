@@ -10,14 +10,17 @@ Item {
     property string mode: "conversations"
     property bool detailOpen: false
     property bool searchOpen: false
+    property bool searchResultsOpen: false
     property string filter: "all"
     property string query: ""
     property string searchKeyword: ""
     property bool searchScopeAll: false
+    property string sortField: "time"
+    property bool sortAscending: false
     signal back()
 
     readonly property bool hasSelection: view !== null && view.currentTalker.length > 0
-    readonly property var shownConversations: buildConversations(view !== null ? view.conversations : [], filter, query)
+    readonly property var shownConversations: sortedConversations(view !== null ? view.conversations : [], filter, query, sortField, sortAscending)
     readonly property var shownContacts: buildContacts(view !== null ? view.contacts : [], query)
 
     function kindLabel(kind) {
@@ -55,6 +58,23 @@ Item {
         return result
     }
 
+    function sortedConversations(source, currentFilter, needle, field, ascending) {
+        var result = buildConversations(source, currentFilter, needle)
+        var direction = ascending ? 1 : -1
+        result.sort(function(left, right) {
+            var leftValue = field === "count" ? (left.messageCount || 0) : (left.lastTime || 0)
+            var rightValue = field === "count" ? (right.messageCount || 0) : (right.lastTime || 0)
+            if (leftValue !== rightValue)
+                return leftValue < rightValue ? -direction : direction
+            var leftTime = left.lastTime || 0
+            var rightTime = right.lastTime || 0
+            if (leftTime !== rightTime)
+                return leftTime < rightTime ? 1 : -1
+            return (left.name || "").localeCompare(right.name || "")
+        })
+        return result
+    }
+
     function buildContacts(source, needle) {
         var result = []
         var text = needle.toLowerCase()
@@ -81,7 +101,10 @@ Item {
 
     function openConversation(talker) {
         page.searchOpen = false
+        page.searchResultsOpen = false
         page.detailOpen = false
+        if (page.view !== null)
+            page.view.clearSearch()
         page.view.selectConversation(talker)
     }
 
@@ -93,17 +116,27 @@ Item {
         page.searchScopeAll = true
         page.searchKeyword = keyword
         page.searchOpen = true
+        page.searchResultsOpen = true
         page.runSearch()
     }
 
     function runSearch() {
-        page.searchOpen = true
-        if (page.searchKeyword.length === 0)
+        if (page.searchKeyword.length === 0) {
+            page.searchResultsOpen = false
             return
+        }
         var scope = page.searchScopeAll ? "" : page.view.currentTalker
         if (scope.length === 0 && !page.searchScopeAll)
             return
+        page.searchResultsOpen = true
         page.view.search(page.searchKeyword, scope)
+    }
+
+    function closeSearch() {
+        page.searchOpen = false
+        page.searchResultsOpen = false
+        if (page.view !== null)
+            page.view.clearSearch()
     }
 
     property real highlightLocalId: 0
@@ -146,6 +179,10 @@ Item {
 
         function onConversationChanged() {
             page.detailOpen = false
+            page.searchOpen = false
+            page.searchResultsOpen = false
+            if (page.view !== null)
+                page.view.clearSearch()
         }
     }
 
@@ -375,6 +412,73 @@ Item {
                     Item { Layout.fillWidth: true }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.mode === "conversations"
+                    spacing: 6
+
+                    Text {
+                        text: qsTr("排序")
+                        color: "#C0B2C9"
+                        font.pixelSize: 10
+                    }
+
+                    Repeater {
+                        model: [
+                            { key: "time", label: qsTr("时间") },
+                            { key: "count", label: qsTr("条数") }
+                        ]
+
+                        delegate: Rectangle {
+                            required property var modelData
+                            implicitWidth: sortLabel.implicitWidth + 18
+                            implicitHeight: 22
+                            radius: 11
+                            color: page.sortField === modelData.key ? "#FFE4EF" : "transparent"
+                            border.color: page.sortField === modelData.key ? "#F3BFD6" : "#EFE3ED"
+
+                            Text {
+                                id: sortLabel
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: page.sortField === modelData.key ? "#C2568A" : "#A593AE"
+                                font.pixelSize: 10
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.sortField = modelData.key
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        implicitWidth: 22
+                        implicitHeight: 22
+                        radius: 11
+                        color: directionArea.containsMouse ? "#F5EEF4" : "transparent"
+                        border.color: "#EFE3ED"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: page.sortAscending ? "↑" : "↓"
+                            color: "#A593AE"
+                            font.pixelSize: 11
+                        }
+
+                        MouseArea {
+                            id: directionArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.sortAscending = !page.sortAscending
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+                }
+
                 ListView {
                     id: sidebarList
                     Layout.fillWidth: true
@@ -394,6 +498,17 @@ Item {
                             if (page.view.currentTalker === modelData.talker)
                                 return "#FFE9F2"
                             return conversationArea.containsMouse ? "#FBF1F7" : "transparent"
+                        }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 1
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 3
+                            height: 26
+                            radius: 1.5
+                            color: "#E58FB4"
+                            visible: page.view.currentTalker === modelData.talker
                         }
 
                         Avatar {
@@ -568,7 +683,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: page.hasSelection ? page.view.currentTitle : (page.view !== null && page.view.state === "opening" ? qsTr("正在打开数据库…") : (page.view !== null && page.view.state === "error" ? qsTr("无法打开数据库") : qsTr("选择左侧会话开始查阅")))
+                                text: page.hasSelection ? page.view.currentTitle : (page.view !== null && page.view.state === "opening" ? qsTr("正在打开数据库…") : (page.view !== null && page.view.state === "error" ? qsTr("无法打开数据库") : ""))
                                 color: "#4B3B57"
                                 font.pixelSize: 15
                                 font.bold: true
@@ -589,16 +704,16 @@ Item {
                             implicitHeight: 30
                             fontSize: 11
                             primary: false
-                            label: page.searchOpen ? qsTr("收起") : qsTr("搜索")
+                            label: page.searchOpen || page.searchResultsOpen ? qsTr("收起") : qsTr("搜索")
                             onClicked: {
-                                if (page.searchOpen) {
-                                    page.searchOpen = false
-                                    page.view.clearSearch()
+                                if (page.searchOpen || page.searchResultsOpen) {
+                                    page.closeSearch()
                                     return
                                 }
                                 page.searchScopeAll = false
-                                page.searchKeyword = searchField.text
+                                page.searchKeyword = ""
                                 page.searchOpen = true
+                                Qt.callLater(function() { searchField.forceActiveFocus() })
                             }
                         }
 
@@ -620,72 +735,48 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 96 : 0
+                    Layout.preferredHeight: visible ? 56 : 0
                     visible: page.searchOpen && !page.searchScopeAll
                     color: "#FDF8FB"
 
-                    ColumnLayout {
+                    RowLayout {
                         anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 6
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 8
 
-                        RowLayout {
+                        TextField {
+                            id: searchField
                             Layout.fillWidth: true
-                            spacing: 8
-
-                            TextField {
-                                id: searchField
-                                Layout.fillWidth: true
-                                placeholderText: qsTr("搜索本聊天记录（仅匹配未压缩的文本）")
-                                color: "#5A4A66"
-                                font.pixelSize: 12
-                                leftPadding: 10
-                                topPadding: 5
-                                bottomPadding: 5
-                                selectByMouse: true
-                                background: Rectangle {
-                                    radius: 10
-                                    color: "#FFFFFF"
-                                    border.color: "#EFE3ED"
-                                }
-                                onAccepted: {
-                                    page.searchKeyword = text
-                                    page.runSearch()
-                                }
+                            placeholderText: qsTr("搜索聊天记录")
+                            color: "#5A4A66"
+                            font.pixelSize: 12
+                            leftPadding: 10
+                            topPadding: 6
+                            bottomPadding: 6
+                            selectByMouse: true
+                            background: Rectangle {
+                                radius: 10
+                                color: "#FFFFFF"
+                                border.color: "#EFE3ED"
                             }
-
-                            Rectangle {
-                                implicitWidth: 92
-                                implicitHeight: 28
-                                radius: 14
-                                color: "#F2E9F5"
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: page.searchScopeAll ? qsTr("全部聊天记录") : qsTr("当前聊天")
-                                    color: "#8B7A95"
-                                    font.pixelSize: 11
-                                }
+                            onAccepted: {
+                                page.searchKeyword = text
+                                page.runSearch()
                             }
-
-                            PillButton {
-                                implicitWidth: 72
-                                implicitHeight: 28
-                                fontSize: 11
-                                label: qsTr("搜索")
-                                enabled: searchField.text.length > 0
-                                onClicked: {
-                                    page.searchKeyword = searchField.text
-                                    page.runSearch()
-                                }
-                            }
+                            Keys.onEscapePressed: page.closeSearch()
                         }
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.view.searching ? qsTr("正在搜索…") : (page.view.searchResults.length > 0 ? qsTr("%1 条结果").arg(page.view.searchResults.length) : qsTr("输入关键词后回车开始搜索"))
-                            color: "#B0A0B9"
-                            font.pixelSize: 10
+                        PillButton {
+                            implicitWidth: 72
+                            implicitHeight: 30
+                            fontSize: 11
+                            label: qsTr("搜索")
+                            enabled: searchField.text.length > 0
+                            onClicked: {
+                                page.searchKeyword = searchField.text
+                                page.runSearch()
+                            }
                         }
                     }
                 }
@@ -708,7 +799,9 @@ Item {
 
                         header: Item {
                             width: messageList.width
-                            height: page.view !== null && page.view.hasOlder ? 44 : 0
+                            implicitHeight: page.view !== null && page.view.hasOlder ? 50 : 0
+                            height: implicitHeight
+                            visible: height > 0
 
                             PillButton {
                                 anchors.centerIn: parent
@@ -735,15 +828,24 @@ Item {
                             showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
                         }
                     }
+
+                    Text {
+                        anchors.centerIn: parent
+                        z: 1
+                        visible: page.view !== null && !page.view.loading && page.view.messageCount === 0
+                        text: qsTr("这个会话没有可显示的消息")
+                        color: "#B9A9C2"
+                        font.pixelSize: 12
+                    }
                 Loader {
                     anchors.fill: parent
-                    active: page.searchOpen && page.view !== null
+                    active: page.searchResultsOpen && page.view !== null
                     visible: active
                     z: 3
 
                     sourceComponent: Rectangle {
-                        color: "#FAFFFFFF"
-                        radius: 14
+                        color: "#FFFCFD"
+                        radius: 12
                         border.color: "#F2E4EC"
 
                         ColumnLayout {
@@ -769,24 +871,27 @@ Item {
                                     fontSize: 11
                                     primary: false
                                     label: qsTr("关闭")
-                                    onClicked: {
-                                        page.searchOpen = false
-                                        page.view.clearSearch()
-                                    }
+                                    onClicked: page.closeSearch()
                                 }
                             }
 
-                            BusyIndicator {
-                                Layout.alignment: Qt.AlignHCenter
-                                running: page.view.searching
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
                                 visible: page.view.searching
-                                implicitWidth: 28
-                                implicitHeight: 28
+
+                                BusyIndicator {
+                                    anchors.centerIn: parent
+                                    running: page.view.searching
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+                                }
                             }
 
                             Text {
                                 Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignHCenter
+                                Layout.fillHeight: true
+                                verticalAlignment: Text.AlignVCenter
                                 visible: !page.view.searching && page.view.searchResults.length === 0
                                 text: qsTr("没有找到匹配的消息，换个关键词试试")
                                 color: "#A593AE"
@@ -797,7 +902,7 @@ Item {
                             ListView {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                visible: page.view.searchResults.length > 0
+                                visible: !page.view.searching && page.view.searchResults.length > 0
                                 clip: true
                                 model: page.view.searchResults
                                 spacing: 4
@@ -841,7 +946,7 @@ Item {
                                         onClicked: {
                                             page.view.selectConversation(modelData.talker)
                                             page.view.loadAround(modelData.createTime, modelData.localId)
-                                            page.searchOpen = false
+                                            page.closeSearch()
                                         }
                                     }
                                 }
@@ -873,13 +978,6 @@ Item {
                             text: qsTr("正在打开数据库…")
                             color: "#8B7A95"
                             font.pixelSize: 12
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("首次打开较大的合并库需要几秒钟")
-                            color: "#C0B2C9"
-                            font.pixelSize: 10
                         }
                     }
 
@@ -966,26 +1064,6 @@ Item {
                             color: "#B0A0B9"
                             font.pixelSize: 12
                         }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("数据只在本机读取，程序不会修改数据库文件")
-                            color: "#C8BBD0"
-                            font.pixelSize: 10
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    color: "#FDF8FB"
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: qsTr("只读查阅模式 · 内容不会离开本机")
-                        color: "#C0B2C9"
-                        font.pixelSize: 10
                     }
                 }
             }
