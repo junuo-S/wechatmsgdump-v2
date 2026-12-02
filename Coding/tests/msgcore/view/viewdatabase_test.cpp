@@ -30,7 +30,7 @@ static QString CreatePlainDatabase(const QString &directory)
 
 TEST(JViewDatabaseTest, ProbesV39Fixture)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewdb-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -50,7 +50,7 @@ TEST(JViewDatabaseTest, ProbesV39Fixture)
 
 TEST(JViewDatabaseTest, ProbesV4Fixture)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewdb-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -68,7 +68,7 @@ TEST(JViewDatabaseTest, ProbesV4Fixture)
 
 TEST(JViewDatabaseTest, RejectsUnknownSchema)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewdb-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = CreatePlainDatabase(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -83,7 +83,7 @@ TEST(JViewDatabaseTest, RejectsUnknownSchema)
 
 TEST(JViewDatabaseTest, RejectsNonSqliteFile)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewdb-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = QDir(directory.path()).filePath(QStringLiteral("notes.txt"));
 	QFile file(path);
@@ -98,7 +98,7 @@ TEST(JViewDatabaseTest, RejectsNonSqliteFile)
 
 TEST(JViewDatabaseTest, LocatesExplicitFileAndDirectory)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewdb-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -113,7 +113,7 @@ TEST(JViewDatabaseTest, LocatesExplicitFileAndDirectory)
 
 TEST(JViewDatabaseTest, ReportsMissingDatabase)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewdb-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString empty = QDir(directory.path()).filePath(QStringLiteral("empty"));
 	ASSERT_TRUE(QDir().mkpath(empty));

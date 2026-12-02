@@ -54,7 +54,7 @@ static QList<JViewMessage> LoadAll(IJWeChatDBViewManager *manager, const QString
 
 TEST(JViewParserTest, OpensV39Fixture)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -84,7 +84,7 @@ TEST(JViewParserTest, OpensV39Fixture)
 
 TEST(JViewParserTest, ReadsV39Messages)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -127,7 +127,7 @@ TEST(JViewParserTest, ReadsV39Messages)
 
 TEST(JViewParserTest, ReadsV39GroupAndSearch)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -164,7 +164,7 @@ TEST(JViewParserTest, ReadsV39GroupAndSearch)
 
 TEST(JViewParserTest, OpensV4Fixture)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
@@ -190,7 +190,7 @@ TEST(JViewParserTest, OpensV4Fixture)
 
 TEST(JViewParserTest, ReadsV4Messages)
 {
-	QTemporaryDir directory;
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
