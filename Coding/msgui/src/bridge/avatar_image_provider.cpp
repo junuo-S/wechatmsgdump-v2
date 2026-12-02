@@ -1,6 +1,6 @@
-﻿#include "avatar_image_provider.h"
+#include "avatar_image_provider.h"
 
-#include "junuobase/qt_gui.h"
+#include "junuobase/qt.h"
 
 #include <QMutexLocker>
 
