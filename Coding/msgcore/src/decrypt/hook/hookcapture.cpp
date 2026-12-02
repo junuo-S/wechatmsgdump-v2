@@ -1,7 +1,6 @@
 #include "decrypt/hook/hookcapture.h"
 
 #include <windows.h>
-#include <sddl.h>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -17,6 +16,7 @@
 
 #include "decrypt/hook/capturemonitor.h"
 #include "decrypt/hook/hooksession.h"
+#include "junuobase/core.h"
 #include "junuolog/junuolog.h"
 
 JUNUOLOG_MODULE("core.hook");
@@ -30,67 +30,9 @@ struct CaptureTarget
 	QByteArray prologue;
 };
 
-class LocalIpcSecurity
-{
-public:
-	LocalIpcSecurity();
-	~LocalIpcSecurity();
-	LocalIpcSecurity(const LocalIpcSecurity &) = delete;
-	LocalIpcSecurity &operator=(const LocalIpcSecurity &) = delete;
-	bool valid() const;
-	SECURITY_ATTRIBUTES *attributes();
 
-private:
-	PSECURITY_DESCRIPTOR m_descriptor = nullptr;
-	SECURITY_ATTRIBUTES m_attributes{};
-};
 
-LocalIpcSecurity::LocalIpcSecurity()
-{
-	HANDLE token = nullptr;
-	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
-		return;
-	DWORD size = 0;
-	GetTokenInformation(token, TokenUser, nullptr, 0, &size);
-	bool initialized = false;
-	if (size > 0)
-	{
-		std::vector<std::byte> buffer(size);
-		if (GetTokenInformation(token, TokenUser, buffer.data(), size, &size))
-		{
-			const auto *user = reinterpret_cast<const TOKEN_USER *>(buffer.data());
-			LPWSTR sidText = nullptr;
-			if (ConvertSidToStringSidW(user->User.Sid, &sidText))
-			{
-				const std::wstring sddl = L"D:(A;;GA;;;SY)(A;;GA;;;" + std::wstring(sidText) + L")S:(ML;;NWNR;;;ME)";
-				initialized = ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &m_descriptor, nullptr) != FALSE;
-				LocalFree(sidText);
-			}
-		}
-	}
-	CloseHandle(token);
-	if (initialized)
-	{
-		m_attributes.nLength = static_cast<DWORD>(sizeof(m_attributes));
-		m_attributes.lpSecurityDescriptor = m_descriptor;
-	}
-}
 
-LocalIpcSecurity::~LocalIpcSecurity()
-{
-	if (m_descriptor != nullptr)
-		LocalFree(m_descriptor);
-}
-
-bool LocalIpcSecurity::valid() const
-{
-	return m_descriptor != nullptr;
-}
-
-SECURITY_ATTRIBUTES *LocalIpcSecurity::attributes()
-{
-	return m_descriptor != nullptr ? &m_attributes : nullptr;
-}
 
 static QByteArray DefaultPrologue()
 {
@@ -200,7 +142,7 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 		return std::nullopt;
 	}
 	JUNUOLOG_DEBUG("capture target: aesRva=0x{:x}, prologue='{}'", target->aesRva, target->prologue.toHex().toStdString());
-	LocalIpcSecurity security;
+	junuo::base::ipc::LocalSecurity security;
 	if (!security.valid())
 	{
 		JUNUOLOG_ERROR("failed to build the local IPC security descriptor");

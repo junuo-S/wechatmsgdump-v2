@@ -10,6 +10,8 @@
 #include <QFileInfo>
 #include <QMessageAuthenticationCode>
 
+#include "junuobase/qt.h"
+
 #include "decrypt/decryptor/decryptorfactory.h"
 #include "utils/utils.h"
 
@@ -59,7 +61,7 @@ static bool VerifyFirstPage(const QByteArray &firstPage, const QByteArray &macKe
 	return hashMac.result().compare(firstPage.mid(firstPage.size() - 32, 20)) == 0;
 }
 
-static bool WriteDecryptedPage(QFile &output, utils::JAesCbcDecryptor &decryptor, const uchar *page, int pageSize, QByteArray &plainText, bool firstPage)
+static bool WriteDecryptedPage(QFile &output, junuo::qt::crypto::Aes256CbcDecryptor &decryptor, const uchar *page, int pageSize, QByteArray &plainText, bool firstPage)
 {
 	const int cipherLength = pageSize - 48;
 	if (plainText.size() < cipherLength)
@@ -92,7 +94,7 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	keyMaterial.fill(0);
-	utils::JFileMapper sourceImage;
+	junuo::qt::fs::FileMapper sourceImage;
 	if (!sourceImage.open(sourcePath, errorMessage))
 		return false;
 	const qint64 inputFileSize = sourceImage.size();
@@ -123,7 +125,7 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 			*errorMessage = QStringLiteral("HMAC mismatch");
 		return false;
 	}
-	utils::JAesCbcDecryptor decryptor;
+	junuo::qt::crypto::Aes256CbcDecryptor decryptor;
 	if (!decryptor.setKey(encryptionKey))
 	{
 		encryptionKey.fill(0);
@@ -134,7 +136,7 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 	}
 	QByteArray plainPage(gs_pageSize, 0);
 	QFile outputFile(outputPath);
-	if (!utils::OpenOutputFile(outputFile, outputPath, errorMessage))
+	if (!junuo::qt::fs::OpenOutputFile(outputFile, outputPath, errorMessage))
 	{
 		encryptionKey.fill(0);
 		macKey.fill(0);

@@ -13,7 +13,7 @@ junuo_sources(
 )
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6QuickControls2)
-junuo_link_packages(msgcore junuolog)
+junuo_link_packages(msgcore junuolog junuobase)
 junuo_target_warnings()
 junuo_add_lupdate(msgui
     TS_FILES i18n/msgui_zh_CN.ts

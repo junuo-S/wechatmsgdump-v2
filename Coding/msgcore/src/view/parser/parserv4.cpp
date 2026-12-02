@@ -15,7 +15,7 @@
 #include "view/codec/payloaddecoder.h"
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
-#include "view/common/textutil.h"
+
 #include "view/parser/parserfactory.h"
 
 static const char *kMessageColumns = "local_id, server_id, create_time, local_type, real_sender_id, message_content, compress_content, WCDB_CT_message_content";

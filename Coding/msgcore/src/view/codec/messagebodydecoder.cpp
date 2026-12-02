@@ -1,8 +1,9 @@
 #include "view/codec/messagebodydecoder.h"
 
+#include "junuobase/qt.h"
+
 #include "view/codec/appmessagexml.h"
 #include "view/common/messageclassifier.h"
-#include "view/common/textutil.h"
 
 static bool LooksLikeXml(const QString &payload)
 {
@@ -77,8 +78,8 @@ static void FillAppMessage(const QString &payload, JMessageType type, JViewConte
 	const QString title = JAppMessageXml::field(payload, QStringLiteral("title"));
 	const QString description = JAppMessageXml::field(payload, QStringLiteral("des"));
 	const QString url = JAppMessageXml::field(payload, QStringLiteral("url"));
-	content->title = JTextUtil::truncate(title, 300);
-	content->description = JTextUtil::truncate(description, 300);
+	content->title = junuo::qt::text::Truncate(title, 300);
+	content->description = junuo::qt::text::Truncate(description, 300);
 	content->url = url;
 	content->sourceName = JAppMessageXml::field(payload, QStringLiteral("sourcedisplayname"));
 	switch (type)
@@ -213,7 +214,7 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 		if (LooksLikeXml(payload))
 			FillAppMessage(payload, JMessageType::Unknown, content);
 		else
-			content->text = JTextUtil::truncate(payload, 4000);
+			content->text = junuo::qt::text::Truncate(payload, 4000);
 		break;
 	default:
 		FillAppMessage(payload, type, content);

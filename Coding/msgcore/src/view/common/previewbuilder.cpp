@@ -1,12 +1,12 @@
 #include "view/common/previewbuilder.h"
 
-#include "view/common/textutil.h"
+#include "junuobase/qt.h"
 
 static QString Prefixed(const QString &prefix, const QString &value, int maxLength)
 {
 	if (value.isEmpty())
 		return prefix;
-	return prefix + QStringLiteral(" ") + JTextUtil::truncate(value, maxLength);
+	return prefix + QStringLiteral(" ") + junuo::qt::text::Truncate(value, maxLength);
 }
 
 QString JPreviewBuilder::build(const JViewMessage &message, int maxLength)
@@ -17,7 +17,7 @@ QString JPreviewBuilder::build(const JViewMessage &message, int maxLength)
 	case JMessageType::Text:
 		if (content.text.isEmpty())
 			return QStringLiteral("[空消息]");
-		return JTextUtil::truncate(content.text.simplified(), maxLength);
+		return junuo::qt::text::Truncate(content.text.simplified(), maxLength);
 	case JMessageType::Image:
 		return QStringLiteral("[图片]");
 	case JMessageType::Voice:
@@ -33,7 +33,7 @@ QString JPreviewBuilder::build(const JViewMessage &message, int maxLength)
 	case JMessageType::Call:
 		return QStringLiteral("[通话]");
 	case JMessageType::SystemNotice:
-		return JTextUtil::truncate(content.text.simplified(), maxLength);
+		return junuo::qt::text::Truncate(content.text.simplified(), maxLength);
 	case JMessageType::Pat:
 		return QStringLiteral("[拍一拍]");
 	case JMessageType::File:
@@ -46,7 +46,7 @@ QString JPreviewBuilder::build(const JViewMessage &message, int maxLength)
 		return Prefixed(QStringLiteral("[聊天记录]"), content.title, maxLength);
 	case JMessageType::Quote:
 		if (!content.quoteText.isEmpty())
-			return QStringLiteral("[引用] ") + JTextUtil::truncate(content.quoteText.simplified(), maxLength);
+			return QStringLiteral("[引用] ") + junuo::qt::text::Truncate(content.quoteText.simplified(), maxLength);
 		return Prefixed(QStringLiteral("[引用]"), content.title, maxLength);
 	case JMessageType::Transfer:
 		return Prefixed(QStringLiteral("[转账]"), content.amount.isEmpty() ? content.title : content.amount, maxLength);

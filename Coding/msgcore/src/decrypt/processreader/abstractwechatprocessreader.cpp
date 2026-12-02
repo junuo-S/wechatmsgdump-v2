@@ -8,218 +8,59 @@
 #include <tlhelp32.h>
 #include <winver.h>
 
+#include "junuobase/core.h"
+
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
 #include <utility>
 
-struct SystemHandleEntry
+static DWORD FindWindowProcessId(const std::vector<junuo::base::process::ProcessId> &processIds)
 {
-	void *object;
-	std::uintptr_t processId;
-	void *handle;
-	std::uint32_t grantedAccess;
-	std::uint16_t creatorBackTraceIndex;
-	std::uint16_t objectTypeIndex;
-	std::uint32_t handleAttributes;
-	std::uint32_t reserved;
-};
-
-struct SystemHandleTable
-{
-	std::uintptr_t handleCount;
-	std::uintptr_t reserved;
-	SystemHandleEntry entries[1];
-};
-
-using NtQuerySystemInformationFunction = LONG(WINAPI *)(ULONG, void *, ULONG, ULONG *);
-
-static DWORD FindWindowProcessId(const std::vector<DWORD> &processIds)
-{
-	struct SearchState
+	for (const junuo::base::process::ProcessId windowProcessId : junuo::base::process::VisibleWindowIds())
 	{
-		const std::vector<DWORD> *processIds;
-		DWORD result;
-	};
-	SearchState state{&processIds, 0};
-	EnumWindows(
-	    [](HWND window, LPARAM parameter) -> BOOL
-	    {
-		    SearchState *state = reinterpret_cast<SearchState *>(parameter);
-		    if (!IsWindowVisible(window))
-			    return TRUE;
-		    DWORD processId = 0;
-		    GetWindowThreadProcessId(window, &processId);
-		    for (const DWORD candidate : *state->processIds)
-		    {
-			    if (candidate == processId)
-			    {
-				    state->result = processId;
-				    return FALSE;
-			    }
-		    }
-		    return TRUE;
-	    },
-	    reinterpret_cast<LPARAM>(&state));
-	return state.result;
+		if (std::find(processIds.begin(), processIds.end(), windowProcessId) != processIds.end())
+			return windowProcessId;
+	}
+	return 0;
 }
 
 static QString QueryExecutablePath(DWORD pid)
 {
-	HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
-	if (!process)
-		return QString();
-	HMODULE module = nullptr;
-	DWORD needed = 0;
-	QString executable;
-	if (EnumProcessModules(process, &module, sizeof(module), &needed))
-	{
-		wchar_t buffer[MAX_PATH]{};
-		if (GetModuleFileNameExW(process, module, buffer, MAX_PATH))
-			executable = QString::fromWCharArray(buffer);
-	}
-	CloseHandle(process);
-	return executable;
+	return QString::fromStdWString(junuo::base::process::ExecutablePath(pid));
 }
 
 static QString QueryFileVersion(const QString &path)
 {
-	DWORD ignored = 0;
-	const auto *filePath = reinterpret_cast<const wchar_t *>(path.utf16());
-	const DWORD size = GetFileVersionInfoSizeW(filePath, &ignored);
-	if (size == 0)
-		return QString();
-	std::vector<std::byte> buffer(size);
-	if (!GetFileVersionInfoW(filePath, 0, size, buffer.data()))
-		return QString();
-	VS_FIXEDFILEINFO *info = nullptr;
-	UINT length = 0;
-	if (!VerQueryValueW(buffer.data(), L"\\", reinterpret_cast<void **>(&info), &length) || !info)
-		return QString();
-	wchar_t text[64];
-	const unsigned major = HIWORD(info->dwFileVersionMS);
-	const unsigned minor = LOWORD(info->dwFileVersionMS);
-	const unsigned build = HIWORD(info->dwFileVersionLS);
-	const unsigned revision = LOWORD(info->dwFileVersionLS);
-	swprintf_s(text, L"%u.%u.%u.%u", major, minor, build, revision);
-	return QString::fromWCharArray(text);
+	return QString::fromStdString(junuo::base::process::FileVersion(path.toStdWString()));
 }
 
-static NtQuerySystemInformationFunction ResolveNtQuerySystemInformation()
-{
-	const HMODULE module = GetModuleHandleW(L"ntdll.dll");
-	if (!module)
-		return nullptr;
-	return reinterpret_cast<NtQuerySystemInformationFunction>(GetProcAddress(module, "NtQuerySystemInformation"));
-}
-
-static std::vector<std::byte> QuerySystemHandles()
-{
-	const NtQuerySystemInformationFunction query = ResolveNtQuerySystemInformation();
-	if (!query)
-	{
-		return {};
-	}
-	constexpr ULONG SystemExtendedHandleInformation = 64;
-	constexpr LONG StatusInfoLengthMismatch = static_cast<LONG>(0xC0000004u);
-	std::size_t size = 1 << 20;
-	for (int attempt = 0; attempt < 16; ++attempt)
-	{
-		std::vector<std::byte> buffer(size);
-		ULONG returned = 0;
-		const LONG status = query(SystemExtendedHandleInformation, buffer.data(), static_cast<ULONG>(size), &returned);
-		if (status == 0)
-		{
-			buffer.resize(returned);
-			return buffer;
-		}
-		if (status != StatusInfoLengthMismatch)
-		{
-			return {};
-		}
-		size *= 2;
-	}
-	return {};
-}
-
-static QStringList QueryOpenFiles(DWORD pid, const std::vector<std::byte> &buffer)
+static QStringList QueryOpenFiles(DWORD pid)
 {
 	QStringList paths;
-	HANDLE process = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_INFORMATION, FALSE, pid);
-	if (!process)
-		return paths;
-	if (!buffer.empty())
-	{
-		const auto *table = reinterpret_cast<const SystemHandleTable *>(buffer.data());
-		for (std::uintptr_t i = 0; i < table->handleCount; ++i)
-		{
-			const SystemHandleEntry &entry = table->entries[i];
-			if (entry.processId != pid)
-				continue;
-			HANDLE duplicated = nullptr;
-			if (!DuplicateHandle(process, entry.handle, GetCurrentProcess(), &duplicated, 0, FALSE, DUPLICATE_SAME_ACCESS))
-				continue;
-			if (GetFileType(duplicated) == FILE_TYPE_DISK)
-			{
-				wchar_t path[32768];
-				const DWORD length = GetFinalPathNameByHandleW(duplicated, path, static_cast<DWORD>(_countof(path)), FILE_NAME_NORMALIZED);
-				if (length > 0 && static_cast<std::size_t>(length) < _countof(path))
-				{
-					QString full = QString::fromWCharArray(path, static_cast<int>(length));
-					if (full.startsWith(QStringLiteral("\\\\?\\")))
-						full.remove(0, 4);
-					paths.append(std::move(full));
-				}
-			}
-			CloseHandle(duplicated);
-		}
-	}
-	CloseHandle(process);
+	for (const std::wstring &file : junuo::base::process::OpenFiles(pid))
+		paths.append(QString::fromStdWString(file));
 	return paths;
 }
 
-static std::vector<DWORD> GetProcessIdsByName(const wchar_t *processName)
+static std::vector<junuo::base::process::ProcessId> GetProcessIdsByName(const wchar_t *processName)
 {
-	std::vector<DWORD> processIds;
-	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-	if (snapshot == INVALID_HANDLE_VALUE)
-		return processIds;
-	PROCESSENTRY32W entry{};
-	entry.dwSize = sizeof(entry);
-	for (BOOL result = Process32FirstW(snapshot, &entry); result; result = Process32NextW(snapshot, &entry))
-	{
-		if (_wcsicmp(entry.szExeFile, processName) == 0)
-			processIds.push_back(entry.th32ProcessID);
-	}
-	CloseHandle(snapshot);
-	return processIds;
+	return junuo::base::process::FindIds(processName);
 }
 
-static std::unordered_map<DWORD, DWORD> GetProcessParents(const wchar_t *processName)
+static std::unordered_map<junuo::base::process::ProcessId, junuo::base::process::ProcessId> GetProcessParents(const wchar_t *processName)
 {
-	std::unordered_map<DWORD, DWORD> parents;
-	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-	if (snapshot == INVALID_HANDLE_VALUE)
-		return parents;
-	PROCESSENTRY32W entry{};
-	entry.dwSize = sizeof(entry);
-	for (BOOL result = Process32FirstW(snapshot, &entry); result; result = Process32NextW(snapshot, &entry))
-	{
-		if (_wcsicmp(entry.szExeFile, processName) == 0)
-			parents[entry.th32ProcessID] = entry.th32ParentProcessID;
-	}
-	CloseHandle(snapshot);
-	return parents;
+	return junuo::base::process::Parents(processName);
 }
 
 std::optional<AbstractWeChatProcessReader::ProcessCapture> AbstractWeChatProcessReader::capture() const
 {
-	const std::vector<DWORD> processIds = GetProcessIdsByName(processFileName());
+	const std::vector<junuo::base::process::ProcessId> processIds = GetProcessIdsByName(processFileName());
 	if (processIds.empty())
 		return std::nullopt;
 	const DWORD windowProcessId = FindWindowProcessId(processIds);
-	const std::unordered_map<DWORD, DWORD> parents = GetProcessParents(processFileName());
-	const std::vector<std::byte> handleTable = QuerySystemHandles();
+	const auto parents = GetProcessParents(processFileName());
 	ProcessCapture bestCapture;
 	qsizetype bestScore = -1;
 	for (const DWORD processId : processIds)
@@ -231,7 +72,7 @@ std::optional<AbstractWeChatProcessReader::ProcessCapture> AbstractWeChatProcess
 		candidate.pid = processId;
 		candidate.executable = std::move(executable);
 		candidate.fileVersion = QueryFileVersion(candidate.executable);
-		candidate.openFiles = QueryOpenFiles(processId, handleTable);
+		candidate.openFiles = QueryOpenFiles(processId);
 		qsizetype score = 0;
 		for (const QString &openFile : candidate.openFiles)
 		{

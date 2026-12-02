@@ -3,11 +3,11 @@
 #include <QByteArray>
 #include <QString>
 
+#include "junuobase/qt.h"
+
 #include "view/codec/appmessagexml.h"
 #include "view/codec/payloaddecoder.h"
-#include "view/codec/protobufreader.h"
 #include "view/common/messageclassifier.h"
-#include "view/common/textutil.h"
 #include "viewfixture.h"
 
 TEST(JViewCodecTest, ParsesAppMessageFields)
@@ -41,13 +41,13 @@ TEST(JViewCodecTest, ScansProtobufFields)
 	data.append("alice", 5);
 	data.append(static_cast<char>(0x10));
 	data.append(static_cast<char>(7));
-	const QVector<JProtoField> fields = JProtobufReader::scan(data);
+	const QVector<junuo::qt::codec::ProtoField> fields = junuo::qt::codec::ScanProtoFields(data);
 	ASSERT_EQ(fields.size(), 2);
 	EXPECT_EQ(fields.at(0).field, 1);
 	EXPECT_EQ(fields.at(0).bytes, QByteArray("alice"));
 	EXPECT_EQ(fields.at(1).field, 2);
 	EXPECT_EQ(fields.at(1).varint, 7u);
-	JBytesExtra extra;
+	junuo::qt::codec::ProtoBytes extra;
 	extra.parse(data);
 	EXPECT_EQ(extra.value(1), QStringLiteral("alice"));
 	EXPECT_EQ(extra.varint(2), 7u);
@@ -96,7 +96,7 @@ TEST(JViewCodecTest, ClassifiesRawTypes)
 
 TEST(JViewCodecTest, FormatsText)
 {
-	EXPECT_EQ(JTextUtil::truncate(QStringLiteral("abcdef"), 3), QStringLiteral("abc…"));
-	EXPECT_EQ(JTextUtil::formatDuration(90000), QStringLiteral("1′30″"));
-	EXPECT_FALSE(JTextUtil::formatFileSize(2048).isEmpty());
+	EXPECT_EQ(junuo::qt::text::Truncate(QStringLiteral("abcdef"), 3), QStringLiteral("abc…"));
+	EXPECT_EQ(junuo::qt::text::FormatDuration(90000), QStringLiteral("1′30″"));
+	EXPECT_FALSE(junuo::qt::text::FormatFileSize(2048).isEmpty());
 }

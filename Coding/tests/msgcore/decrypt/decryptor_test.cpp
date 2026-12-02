@@ -13,9 +13,10 @@
 #include <QSemaphore>
 #include <QTemporaryDir>
 #include <QThread>
+#include "junuobase/qt.h"
+
 #include "decrypt/decryptor/decryptorfactory.h"
 #include "decrypt/decryptor/abstractwechatdbdecryptor.h"
-#include "utils/utils.h"
 #include <new>
 static constexpr int PageSize = 4096;
 static constexpr int ReserveSize = 48;
@@ -250,9 +251,9 @@ TEST(WeChatDBDecryptorTest, DecryptsV4SyntheticDatabase)
 TEST(PageFileTest, RejectsKeyOrVectorOfTheWrongLength)
 {
 	const QByteArray cipherText(32, 0x5A);
-	EXPECT_EQ(utils::Aes256CbcDecrypt(QByteArray(32, 0x01), QByteArray(16, 0x02), cipherText).size(), cipherText.size());
-	EXPECT_TRUE(utils::Aes256CbcDecrypt(QByteArray(16, 0x01), QByteArray(16, 0x02), cipherText).isEmpty());
-	EXPECT_TRUE(utils::Aes256CbcDecrypt(QByteArray(32, 0x01), QByteArray(8, 0x02), cipherText).isEmpty());
+	EXPECT_EQ(junuo::qt::crypto::Aes256CbcDecrypt(QByteArray(32, 0x01), QByteArray(16, 0x02), cipherText).size(), cipherText.size());
+	EXPECT_TRUE(junuo::qt::crypto::Aes256CbcDecrypt(QByteArray(16, 0x01), QByteArray(16, 0x02), cipherText).isEmpty());
+	EXPECT_TRUE(junuo::qt::crypto::Aes256CbcDecrypt(QByteArray(32, 0x01), QByteArray(8, 0x02), cipherText).isEmpty());
 }
 
 TEST(WeChatDBDecryptorTest, RejectsKeyMaterialThatIsNotHexadecimal)
@@ -450,7 +451,7 @@ TEST(PageFileTest, MapsTheFileAndReleasesTheMapping)
 		ASSERT_EQ(source.write(content), content.size());
 	}
 	{
-		utils::JFileMapper image;
+		junuo::qt::fs::FileMapper image;
 		QString error;
 		ASSERT_TRUE(image.open(sourcePath, &error)) << error.toStdString();
 		EXPECT_EQ(image.size(), content.size());
@@ -464,7 +465,7 @@ TEST(PageFileTest, MapsTheFileAndReleasesTheMapping)
 
 TEST(PageFileTest, ReportsAFileThatCannotBeOpened)
 {
-	utils::JFileMapper image;
+	junuo::qt::fs::FileMapper image;
 	QString error;
 	EXPECT_FALSE(image.open(QDir::currentPath() + QStringLiteral("/msgcore-missing-source.db"), &error));
 	EXPECT_EQ(error, QStringLiteral("cannot open source file"));

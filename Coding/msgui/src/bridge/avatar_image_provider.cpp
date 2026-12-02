@@ -1,22 +1,9 @@
-#include "avatar_image_provider.h"
+﻿#include "avatar_image_provider.h"
+
+#include "junuobase/qt_gui.h"
 
 #include <QMutexLocker>
-#include <QPainter>
-#include <QPainterPath>
 
-static QImage MakeRoundImage(const QImage &source)
-{
-	QImage result(source.size(), QImage::Format_ARGB32_Premultiplied);
-	result.fill(Qt::transparent);
-	const qreal radius = qMax<qreal>(3.0, source.width() / 8.0);
-	QPainter painter(&result);
-	painter.setRenderHint(QPainter::Antialiasing, true);
-	QPainterPath path;
-	path.addRoundedRect(QRectF(0.5, 0.5, source.width() - 1.0, source.height() - 1.0), radius, radius);
-	painter.setClipPath(path);
-	painter.drawImage(0, 0, source);
-	return result;
-}
 JAvatarImageProvider::JAvatarImageProvider()
 	: QQuickImageProvider(QQuickImageProvider::Image)
 {
@@ -52,7 +39,7 @@ void JAvatarImageProvider::setImage(const QString &userName, const QImage &image
 	if (userName.isEmpty() || image.isNull())
 		return;
 	QMutexLocker locker(&lock());
-	images().insert(userName, MakeRoundImage(image));
+	images().insert(userName, junuo::qt::image::Avatar(image));
 }
 
 void JAvatarImageProvider::clear()

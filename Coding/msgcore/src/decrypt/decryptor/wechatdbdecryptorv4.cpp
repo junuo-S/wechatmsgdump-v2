@@ -5,6 +5,8 @@
 #include <QByteArray>
 #include <QFile>
 
+#include "junuobase/qt.h"
+
 #include "decrypt/decryptor/decryptorfactory.h"
 #include "utils/utils.h"
 #include "decrypt/decryptor/wechat4page.h"
@@ -41,12 +43,12 @@ bool JWeChatDBDecryptorV4::decryptFile(const QString &sourcePath, const QString 
 		return false;
 	}
 	QFile outputFile(outputPath);
-	if (!utils::OpenOutputFile(outputFile, outputPath, errorMessage))
+	if (!junuo::qt::fs::OpenOutputFile(outputFile, outputPath, errorMessage))
 	{
 		keyBytes.fill(0);
 		return false;
 	}
-	utils::JAesCbcDecryptor decryptor;
+	junuo::qt::crypto::Aes256CbcDecryptor decryptor;
 	if (!decryptor.setKey(keyBytes))
 	{
 		keyBytes.fill(0);

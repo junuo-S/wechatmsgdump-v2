@@ -19,6 +19,6 @@ junuo_add_test_module(msgcore
     view/viewfixture.cpp
     view/viewparser_test.cpp
 )
-junuo_use_packages(Qt6Sql lz4 zstd)
-junuo_link_packages(version Version OpenSSL::Crypto)
+junuo_use_packages(Qt6Sql lz4 zstd OpenSSL)
+junuo_link_packages(junuobase version Version)
 junuo_test_tmp_environment(msgcore_tests)

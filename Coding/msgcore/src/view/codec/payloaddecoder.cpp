@@ -1,16 +1,15 @@
 #include "view/codec/payloaddecoder.h"
 
-#include "view/codec/lz4blockdecoder.h"
-#include "view/codec/zstddecoder.h"
+#include "junuobase/qt.h"
 
 static QString DecodeCompressed(const QByteArray &bytes, int compressionType, QString *errorMessage)
 {
 	if (bytes.isEmpty())
 		return QString();
-	if (JZstdDecoder::isZstdFrame(bytes) || compressionType == 4)
+	if (junuo::qt::codec::IsZstdFrame(bytes) || compressionType == 4)
 	{
 		QByteArray decoded;
-		if (!JZstdDecoder::decode(bytes, &decoded, errorMessage))
+		if (!junuo::qt::codec::DecodeZstd(bytes, &decoded, errorMessage))
 			return QString();
 		return QString::fromUtf8(decoded);
 	}
@@ -24,7 +23,7 @@ QString JPayloadDecoder::decodeV3(const QString &content, const QByteArray &comp
 	if (compressed.isEmpty())
 		return QString();
 	QByteArray decoded;
-	if (!JLz4BlockDecoder::decode(compressed, &decoded, errorMessage))
+	if (!junuo::qt::codec::DecodeLz4(compressed, &decoded, errorMessage))
 		return QString();
 	return QString::fromUtf8(decoded);
 }

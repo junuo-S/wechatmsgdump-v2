@@ -4,31 +4,7 @@
 #include <string>
 #include <vector>
 
-static std::string toUtf8(const wchar_t *text)
-{
-	const int length = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
-	if (length <= 1)
-		return std::string();
-	std::string result(static_cast<std::size_t>(length), '\0');
-	WideCharToMultiByte(CP_UTF8, 0, text, -1, result.data(), length, nullptr, nullptr);
-	result.resize(static_cast<std::size_t>(length - 1));
-	return result;
-}
-
-static std::wstring ownDirectory()
-{
-	const DWORD capacity = static_cast<DWORD>(MAX_PATH * 4);
-	std::wstring path(capacity, L'\0');
-	const DWORD length = GetModuleFileNameW(nullptr, path.data(), capacity);
-	if (length == 0 || length >= capacity)
-		return std::wstring();
-	path.resize(static_cast<std::size_t>(length));
-	const std::size_t separator = path.find_last_of(L"\\/");
-	if (separator == std::wstring::npos)
-		return std::wstring();
-	path.resize(separator + 1);
-	return path;
-}
+#include "junuobase/core.h"
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
@@ -40,7 +16,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	arguments.reserve(static_cast<std::size_t>(argumentCount));
 	for (int i = 0; i < argumentCount; ++i)
 	{
-		arguments.push_back(toUtf8(wideArguments[i]));
+		arguments.push_back(junuo::base::text::WideToUtf8(wideArguments[i]));
 	}
 	LocalFree(wideArguments);
 	std::vector<char *> rawArguments;
@@ -49,10 +25,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	{
 		rawArguments.push_back(argument.data());
 	}
-	const std::wstring directory = ownDirectory();
+	const std::wstring directory = junuo::base::process::ExecutableDirectory();
 	if (directory.empty())
 		return 2;
-	const std::wstring libraryPath = directory + L"msgui.dll";
+	const std::wstring libraryPath = directory + L"\\msgui.dll";
 	HMODULE module = LoadLibraryExW(libraryPath.c_str(), nullptr, 0);
 	if (!module)
 		return 2;

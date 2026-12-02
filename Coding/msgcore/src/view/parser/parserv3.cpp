@@ -7,11 +7,11 @@
 
 #include <algorithm>
 
+#include "junuobase/qt.h"
+
 #include "view/codec/payloaddecoder.h"
-#include "view/codec/protobufreader.h"
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
-#include "view/common/textutil.h"
 #include "view/parser/parserfactory.h"
 
 static const char *kMessageColumns = "localId, MsgSvrID, CreateTime, Type, SubType, IsSender, StrContent, CompressContent, BytesExtra";
@@ -91,7 +91,7 @@ void JParserV3::detectSelfUserName()
 		const QByteArray bytes = query.value(0).toByteArray();
 		if (bytes.isEmpty())
 			continue;
-		JBytesExtra extra;
+		junuo::qt::codec::ProtoBytes extra;
 		extra.parse(bytes);
 		const int fields[] = {3, 4, 18};
 		for (const int field : fields)
@@ -136,7 +136,7 @@ JViewMessage JParserV3::decodeRow(const QSqlQuery &query, const QString &talker)
 	QString sender;
 	if (!isSelf && JMessageClassifier::isGroupTalker(talker))
 	{
-		JBytesExtra extra;
+		junuo::qt::codec::ProtoBytes extra;
 		extra.parse(query.value(8).toByteArray());
 		sender = extra.value(1);
 	}
@@ -227,7 +227,7 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 		if (lastIt != lastMessages.cend())
 			conversation.preview = JPreviewBuilder::build(lastIt.value());
 		else if (!session.preview.isEmpty())
-			conversation.preview = JTextUtil::truncate(session.preview, 120);
+			conversation.preview = junuo::qt::text::Truncate(session.preview, 120);
 		result.push_back(conversation);
 	}
 	std::sort(result.begin(), result.end(), [&aggregates](const JViewConversation &left, const JViewConversation &right) {

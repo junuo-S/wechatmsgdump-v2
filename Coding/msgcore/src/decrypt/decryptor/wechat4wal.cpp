@@ -6,6 +6,8 @@
 #include <QFileInfo>
 #include <QVector>
 
+#include "junuobase/qt.h"
+
 #include "utils/utils.h"
 #include "decrypt/decryptor/wechat4page.h"
 
@@ -36,13 +38,13 @@ static bool DecryptImage(const QByteArray &image, const QByteArray &key, int pag
 	const QByteArray iv = image.mid(wechat4page::IvOffset, wechat4page::IvSize);
 	if (pageNumber == 1)
 	{
-		const QByteArray plain = utils::Aes256CbcDecrypt(key, iv, image.mid(wechat4page::SaltSize, wechat4page::IvOffset - wechat4page::SaltSize));
+		const QByteArray plain = junuo::qt::crypto::Aes256CbcDecrypt(key, iv, image.mid(wechat4page::SaltSize, wechat4page::IvOffset - wechat4page::SaltSize));
 		if (plain.size() != wechat4page::IvOffset - wechat4page::SaltSize || !IsDatabaseHeader(plain))
 			return false;
 		page = QByteArray::fromHex(utils::SqliteHeaderHex) + plain + QByteArray(wechat4page::ReserveSize, 0);
 		return page.size() == wechat4page::PageSize;
 	}
-	const QByteArray plain = utils::Aes256CbcDecrypt(key, iv, image.left(wechat4page::IvOffset));
+	const QByteArray plain = junuo::qt::crypto::Aes256CbcDecrypt(key, iv, image.left(wechat4page::IvOffset));
 	if (plain.size() != wechat4page::IvOffset)
 		return false;
 	page = plain + QByteArray(wechat4page::ReserveSize, 0);

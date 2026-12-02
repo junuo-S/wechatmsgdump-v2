@@ -35,7 +35,6 @@ junuo_sources(
     src/decrypt/decryptor/decryptorfactory.cpp
     src/decrypt/decryptor/decryptorfactory.h
     src/decrypt/decryptor/iwechatdbdecryptor.h
-    src/utils/utils.cpp
     src/utils/utils.h
     src/decrypt/decryptor/wechat4page.h
     src/decrypt/decryptor/wechat4wal.cpp
@@ -60,22 +59,14 @@ junuo_sources(
     src/runtime/event_hub.h
     src/view/codec/appmessagexml.cpp
     src/view/codec/appmessagexml.h
-    src/view/codec/lz4blockdecoder.cpp
-    src/view/codec/lz4blockdecoder.h
     src/view/codec/messagebodydecoder.cpp
     src/view/codec/messagebodydecoder.h
     src/view/codec/payloaddecoder.cpp
     src/view/codec/payloaddecoder.h
-    src/view/codec/protobufreader.cpp
-    src/view/codec/protobufreader.h
-    src/view/codec/zstddecoder.cpp
-    src/view/codec/zstddecoder.h
     src/view/common/messageclassifier.cpp
     src/view/common/messageclassifier.h
     src/view/common/previewbuilder.cpp
     src/view/common/previewbuilder.h
-    src/view/common/textutil.cpp
-    src/view/common/textutil.h
     src/view/database/schemaprober.cpp
     src/view/database/schemaprober.h
     src/view/database/sqliteconnection.cpp
@@ -98,8 +89,8 @@ junuo_sources(
     src/view/service/viewdataset.h
 )
 junuo_include_directories(. ./src ../include)
-junuo_use_packages(Qt6Core OpenSSL Qt6Sql lz4 zstd)
-junuo_link_packages(junuolog psapi advapi32 Version)
+junuo_use_packages(Qt6Core OpenSSL Qt6Sql)
+junuo_link_packages(junuolog junuobase psapi advapi32 Version)
 junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}" MSG_CORE_STATIC)
 junuo_target_warnings()
 
