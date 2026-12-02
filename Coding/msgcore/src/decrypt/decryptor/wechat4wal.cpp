@@ -4,32 +4,32 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QVector>
 
 #include "utils/utils.h"
 #include "decrypt/decryptor/wechat4page.h"
 
-namespace
-{
-constexpr std::uint32_t WalMagicEven = 0x377F0682u;
-constexpr std::uint32_t WalMagicOdd = 0x377F0683u;
-constexpr int WalHeaderSize = 32;
-constexpr int FrameHeaderSize = 24;
-constexpr int FrameSize = FrameHeaderSize + wechat4page::PageSize;
+static constexpr std::uint32_t gs_walMagicEven = 0x377F0682u;
+static constexpr std::uint32_t gs_walMagicOdd = 0x377F0683u;
+static constexpr int gs_walHeaderSize = 32;
+static constexpr int gs_frameHeaderSize = 24;
+static constexpr int gs_frameSize = gs_frameHeaderSize + wechat4page::PageSize;
+static constexpr std::uint32_t gs_maxPageNumber = 1u << 24;
 
-std::uint32_t ReadBigEndian(const char *data)
+static std::uint32_t ReadBigEndian(const char *data)
 {
 	const auto *bytes = reinterpret_cast<const unsigned char *>(data);
 	return (static_cast<std::uint32_t>(bytes[0]) << 24) | (static_cast<std::uint32_t>(bytes[1]) << 16) | (static_cast<std::uint32_t>(bytes[2]) << 8) |
 	       static_cast<std::uint32_t>(bytes[3]);
 }
 
-bool IsDatabaseHeader(const QByteArray &page)
+static bool IsDatabaseHeader(const QByteArray &page)
 {
 	const QByteArray header(reinterpret_cast<const char *>(wechat4page::Header), sizeof(wechat4page::Header));
 	return page.left(header.size()) == header;
 }
 
-bool DecryptImage(const QByteArray &image, const QByteArray &key, int pageNumber, QByteArray &page)
+static bool DecryptImage(const QByteArray &image, const QByteArray &key, int pageNumber, QByteArray &page)
 {
 	if (image.size() != wechat4page::PageSize)
 		return false;
@@ -49,11 +49,10 @@ bool DecryptImage(const QByteArray &image, const QByteArray &key, int pageNumber
 	return page.size() == wechat4page::PageSize;
 }
 
-void SetError(QString *errorMessage, const QString &text)
+static void SetError(QString *errorMessage, const QString &text)
 {
 	if (errorMessage)
 		*errorMessage = text;
-}
 }
 
 bool wechat4wal::Merge(QFile &database, const QString &walPath, const QByteArray &key, QString *errorMessage)
@@ -68,33 +67,36 @@ bool wechat4wal::Merge(QFile &database, const QString &walPath, const QByteArray
 		return false;
 	}
 	const qint64 walSize = walInfo.size();
-	if (walSize < WalHeaderSize)
+	if (walSize < gs_walHeaderSize)
 	{
 		SetError(errorMessage, QStringLiteral("write ahead log is truncated"));
 		return false;
 	}
-	const QByteArray header = wal.read(WalHeaderSize);
-	if (header.size() != WalHeaderSize)
+	const QByteArray header = wal.read(gs_walHeaderSize);
+	if (header.size() != gs_walHeaderSize)
 	{
 		SetError(errorMessage, QStringLiteral("cannot read the write ahead log header"));
 		return false;
 	}
 	const std::uint32_t magic = ReadBigEndian(header.constData());
 	const std::uint32_t pageSize = ReadBigEndian(header.constData() + 8);
-	if ((magic != WalMagicEven && magic != WalMagicOdd) || pageSize != static_cast<std::uint32_t>(wechat4page::PageSize))
+	if ((magic != gs_walMagicEven && magic != gs_walMagicOdd) || pageSize != static_cast<std::uint32_t>(wechat4page::PageSize))
 	{
 		SetError(errorMessage, QStringLiteral("unsupported write ahead log layout"));
 		return false;
 	}
-	qint64 committedEnd = WalHeaderSize;
 	const QByteArray salt = header.mid(16, 4);
+	qint64 committedEnd = gs_walHeaderSize;
 	bool stale = false;
-	for (qint64 offset = WalHeaderSize; offset + FrameSize <= walSize; offset += FrameSize)
+	for (qint64 offset = gs_walHeaderSize; offset + gs_frameSize <= walSize; offset += gs_frameSize)
 	{
 		if (!wal.seek(offset))
-			break;
-		const QByteArray frameHeader = wal.read(FrameHeaderSize);
-		if (frameHeader.size() != FrameHeaderSize)
+		{
+			SetError(errorMessage, QStringLiteral("cannot seek the write ahead log"));
+			return false;
+		}
+		const QByteArray frameHeader = wal.read(gs_frameHeaderSize);
+		if (frameHeader.size() != gs_frameHeaderSize)
 			break;
 		if (ReadBigEndian(frameHeader.constData()) == 0)
 			break;
@@ -104,48 +106,63 @@ bool wechat4wal::Merge(QFile &database, const QString &walPath, const QByteArray
 			break;
 		}
 		if (ReadBigEndian(frameHeader.constData() + 4) != 0)
-			committedEnd = offset + FrameSize;
+			committedEnd = offset + gs_frameSize;
 	}
-	if (stale)
+	if (stale && committedEnd == gs_walHeaderSize)
 	{
 		SetError(errorMessage, QStringLiteral("write ahead log does not belong to this database"));
 		return false;
 	}
-	if (committedEnd == WalHeaderSize)
+	if (committedEnd == gs_walHeaderSize)
 		return true;
-	int skipped = 0;
-	for (qint64 offset = WalHeaderSize; offset < committedEnd; offset += FrameSize)
+	QVector<int> pendingNumbers;
+	QVector<QByteArray> pendingPages;
+	for (qint64 offset = gs_walHeaderSize; offset < committedEnd; offset += gs_frameSize)
 	{
 		if (!wal.seek(offset))
 		{
 			SetError(errorMessage, QStringLiteral("cannot seek the write ahead log"));
 			return false;
 		}
-		const QByteArray frame = wal.read(FrameSize);
-		if (frame.size() != FrameSize)
+		const QByteArray frame = wal.read(gs_frameSize);
+		if (frame.size() != gs_frameSize)
 		{
 			SetError(errorMessage, QStringLiteral("cannot read a write ahead log frame"));
 			return false;
 		}
-		const int pageNumber = static_cast<int>(ReadBigEndian(frame.constData()));
-		if (pageNumber <= 0)
-			break;
-		QByteArray page;
-		if (!DecryptImage(frame.mid(FrameHeaderSize), key, pageNumber, page))
+		const std::uint32_t pageNumber = ReadBigEndian(frame.constData());
+		const std::uint32_t databasePages = ReadBigEndian(frame.constData() + 4);
+		if (pageNumber == 0 || pageNumber > gs_maxPageNumber)
 		{
-			++skipped;
-			continue;
-		}
-		if (!database.seek(static_cast<qint64>(pageNumber - 1) * wechat4page::PageSize) || database.write(page) != page.size())
-		{
-			SetError(errorMessage, QStringLiteral("cannot write a write ahead log page"));
+			SetError(errorMessage, QStringLiteral("write ahead log frame has an invalid page number"));
 			return false;
 		}
-	}
-	if (skipped > 0)
-	{
-		SetError(errorMessage, QStringLiteral("skipped %1 write ahead log pages").arg(skipped));
-		return false;
+		QByteArray page;
+		if (!DecryptImage(frame.mid(gs_frameHeaderSize), key, static_cast<int>(pageNumber), page))
+		{
+			SetError(errorMessage, QStringLiteral("write ahead log frame %1 cannot be decrypted").arg(pageNumber));
+			return false;
+		}
+		if (databasePages != 0 && pageNumber > databasePages)
+		{
+			SetError(errorMessage, QStringLiteral("write ahead log frame %1 exceeds the committed database size").arg(pageNumber));
+			return false;
+		}
+		pendingNumbers.append(static_cast<int>(pageNumber));
+		pendingPages.append(page);
+		if (databasePages == 0)
+			continue;
+		for (int index = 0; index < pendingNumbers.size(); ++index)
+		{
+			if (!database.seek(static_cast<qint64>(pendingNumbers.at(index) - 1) * wechat4page::PageSize) ||
+			    database.write(pendingPages.at(index)) != pendingPages.at(index).size())
+			{
+				SetError(errorMessage, QStringLiteral("cannot write a write ahead log page"));
+				return false;
+			}
+		}
+		pendingNumbers.clear();
+		pendingPages.clear();
 	}
 	return true;
 }

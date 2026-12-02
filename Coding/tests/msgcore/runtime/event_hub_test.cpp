@@ -1,13 +1,15 @@
 #include <gtest/gtest.h>
 #include <QSemaphore>
 #include <atomic>
+#include <stdexcept>
 #include <thread>
 
 #include "core_events.h"
 #include "runtime/event_hub.h"
 
-namespace
+namespace eventhubtest
 {
+
 class JBlockingObserver final : public IJCoreObserver
 {
 public:
@@ -45,7 +47,38 @@ private:
 	std::atomic<int> m_count{0};
 	bool m_handled = false;
 };
-}
+
+class JThrowingObserver final : public IJCoreObserver
+{
+public:
+	bool onCoreEvent(IJCoreEvent *) override
+	{
+		throw std::runtime_error("observer failure");
+	}
+};
+
+class JSelfDetachingObserver final : public IJCoreObserver
+{
+public:
+	explicit JSelfDetachingObserver(JEventHub *hub)
+	    : m_hub(hub)
+	{
+	}
+	bool onCoreEvent(IJCoreEvent *) override
+	{
+		m_hub->detach(this);
+		m_count.fetch_add(1);
+		return false;
+	}
+	std::atomic<int> count() const
+	{
+		return m_count.load();
+	}
+
+private:
+	JEventHub *m_hub = nullptr;
+	std::atomic<int> m_count{0};
+};
 
 TEST(EventHubTest, DetachWaitsForInFlightNotification)
 {
@@ -96,4 +129,37 @@ TEST(EventHubTest, IgnoresDuplicateAttach)
 	JStageEvent event;
 	hub.notify(&event);
 	EXPECT_EQ(observer.count(), 1);
+}
+
+TEST(EventHubTest, DetachFromCallbackDoesNotDeadlock)
+{
+	JEventHub hub;
+	JSelfDetachingObserver observer(&hub);
+	hub.attach(&observer);
+	JStageEvent event;
+	hub.notify(&event);
+	EXPECT_EQ(observer.count(), 1);
+	hub.notify(&event);
+	EXPECT_EQ(observer.count(), 1);
+}
+
+TEST(EventHubTest, SurvivesThrowingObserver)
+{
+	JEventHub hub;
+	JThrowingObserver thrower;
+	JCountingObserver counter(false);
+	hub.attach(&thrower);
+	hub.attach(&counter);
+	JStageEvent event;
+	hub.notify(&event);
+	EXPECT_EQ(counter.count(), 1);
+	QSemaphore detached;
+	std::thread detacher([&hub, &thrower, &detached]()
+	{
+		hub.detach(&thrower);
+		detached.release();
+	});
+	EXPECT_TRUE(detached.tryAcquire(1, 5000));
+	detacher.join();
+}
 }

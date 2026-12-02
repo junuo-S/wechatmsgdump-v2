@@ -37,6 +37,7 @@ public:
 	const QHash<QString, JViewContact> &contactMap() const;
 	QString selfUserName() const;
 	void cancel();
+	void resetCancel();
 	bool isCancelled() const;
 
 protected:

@@ -30,6 +30,11 @@ void JDatabaseParser::cancel()
 	m_cancelled.store(true);
 }
 
+void JDatabaseParser::resetCancel()
+{
+	m_cancelled.store(false);
+}
+
 bool JDatabaseParser::isCancelled() const
 {
 	return m_cancelled.load();

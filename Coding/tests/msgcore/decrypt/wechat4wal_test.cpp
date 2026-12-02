@@ -12,8 +12,9 @@
 #include "decrypt/decryptor/wechat4page.h"
 #include "decrypt/decryptor/wechatdbdecryptorv4.h"
 
-namespace
+namespace wechat4waltest
 {
+
 const QByteArray &TestKey()
 {
 	static const QByteArray key = []
@@ -131,6 +132,10 @@ QString CreateSourceDatabase(const QTemporaryDir &directory, const QByteArray &w
 		WriteFile(directory, QStringLiteral("message.db-wal"), walContent);
 	return sourcePath;
 }
+
+QByteArray GarbageImage()
+{
+	return QByteArray(wechat4page::PageSize, static_cast<char>(0x5A));
 }
 
 TEST(WeChat4WalTest, RejectsStaleWriteAheadLog)
@@ -258,4 +263,72 @@ TEST(WeChat4WalTest, ReportsBrokenLogWithoutLosingDatabase)
 	const QByteArray page = ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize);
 	ASSERT_EQ(page.size(), wechat4page::PageSize);
 	EXPECT_EQ(page.at(1), 'A');
+}
+
+TEST(WeChat4WalTest, RejectsInvalidPageNumber)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	QString sourcePath;
+	QByteArray wal = WalHeader();
+	wal += WalFrame(20000000, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x31));
+	CreateSourceDatabase(directory, wal, sourcePath);
+	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("page number"))) << error.toStdString();
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'A');
+}
+
+TEST(WeChat4WalTest, RejectsPageBeyondCommittedSize)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	QString sourcePath;
+	QByteArray wal = WalHeader();
+	wal += WalFrame(5, 2, PageImage(5, PagePlain(0x0D, 'B'), 0x32));
+	CreateSourceDatabase(directory, wal, sourcePath);
+	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("committed database size")));
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'A');
+}
+
+TEST(WeChat4WalTest, DoesNotApplyPartialTransaction)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	QString sourcePath;
+	QByteArray wal = WalHeader();
+	wal += WalFrame(2, 0, PageImage(2, PagePlain(0x0D, 'B'), 0x33));
+	wal += WalFrame(1, 3, GarbageImage());
+	CreateSourceDatabase(directory, wal, sourcePath);
+	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("cannot be decrypted")));
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'A');
+}
+
+TEST(WeChat4WalTest, KeepsEarlierCommitWhenLaterTransactionBreaks)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	QString sourcePath;
+	QByteArray wal = WalHeader();
+	wal += WalFrame(2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x34));
+	wal += WalFrame(2, 0, PageImage(2, PagePlain(0x0D, 'C'), 0x35));
+	wal += WalFrame(1, 3, GarbageImage());
+	CreateSourceDatabase(directory, wal, sourcePath);
+	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_FALSE(error.isEmpty());
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'B');
+}
 }
