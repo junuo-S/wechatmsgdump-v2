@@ -44,9 +44,14 @@ public:
 	{
 		Resume();
 	}
-	void Suspend()
+	void Suspend(std::string &error)
 	{
 		const std::vector<DWORD> ids = SnapshotThreadIds();
+		if (ids.empty())
+		{
+			error = "thread snapshot failed";
+			return;
+		}
 		m_threads.reserve(ids.size());
 		const DWORD currentThread = GetCurrentThreadId();
 		for (const DWORD id : ids)
@@ -55,14 +60,26 @@ public:
 				continue;
 			HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, id);
 			if (thread == nullptr)
-				continue;
+			{
+				error = "a thread cannot be opened for suspension";
+				Resume();
+				return;
+			}
 			if (SuspendThread(thread) == static_cast<DWORD>(-1))
 			{
 				CloseHandle(thread);
-				continue;
+				error = "a thread cannot be suspended";
+				Resume();
+				return;
 			}
 			m_threads.push_back(thread);
 		}
+		if (error.empty())
+			m_complete = true;
+	}
+	bool complete() const
+	{
+		return m_complete;
 	}
 	void Relocate(BYTE *region, std::size_t size, BYTE *replacement)
 	{
@@ -87,10 +104,12 @@ public:
 			CloseHandle(thread);
 		}
 		m_threads.clear();
+		m_complete = false;
 	}
 
 private:
 	std::vector<HANDLE> m_threads;
+	bool m_complete = false;
 };
 
 JAesHook &JAesHook::instance()
@@ -208,7 +227,13 @@ bool JAesHook::restore()
 	if (!VirtualProtect(m_target, sizeof(m_saved), PAGE_EXECUTE_READWRITE, &oldProtect))
 		return false;
 	JThreadFreeze frozenThreads;
-	frozenThreads.Suspend();
+	std::string freezeError;
+	frozenThreads.Suspend(freezeError);
+	if (!frozenThreads.complete())
+	{
+		VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
+		return false;
+	}
 	frozenThreads.Relocate(m_target, sizeof(m_saved), m_trampoline);
 	std::memcpy(m_target, m_saved, sizeof(m_saved));
 	FlushInstructionCache(GetCurrentProcess(), m_target, sizeof(m_saved));
@@ -329,7 +354,14 @@ bool JAesHook::patchEntry(std::string &error)
 	BYTE patch[14] = {0xFF, 0x25, 0, 0, 0, 0};
 	*reinterpret_cast<void **>(patch + 6) = m_stub;
 	JThreadFreeze frozenThreads;
-	frozenThreads.Suspend();
+	std::string freezeError;
+	frozenThreads.Suspend(freezeError);
+	if (!frozenThreads.complete())
+	{
+		VirtualProtect(m_target, sizeof(m_saved), oldProtect, &oldProtect);
+		error = "threads cannot be frozen: " + freezeError;
+		return false;
+	}
 	frozenThreads.Relocate(m_target, sizeof(m_saved), m_trampoline);
 	std::memcpy(m_target, patch, sizeof(patch));
 	FlushInstructionCache(GetCurrentProcess(), m_target, sizeof(m_saved));

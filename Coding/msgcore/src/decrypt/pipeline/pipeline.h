@@ -6,6 +6,8 @@
 #include <memory>
 #include <mutex>
 
+#include <QThreadPool>
+
 #include "core_types.h"
 #include "decrypt/decryptor/iwechatdbdecryptor.h"
 #include "decrypt/pipeline/rungate.h"
@@ -21,7 +23,7 @@ struct JPipelineCallbacks
 class JPipeline
 {
 public:
-	JPipeline() = default;
+	JPipeline();
 	JPipeline(const JPipeline &) = delete;
 	JPipeline &operator=(const JPipeline &) = delete;
 	~JPipeline();
@@ -36,6 +38,7 @@ private:
 	bool startDecryptor(std::uint64_t generation, const QString &outputRoot, const QString &dataRoot, std::unique_ptr<IWeChatDBDecryptor> decryptor,
 	                    std::shared_ptr<IDatabaseKeyProvider> keyProvider, const JPipelineCallbacks &callbacks);
 	void finishDecrypt(const QString &outputRoot, int succeeded, int total, const QStringList &outputs, const JPipelineCallbacks &callbacks);
+	void dispatch(const JPipelineCallbacks &callbacks, const QString &label, std::function<void()> work);
 	void releaseActivity();
 
 	JRunGate m_gate;
@@ -44,4 +47,5 @@ private:
 	std::condition_variable m_idleCv;
 	std::mutex m_decryptorMutex;
 	std::shared_ptr<IWeChatDBDecryptor> m_decryptor;
+	QThreadPool m_dispatcher;
 };

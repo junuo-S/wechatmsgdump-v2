@@ -95,6 +95,11 @@ static std::shared_ptr<IDatabaseKeyProvider> BuildKeyProvider(JHookCaptureResult
 	return std::make_shared<JMultiKeyProvider>(std::move(hexKeys));
 }
 
+JPipeline::JPipeline()
+{
+	m_dispatcher.setMaxThreadCount(1);
+}
+
 bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks)
 {
 	JUNUOLOG_INFO("pipeline start: version={}, pid={}, wxid='{}', data='{}'", static_cast<int>(environment.version), environment.pid,
@@ -102,28 +107,14 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const Decrypt
 	const std::uint64_t generation = m_gate.begin();
 	if (environment.version == WeChatVersion::V39Version)
 	{
-		startDecryptV3(generation, environment, callbacks);
+		dispatch(callbacks, QStringLiteral("WeChat 3.9"),
+		         [this, generation, environment, callbacks]() { startDecryptV3(generation, environment, callbacks); });
 		return true;
 	}
 	if (environment.version == WeChatVersion::V4Version)
 	{
-		m_active.fetch_add(1);
-		QThreadPool::globalInstance()->start(QRunnable::create([this, generation, environment, options, callbacks]()
-		{
-			try
-			{
-				startDecryptV4(generation, environment, options, callbacks);
-			}
-			catch (...)
-			{
-				JUNUOLOG_ERROR("unexpected failure while decrypting WeChat 4.x data");
-				if (callbacks.error)
-					callbacks.error(CoreError::UnknownError, DecryptStage::DecryptPageStage, QStringLiteral("Unexpected failure while decrypting"));
-				if (callbacks.finished)
-					callbacks.finished(DecryptStage::DecryptPageStage, 0, 0, QString());
-			}
-			releaseActivity();
-		}));
+		dispatch(callbacks, QStringLiteral("WeChat 4.x"),
+		         [this, generation, environment, options, callbacks]() { startDecryptV4(generation, environment, options, callbacks); });
 		return true;
 	}
 	if (callbacks.error)
@@ -134,8 +125,36 @@ bool JPipeline::startDecrypt(const WeChatProcessInfo &environment, const Decrypt
 	return false;
 }
 
+void JPipeline::dispatch(const JPipelineCallbacks &callbacks, const QString &label, std::function<void()> work)
+{
+	m_active.fetch_add(1);
+	m_dispatcher.start(QRunnable::create([this, callbacks, label, work = std::move(work)]()
+	{
+		try
+		{
+			work();
+		}
+		catch (...)
+		{
+			JUNUOLOG_ERROR("unexpected failure while decrypting {} data", label.toStdString());
+			if (callbacks.error)
+				callbacks.error(CoreError::UnknownError, DecryptStage::DecryptPageStage, QStringLiteral("Unexpected failure while decrypting"));
+			if (callbacks.finished)
+				callbacks.finished(DecryptStage::DecryptPageStage, 0, 0, QString());
+		}
+		releaseActivity();
+	}));
+}
+
 void JPipeline::startDecryptV3(std::uint64_t generation, const WeChatProcessInfo &environment, const JPipelineCallbacks &callbacks)
 {
+	if (m_gate.cancelled(generation))
+	{
+		JUNUOLOG_INFO("the decrypt request was cancelled before the key was read");
+		if (callbacks.finished)
+			callbacks.finished(DecryptStage::KeyCaptureStage, 0, 0, QString());
+		return;
+	}
 	JUNUOLOG_DEBUG("reading the database key from the WeChat 3.9 process");
 	const std::unique_ptr<IWeChatProcessReader> processReader = JWeChatProcessReaderFactory::createInstance(environment.version);
 	std::optional<QByteArray> key = processReader ? processReader->readKey() : std::nullopt;

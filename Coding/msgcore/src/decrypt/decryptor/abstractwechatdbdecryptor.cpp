@@ -207,7 +207,6 @@ void AbstractWeChatDBDecryptor::stop()
 	m_context.reset();
 	if (context)
 		context->cancelled.store(true);
-	m_threadPool.clear();
 	m_threadPool.waitForDone();
 	JUNUOLOG_DEBUG("database decryption workers have stopped");
 }

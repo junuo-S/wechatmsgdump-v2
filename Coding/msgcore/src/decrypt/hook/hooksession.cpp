@@ -8,12 +8,28 @@
 #include <vector>
 
 #include "hook_protocol.h"
+#include "junuolog/junuolog.h"
+
+JUNUOLOG_MODULE("core.hook.session");
 
 static constexpr DWORD gs_startWriteTimeoutMs = 5000;
 static constexpr DWORD gs_startReplyTimeoutMs = 20000;
 static constexpr DWORD gs_injectionTimeoutMs = 20000;
 static constexpr DWORD gs_stopTimeoutMs = 2000;
 static constexpr DWORD gs_joinTimeoutMs = 5000;
+
+static bool IsWeChatProcess(HANDLE process, QString *imageName)
+{
+	wchar_t buffer[MAX_PATH * 4]{};
+	DWORD size = static_cast<DWORD>(sizeof(buffer) / sizeof(buffer[0]));
+	if (QueryFullProcessImageNameW(process, 0, buffer, &size) == FALSE)
+		return false;
+	const QString path = QString::fromWCharArray(buffer, static_cast<int>(size));
+	const QString name = QFileInfo(path).fileName();
+	if (imageName != nullptr)
+		*imageName = name;
+	return name.compare(QStringLiteral("Weixin.exe"), Qt::CaseInsensitive) == 0;
+}
 
 JHookSession::JHookSession(std::uint32_t processId, QString modulePath)
     : m_processId(processId)
@@ -109,22 +125,38 @@ bool JHookSession::start(std::uint64_t aesRva, const QByteArray &prologue, const
 
 void JHookSession::stop()
 {
-	if (m_pipe == INVALID_HANDLE_VALUE)
+	if (m_pipe == INVALID_HANDLE_VALUE || m_stopped)
 		return;
+	m_stopped = true;
 	const std::int32_t sequenceId = 2;
 	if (!writeFrame(hookipc::EncodeStopCall(sequenceId), gs_stopTimeoutMs))
+	{
+		JUNUOLOG_ERROR("failed to send the stop command to the hook module");
 		return;
+	}
 	std::vector<std::uint8_t> reply;
 	if (!readFrame(reply, gs_stopTimeoutMs))
+	{
+		JUNUOLOG_ERROR("the hook module did not answer the stop command");
 		return;
+	}
 	hookipc::Reader reader(reply.data(), reply.size());
 	std::string name;
 	hookipc::MessageType type = hookipc::MessageType::Call;
 	std::int32_t replySequenceId = 0;
 	if (!reader.message(name, type, replySequenceId) || type != hookipc::MessageType::Reply || replySequenceId != sequenceId)
+	{
+		JUNUOLOG_ERROR("the hook module answered the stop command with an invalid message");
 		return;
+	}
 	bool stopped = false;
-	hookipc::DecodeStopReply(reader, stopped);
+	if (!hookipc::DecodeStopReply(reader, stopped))
+	{
+		JUNUOLOG_ERROR("the hook module answered the stop command with an invalid reply");
+		return;
+	}
+	if (!stopped)
+		JUNUOLOG_ERROR("the hook module reported that the AES hook was not restored");
 }
 
 bool JHookSession::createChannel(SECURITY_ATTRIBUTES *attributes)
@@ -153,12 +185,22 @@ bool JHookSession::injectModule(QString *errorMessage)
 			*errorMessage = QStringLiteral("Hook module not found: %1").arg(QDir::toNativeSeparators(m_modulePath));
 		return false;
 	}
-	const DWORD access = PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE;
+	const DWORD access = PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_QUERY_LIMITED_INFORMATION;
 	HANDLE process = OpenProcess(access, FALSE, m_processId);
 	if (process == nullptr)
 	{
 		if (errorMessage)
 			*errorMessage = QStringLiteral("Failed to open WeChat (%1)").arg(GetLastError());
+		return false;
+	}
+	QString imageName;
+	if (!IsWeChatProcess(process, &imageName))
+	{
+		CloseHandle(process);
+		JUNUOLOG_ERROR("refusing to inject the hook module into '{}' (pid {})", imageName.toStdString(), m_processId);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("Refusing to inject the hook module into %1; Weixin.exe is expected")
+			                    .arg(imageName.isEmpty() ? QStringLiteral("the target process") : imageName);
 		return false;
 	}
 	const std::wstring path = QDir::toNativeSeparators(moduleInfo.absoluteFilePath()).toStdWString();

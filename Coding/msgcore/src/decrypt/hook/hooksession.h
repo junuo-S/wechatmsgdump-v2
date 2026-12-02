@@ -33,4 +33,5 @@ private:
 	QString m_modulePath;
 	HANDLE m_pipe = INVALID_HANDLE_VALUE;
 	HANDLE m_event = nullptr;
+	bool m_stopped = false;
 };
