@@ -12,6 +12,7 @@
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
 #include "view/common/textutil.h"
+#include "view/parser/parserfactory.h"
 
 static const char *kMessageColumns = "localId, MsgSvrID, CreateTime, Type, SubType, IsSender, StrContent, CompressContent, BytesExtra";
 
@@ -541,3 +542,5 @@ std::uint32_t JParserV3::orphanMessageTables() const
 {
 	return 0;
 }
+
+static JParserFactoryItem<JParserV3> gs_parserV3Item(WeChatVersion::V39Version);

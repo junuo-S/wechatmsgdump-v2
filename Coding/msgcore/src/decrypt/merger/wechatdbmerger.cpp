@@ -11,21 +11,9 @@
 
 #include "junuolog/junuolog.h"
 
+#include "base/sql_identifier.h"
+
 JUNUOLOG_MODULE("core.merger");
-
-static QString QuoteIdentifier(const QString &name)
-{
-	QString escaped = name;
-	escaped.replace(QLatin1Char('"'), QStringLiteral("\"\""));
-	return QLatin1Char('"') + escaped + QLatin1Char('"');
-}
-
-static QString QuoteLiteral(const QString &text)
-{
-	QString escaped = text;
-	escaped.replace(QLatin1Char('\''), QStringLiteral("''"));
-	return QLatin1Char('\'') + escaped + QLatin1Char('\'');
-}
 
 static QStringList ListColumns(QSqlDatabase &database, const QString &schema, const QString &table)
 {

@@ -8,19 +8,14 @@
 
 #include <algorithm>
 
+#include "base/sql_identifier.h"
 #include "view/codec/payloaddecoder.h"
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
 #include "view/common/textutil.h"
+#include "view/parser/parserfactory.h"
 
 static const char *kMessageColumns = "local_id, server_id, create_time, local_type, real_sender_id, message_content, compress_content, WCDB_CT_message_content";
-
-static QString QuoteIdentifier(const QString &identifier)
-{
-	QString quoted = identifier;
-	quoted.replace(QLatin1Char('"'), QStringLiteral("\"\""));
-	return QLatin1Char('"') + quoted + QLatin1Char('"');
-}
 
 JParserV4::JParserV4(JSqliteConnection *connection)
 	: JDatabaseParser(connection)
@@ -748,3 +743,5 @@ std::uint32_t JParserV4::orphanMessageTables() const
 {
 	return m_orphanTables;
 }
+
+static JParserFactoryItem<JParserV4> gs_parserV4Item(WeChatVersion::V4Version);

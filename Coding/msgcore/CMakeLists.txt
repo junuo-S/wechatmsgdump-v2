@@ -8,6 +8,7 @@ junuo_sources(
     ../include/view_types.h
     ../include/hook_ipc.cpp
     src/base/com_base.h
+    src/base/sql_identifier.h
     src/build/version.cpp
     src/build/version.h
     src/core/core_application.cpp

@@ -8,19 +8,14 @@
 #include <QThread>
 #include <QVariant>
 
+#include "base/sql_identifier.h"
+
 static QAtomicInt gs_connectionSeed{0};
 
 static QString BuildConnectionName()
 {
 	const int seed = gs_connectionSeed.fetchAndAddRelaxed(1);
 	return QStringLiteral("wmd_view_%1_%2").arg(reinterpret_cast<quintptr>(QThread::currentThreadId())).arg(seed);
-}
-
-static QString QuoteIdentifier(const QString &identifier)
-{
-	QString quoted = identifier;
-	quoted.replace(QLatin1Char('"'), QStringLiteral("\"\""));
-	return QLatin1Char('"') + quoted + QLatin1Char('"');
 }
 
 static QString ToImmutableUri(const QString &path)
