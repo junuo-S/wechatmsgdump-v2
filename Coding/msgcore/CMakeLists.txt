@@ -97,25 +97,10 @@ junuo_sources(
     src/view/service/viewdataset.h
 )
 junuo_include_directories(. ./src ../include)
-junuo_use_packages(Qt6Core OpenSSL Qt6Sql lz4)
-find_package(zstd CONFIG REQUIRED)
-if(TARGET zstd::libzstd_static)
-    set(junuo_zstd_target zstd::libzstd_static)
-elseif(TARGET zstd::libzstd_shared)
-    set(junuo_zstd_target zstd::libzstd_shared)
-else()
-    set(junuo_zstd_target zstd::libzstd)
-endif()
-junuo_link_packages(${junuo_zstd_target})
-set_target_properties(OpenSSL::Crypto PROPERTIES IMPORTED_GLOBAL TRUE)
+junuo_use_packages(Qt6Core OpenSSL Qt6Sql lz4 zstd)
+junuo_link_packages(junuolog psapi advapi32 Version)
 junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}" MSG_CORE_STATIC)
-if(MSVC)
-    junuo_compile_options(/W4 /permissive- /utf-8)
-endif()
-junuo_link_packages(junuolog)
-junuo_link_packages(psapi)
-junuo_link_packages(advapi32)
-junuo_link_packages(Version)
+junuo_target_warnings()
 
 junuo_package(msgcore SHARED)
 junuo_sources(
@@ -124,16 +109,7 @@ junuo_sources(
 )
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core)
-if(MSVC)
-    junuo_compile_options(/W4 /permissive- /utf-8)
-endif()
 junuo_link_packages("$<LINK_LIBRARY:WHOLE_ARCHIVE,msgcore_core>")
-add_custom_command(TARGET msgcore POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:msgcore>/sqldrivers
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6Sql_DIR}/../../../plugins/sqldrivers/qsqlite.dll" $<TARGET_FILE_DIR:msgcore>/sqldrivers/qsqlite.dll
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6Sql_DIR}/../../../plugins/sqldrivers/qsqlited.dll" $<TARGET_FILE_DIR:msgcore>/sqldrivers/qsqlited.dll
-)
-add_custom_command(TARGET msgcore POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:wechathook>" "$<TARGET_FILE_DIR:msgcore>/wechathook.dll"
-)
-add_dependencies(msgcore wechathook)
+junuo_target_warnings()
+junuo_copy_qt_plugins(sqldrivers qsqlite)
+junuo_copy_target_dll(wechathook wechathook.dll)

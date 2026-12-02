@@ -9,8 +9,6 @@ junuo_sources(
     ../include/hook_ipc.cpp
 )
 junuo_include_directories(../include ./src)
-set_property(TARGET wechathook PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-if(MSVC)
-    junuo_compile_options(/W4 /permissive- /utf-8 /guard:cf-)
-endif()
-target_link_options(wechathook PRIVATE /GUARD:NO)
+junuo_target_static_crt()
+junuo_target_warnings()
+junuo_target_guard(FALSE)
