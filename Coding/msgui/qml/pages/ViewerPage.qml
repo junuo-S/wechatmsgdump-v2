@@ -369,8 +369,22 @@ Item {
                         color: "#FFFFFF"
                         border.color: "#EFE3ED"
                     }
-                    onTextChanged: page.query = text
+                    onTextChanged: {
+                        if (text.length === 0) {
+                            filterDebounce.stop()
+                            page.query = ""
+                        } else {
+                            filterDebounce.restart()
+                        }
+                    }
                     onAccepted: page.globalSearch(text)
+
+                    Timer {
+                        id: filterDebounce
+                        interval: 120
+                        repeat: false
+                        onTriggered: page.query = listFilter.text
+                    }
                 }
 
                 RowLayout {

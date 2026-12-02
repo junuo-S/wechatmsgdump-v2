@@ -3,6 +3,9 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
+#include <QSet>
+#include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QVariant>
 
@@ -357,6 +360,26 @@ JViewMessage JParserV4::decodeRow(const QSqlQuery &query, const QString &talker)
 	return makeMessage(rawType, subType, payload, talker, sender, isSelf, createTime, localId, serverId);
 }
 
+static bool CountMessageRows(QSqlDatabase database, const QStringList &tables, QHash<QString, int> *counts)
+{
+	const int chunkSize = 100;
+	for (int offset = 0; offset < tables.size(); offset += chunkSize)
+	{
+		QStringList parts;
+		for (const QString &table : tables.mid(offset, chunkSize))
+		{
+			parts.append(QStringLiteral("SELECT %1 AS table_name, COUNT(*) AS row_count FROM %2")
+			                 .arg(QuoteLiteral(table), QuoteIdentifier(table)));
+		}
+		QSqlQuery query(database);
+		if (!query.exec(parts.join(QStringLiteral(" UNION ALL "))))
+			return false;
+		while (query.next())
+			counts->insert(query.value(0).toString(), query.value(1).toInt());
+	}
+	return true;
+}
+
 bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QString *errorMessage)
 {
 	if (conversations == nullptr)
@@ -371,6 +394,8 @@ bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QStri
 		return false;
 	}
 	QList<JViewConversation> result;
+	QSet<QString> countedTables;
+	QStringList tables;
 	while (query.next())
 	{
 		if (isCancelled())
@@ -402,14 +427,21 @@ bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QStri
 			}
 		}
 		const QString messageTable = tableForTalker(talker);
-		if (!messageTable.isEmpty())
+		if (!messageTable.isEmpty() && !countedTables.contains(messageTable))
 		{
-			QSqlQuery countQuery(connection().database());
-			const QString countSql = QStringLiteral("SELECT COUNT(*) FROM ") + QuoteIdentifier(messageTable);
-			if (countQuery.exec(countSql) && countQuery.next())
-				conversation.messageCount = countQuery.value(0).toInt();
+			countedTables.insert(messageTable);
+			tables.append(messageTable);
 		}
 		result.push_back(conversation);
+	}
+	if (!tables.isEmpty())
+	{
+		QHash<QString, int> counts;
+		if (CountMessageRows(connection().database(), tables, &counts))
+		{
+			for (JViewConversation &conversation : result)
+				conversation.messageCount = counts.value(tableForTalker(conversation.talker), 0);
+		}
 	}
 	std::sort(result.begin(), result.end(), [this](const JViewConversation &left, const JViewConversation &right) {
 		const bool leftHasMessages = m_talkerToTable.contains(left.talker);
