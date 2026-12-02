@@ -55,6 +55,7 @@ private:
 	void applyStage(DecryptStage stage, StageSubType subType, int done, int total, const QString &message);
 	void finishEnvironmentRead(bool detected);
 	void finishStartDecrypt(bool started);
+	void refreshBusyState();
 
 	Microsoft::WRL::ComPtr<IJWeChatDBDecryptManager> m_manager;
 	QThread m_taskThread;

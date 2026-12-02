@@ -185,6 +185,17 @@ void JCoreClient::finishStartDecrypt(bool started)
 		JUNUOLOG_INFO("the core accepted the decrypt request");
 }
 
+void JCoreClient::refreshBusyState()
+{
+	if (!m_busy || !m_manager)
+		return;
+	if (m_manager->isRunning())
+		return;
+	JUNUOLOG_WARN("the core is idle but the client was still busy; resetting the busy state");
+	m_busy = false;
+	emit busyChanged();
+}
+
 void JCoreClient::cancelDecrypt()
 {
 	if (!m_manager)
@@ -269,7 +280,11 @@ bool JCoreClient::onCoreEvent(IJCoreEvent *event)
 		const QString message = errorEvent->message;
 		JUNUOLOG_ERROR("core error: code={}, stage={}, message='{}'", static_cast<int>(errorEvent->code), static_cast<int>(errorEvent->stage),
 		               message.toStdString());
-		QMetaObject::invokeMethod(this, [this, message]() { emit failed(message); }, Qt::QueuedConnection);
+		QMetaObject::invokeMethod(this, [this, message]()
+		{
+			emit failed(message);
+			refreshBusyState();
+		}, Qt::QueuedConnection);
 		break;
 	}
 	default:

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <QAtomicInt>
 
@@ -22,6 +22,7 @@ public:
 
 	STDMETHODIMP_(bool) startReadWeChatProcess() override;
 	STDMETHODIMP_(bool) startDecryptDataBase(const DecryptOptions &options) override;
+	STDMETHODIMP_(bool) isRunning() override;
 	STDMETHODIMP_(void) cancel() override;
 	STDMETHODIMP_(void) attachObserver(IJCoreObserver *observer) override;
 	STDMETHODIMP_(void) detachObserver(IJCoreObserver *observer) override;

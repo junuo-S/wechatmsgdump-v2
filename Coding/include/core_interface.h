@@ -41,6 +41,7 @@ interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a04")) IJWeChatDBDec
 {
 	virtual bool startReadWeChatProcess() = 0;
 	virtual bool startDecryptDataBase(const DecryptOptions &options) = 0;
+	virtual bool isRunning() = 0;
 	virtual void cancel() = 0;
 };
 

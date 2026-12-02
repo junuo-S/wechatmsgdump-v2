@@ -296,6 +296,11 @@ void JViewClient::resetConversation()
 	m_firstTime = 0;
 	m_firstLocalId = 0;
 	m_focusLocalId = 0;
+	if (m_loading)
+	{
+		m_loading = false;
+		emit loadingChanged();
+	}
 	emit messagesChanged();
 	emit conversationChanged();
 }

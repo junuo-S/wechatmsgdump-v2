@@ -60,6 +60,11 @@ STDMETHODIMP_(bool) JWeChatDBDecryptManager::startDecryptDataBase(const DecryptO
 	return started;
 }
 
+STDMETHODIMP_(bool) JWeChatDBDecryptManager::isRunning()
+{
+	return m_running.loadAcquire() != 0;
+}
+
 STDMETHODIMP_(void) JWeChatDBDecryptManager::cancel()
 {
 	JUNUOLOG_INFO("decrypt cancellation requested");
