@@ -335,6 +335,37 @@ TEST(WeChatDBDecryptorTest, StopsAllWorkBeforeDestruction)
 	decryptor->stop();
 }
 
+TEST(WeChatDBDecryptorTest, ReportsFinishedAfterStop)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-finish-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot));
+	const QByteArray key(32, 0x11);
+	QHash<QString, QByteArray> keys;
+	for (int index = 0; index < 6; ++index)
+	{
+		const QString relativePath = QStringLiteral("db%1.db").arg(index);
+		QFile file(dataRoot + QStringLiteral("/") + relativePath);
+		ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+		file.write(BuildEncryptedDatabase(key));
+		file.close();
+		keys.insert(relativePath, key.toHex());
+	}
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	QSemaphore finished(0);
+	QAtomicInt finishedCount(0);
+	decryptor->setCallbacks([](int, int, const QString &) {}, [](const QString &, const QString &) {},
+	                        [&finished, &finishedCount](int, int, const QStringList &) { finishedCount.ref(); finished.release(); });
+	ASSERT_TRUE(decryptor->start(dataRoot, outputRoot, std::make_shared<JTestKeyProvider>(keys)));
+	decryptor->stop();
+	EXPECT_TRUE(finished.tryAcquire(1, 10000));
+	QThread::msleep(100);
+	EXPECT_EQ(finishedCount.loadRelaxed(), 1);
+}
+
 TEST(WeChatDBDecryptorTest, DestroysWhileWorkIsRunning)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-drop-XXXXXX"));

@@ -16,6 +16,9 @@
 #   cmake -S cpp_hook_demo -B build-demo -A x64
 #   cmake --build build-demo --config Release
 #
+# 说明：本目录是独立的实验工程，刻意不接入 Coding/ 的主构建与 cmake 子模块，
+# 以便单独验证 hook 思路而不受产品代码约束；产品内的 hook 实现见 Coding/wechathook。
+#
 # 运行：
 #   build-demo\bin\Release\wechat_inject.exe <微信主进程PID> ^
 #       build-demo\bin\Release\wechat_keyhook.dll

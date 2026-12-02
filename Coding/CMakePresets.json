@@ -1,0 +1,60 @@
+{
+	"version": 6,
+	"cmakeMinimumRequired": {
+		"major": 3,
+		"minor": 22,
+		"patch": 0
+	},
+	"configurePresets": [
+		{
+			"name": "windows-x64",
+			"displayName": "Windows x64",
+			"description": "使用 vcpkg 与独立安装的 Qt 构建，依赖 VCPKG_ROOT 与 QT_ROOT 两个环境变量",
+			"generator": "Visual Studio 18 2026",
+			"architecture": "x64",
+			"binaryDir": "${sourceDir}/../build",
+			"cacheVariables": {
+				"CMAKE_TOOLCHAIN_FILE": {
+					"value": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+					"type": "FILEPATH"
+				},
+				"CMAKE_PREFIX_PATH": "$env{QT_ROOT}",
+				"VCPKG_TARGET_TRIPLET": "x64-windows"
+			}
+		}
+	],
+	"buildPresets": [
+		{
+			"name": "debug",
+			"displayName": "Debug",
+			"configurePreset": "windows-x64",
+			"configuration": "Debug"
+		},
+		{
+			"name": "release",
+			"displayName": "Release",
+			"configurePreset": "windows-x64",
+			"configuration": "Release"
+		}
+	],
+	"testPresets": [
+		{
+			"name": "debug",
+			"displayName": "Debug",
+			"configurePreset": "windows-x64",
+			"configuration": "Debug",
+			"output": {
+				"outputOnFailure": true
+			}
+		},
+		{
+			"name": "release",
+			"displayName": "Release",
+			"configurePreset": "windows-x64",
+			"configuration": "Release",
+			"output": {
+				"outputOnFailure": true
+			}
+		}
+	]
+}
