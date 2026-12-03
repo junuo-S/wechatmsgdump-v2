@@ -49,6 +49,11 @@ foreach ($relativeFile in $relativeFiles)
             {
                 continue
             }
+            # A commit hash inside a download URL (codeload tar.gz/<sha>) is not key material.
+            if ($line -match 'tar\.gz/[0-9a-fA-F]{32,40}')
+            {
+                continue
+            }
             $violations.Add("${relativeFile}:${lineNumber}: hex key material")
         }
         if (-not $isSynthetic)

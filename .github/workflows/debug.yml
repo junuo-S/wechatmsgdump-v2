@@ -1,0 +1,65 @@
+name: debug
+# 临时诊断工作流：把 CI 上的真实报错写回 ci-debug 分支，便于无 token 环境下读取。
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  debug:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.0'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          dir: C:\Qt
+          setup-python: false
+          aqtversion: '@https://codeload.github.com/miurahr/aqtinstall/tar.gz/4c759852b1108cc801d8e24979136b895b5155d4'
+
+      - name: vcpkg
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
+            git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+          }
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+
+      - name: configure
+        shell: pwsh
+        run: |
+          $log = "ci-configure.log"
+          "cmake: $(cmake --version | Select-Object -First 1)" | Out-File -Encoding utf8 $log
+          "QT_ROOT=$env:QT_ROOT" | Out-File -Append -Encoding utf8 $log
+          "QT_ROOT_DIR=$env:QT_ROOT_DIR" | Out-File -Append -Encoding utf8 $log
+          "VCPKG_ROOT=$env:VCPKG_ROOT" | Out-File -Append -Encoding utf8 $log
+          Get-ChildItem C:\Qt -Directory | Select-Object -ExpandProperty FullName | Out-File -Append -Encoding utf8 $log
+          Get-ChildItem "$env:QT_ROOT\lib\cmake" -Directory -ErrorAction SilentlyContinue | Select-Object -First 20 -ExpandProperty Name | Out-File -Append -Encoding utf8 $log
+          cmake -S Coding -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT" -DVCPKG_TARGET_TRIPLET=x64-windows *>> $log
+          "configure exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
+
+      - name: publish
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ci-configure.log)) { "no log" | Out-File -Encoding utf8 ci-configure.log }
+          Get-ChildItem "$env:VCPKG_ROOT\buildtrees" -Recurse -Filter "*dbg*.log" -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName | Out-File -Append -Encoding utf8 ci-configure.log
+          git config user.email "ci@example.invalid"
+          git config user.name "ci-debug"
+          git checkout -B ci-debug
+          git add -f ci-configure.log
+          git commit -m "debug: upload configure log" 2>&1 | Out-File -Append ci-configure.log
+          git push -f origin ci-debug
