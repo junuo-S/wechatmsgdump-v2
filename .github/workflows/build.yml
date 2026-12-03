@@ -44,23 +44,21 @@ jobs:
           setup-python: false
           aqtversion: '@https://codeload.github.com/miurahr/aqtinstall/tar.gz/4c759852b1108cc801d8e24979136b895b5155d4'
 
-      # windows-2022 镜像自带 C:\vcpkg，存在时只需 bootstrap，避免 clone 失败。
+      # vcpkg 需要 builtin-baseline 指向的提交，浅克隆缺少历史会导致 baseline 解析失败。
       - name: Install vcpkg
         shell: pwsh
         run: |
-          if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+          $root = "$env:VCPKG_ROOT"
+          if (-not (Test-Path "$root\.git")) {
+            git clone https://github.com/microsoft/vcpkg.git $root
           }
-          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
-
-      - name: Cache vcpkg packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            C:\vcpkg\installed
-            C:\vcpkg\packages
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('Coding/vcpkg.json') }}
-          restore-keys: vcpkg-${{ runner.os }}-
+          Push-Location $root
+          if ((git rev-parse --is-shallow-repository).Trim() -eq "true") {
+            git fetch --unshallow origin
+          }
+          Pop-Location
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Configure
         shell: pwsh

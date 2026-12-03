@@ -33,34 +33,39 @@ jobs:
           setup-python: false
           aqtversion: '@https://codeload.github.com/miurahr/aqtinstall/tar.gz/4c759852b1108cc801d8e24979136b895b5155d4'
 
-      - name: configure
+      - name: pipeline
         shell: pwsh
         run: |
-          $log = "ci-configure.log"
+          $log = "debug.log"
           Remove-Item $log -ErrorAction SilentlyContinue
           "cmake: $(cmake --version | Select-Object -First 1)" | Out-File -Encoding utf8 $log
-          "QT_ROOT=$env:QT_ROOT" | Out-File -Append -Encoding utf8 $log
-          "QT_ROOT_DIR=$env:QT_ROOT_DIR" | Out-File -Append -Encoding utf8 $log
-          "VCPKG_ROOT=$env:VCPKG_ROOT" | Out-File -Append -Encoding utf8 $log
-          Get-ChildItem C:\Qt -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName | Out-File -Append -Encoding utf8 $log
-          Get-ChildItem "$env:QT_ROOT\lib\cmake" -Directory -ErrorAction SilentlyContinue | Select-Object -First 20 -ExpandProperty Name | Out-File -Append -Encoding utf8 $log
-          if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT" *>> $log
-            "clone exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
+          "QT_ROOT=$env:QT_ROOT QT_ROOT_DIR=$env:QT_ROOT_DIR VCPKG_ROOT=$env:VCPKG_ROOT" | Out-File -Append -Encoding utf8 $log
+          $root = "$env:VCPKG_ROOT"
+          if (-not (Test-Path "$root\.git")) {
+            git clone https://github.com/microsoft/vcpkg.git $root *>> $log
           }
-          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics *>> $log
+          Push-Location $root
+          if ((git rev-parse --is-shallow-repository).Trim() -eq "true") {
+            git fetch --unshallow origin *>> $log
+          }
+          Pop-Location
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics *>> $log
           "bootstrap exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
-          cmake -S Coding -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT" -DVCPKG_TARGET_TRIPLET=x64-windows *>> $log
+          cmake -S Coding -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$root/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT" -DVCPKG_TARGET_TRIPLET=x64-windows *>> $log
           "configure exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
+          cmake --build build --config Debug --parallel *>> $log
+          "build exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
+          ctest --test-dir build -C Debug --output-on-failure *>> $log
+          "test exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
 
       - name: publish
         if: always()
         shell: pwsh
         run: |
-          if (-not (Test-Path ci-configure.log)) { "no log" | Out-File -Encoding utf8 ci-configure.log }
+          if (-not (Test-Path debug.log)) { "no log" | Out-File -Encoding utf8 debug.log }
           git config user.email "ci@example.invalid"
           git config user.name "ci-debug"
           git checkout -B ci-debug
-          git add -f ci-configure.log
-          git commit -m "debug: upload configure log"
+          git add -f debug.log
+          git commit -m "debug: upload pipeline log"
           git push -f origin ci-debug

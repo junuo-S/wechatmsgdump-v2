@@ -25,6 +25,16 @@ jobs:
           arch: win64_msvc2022_64
           setup-python: false
           aqtversion: '@https://codeload.github.com/miurahr/aqtinstall/tar.gz/4c759852b1108cc801d8e24979136b895b5155d4'
+      # 镜像自带的 vcpkg 可能是浅克隆，先补全历史，baseline 才能解析。
+      - name: vcpkg
+        shell: pwsh
+        run: |
+          $root = "$env:VCPKG_INSTALLATION_ROOT"
+          Push-Location $root
+          if ((git rev-parse --is-shallow-repository).Trim() -eq "true") {
+            git fetch --unshallow origin
+          }
+          Pop-Location
       - name: configure
         shell: pwsh
         run: cmake -S Coding -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
