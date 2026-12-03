@@ -120,7 +120,8 @@ TEST(JViewParserTest, ReadsV39Messages)
 	ASSERT_TRUE(manager->countMessages(QStringLiteral("alice"), &count, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(count, 6);
 	QList<JViewMessage> around;
-	ASSERT_TRUE(manager->loadMessagesAround(QStringLiteral("alice"), image->createTime, image->localId, 1, &around, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_TRUE(manager->loadMessagesAround(QStringLiteral("alice"), image->createTime, image->localId, 1, &around, &errorMessage))
+	    << errorMessage.toStdString();
 	EXPECT_NE(FindMessage(around, image->localId), nullptr);
 	manager->closeDatabase();
 }

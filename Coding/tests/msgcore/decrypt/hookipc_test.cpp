@@ -121,8 +121,10 @@ struct JPipePair
 
 bool OpenPipePair(JPipePair &pair)
 {
-	const std::wstring name = std::wstring(L"\\\\.\\pipe\\wechatmsgdump_ipc_") + std::to_wstring(GetCurrentProcessId()) + L"_" + std::to_wstring(GetTickCount64());
-	pair.server = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
+	const std::wstring name = std::wstring(L"\\\\.\\pipe\\wechatmsgdump_ipc_") + std::to_wstring(GetCurrentProcessId()) + L"_" +
+	                          std::to_wstring(GetTickCount64());
+	pair.server = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+	                               PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
 	if (pair.server == INVALID_HANDLE_VALUE)
 		return false;
 	pair.client = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);

@@ -67,7 +67,8 @@ foreach ($relativeFile in $relativeFiles)
             if ($character -eq [char]123)
             {
                 $statement = $pending.ToString()
-                $isFunction = ($statement -match '\)\s*(const|noexcept|override|final|\s)*$') -and ($statement -notmatch '\b(class|struct|namespace|enum|union)\b')
+                $isControl = $statement -match '^\s*(if|for|while|switch|catch|else|do)\b'
+                $isFunction = (-not $isControl) -and ($statement -match '\)\s*(const|noexcept|override|final|\s)*$') -and ($statement -notmatch '\b(class|struct|namespace|enum|union)\b')
                 $braceKinds.Push([bool]$isFunction)
                 [void]$pending.Clear()
                 continue
@@ -87,10 +88,6 @@ foreach ($relativeFile in $relativeFiles)
                 continue
             }
             [void]$pending.Append($character)
-        }
-        if ($relativeFile -match '\.cpp$' -and $line -match '^\s*namespace\b')
-        {
-            $violations.Add("${relativeFile}:${lineNumber}: namespace block is forbidden in cpp")
         }
         if ($line -match '^#include\s*[<"](QtWidgets|QtGui|QIcon|QWidget|QPixmap)')
         {

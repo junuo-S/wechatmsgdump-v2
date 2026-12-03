@@ -73,32 +73,27 @@ TEST(HookCaptureTest, KeepsPartiallyMatchedKeysWhenTheCaptureTimesOut)
 	WriteEncryptedDatabase(directory.filePath(QStringLiteral("first/msg.db")), matchedKey, 0x31);
 	WriteEncryptedDatabase(directory.filePath(QStringLiteral("second/msg.db")), TestKey(23), 0x32);
 	WriteEncryptedDatabase(directory.filePath(QStringLiteral("third/msg.db")), TestKey(37), 0x33);
-
 	JCaptureSettings settings;
 	settings.minMatched = 3;
 	settings.settleMs = 0;
 	JCaptureMonitor monitor(settings, directory.path(), 1000);
 	QString message;
 	ASSERT_TRUE(monitor.openJournal(nullptr, &message)) << message.toStdString();
-
 	const std::wstring journalName = QString::fromStdString(monitor.journalName()).toStdWString();
 	HANDLE mapping = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, journalName.c_str());
 	ASSERT_NE(mapping, nullptr);
 	auto *journal = static_cast<hookipc::KeyJournal *>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(hookipc::KeyJournal)));
 	ASSERT_NE(journal, nullptr);
 	hookipc::JournalAppend(journal, reinterpret_cast<const std::uint8_t *>(matchedKey.constData()));
-
 	CoreError code = CoreError::UnknownError;
 	QString captureError;
 	const bool complete = monitor.run(nullptr, std::function<bool()>(), std::function<void(int, int)>(), code, captureError);
 	UnmapViewOfFile(journal);
 	CloseHandle(mapping);
-
 	EXPECT_FALSE(complete);
 	EXPECT_EQ(code, CoreError::KeyUnavailable);
 	EXPECT_EQ(monitor.matchedCount(), 1);
 	EXPECT_TRUE(ShouldReturnPartial(code, monitor.matchedCount()));
-
 	const QHash<QString, QByteArray> keys = monitor.takeKeys();
 	EXPECT_EQ(keys.size(), 1);
 	EXPECT_EQ(keys.value(QStringLiteral("first/msg.db")), matchedKey);

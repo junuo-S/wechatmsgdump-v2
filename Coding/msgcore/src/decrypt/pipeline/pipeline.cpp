@@ -185,7 +185,8 @@ void JPipeline::startDecryptV3(std::uint64_t generation, const WeChatProcessInfo
 	startDecryptor(generation, OutputRootFor(environment.wxid), environment.dataPath, std::move(decryptor), provider, callbacks);
 }
 
-void JPipeline::startDecryptV4(std::uint64_t generation, const WeChatProcessInfo &environment, const DecryptOptions &options, const JPipelineCallbacks &callbacks)
+void JPipeline::startDecryptV4(std::uint64_t generation, const WeChatProcessInfo &environment, const DecryptOptions &options,
+                               const JPipelineCallbacks &callbacks)
 {
 	if (m_gate.cancelled(generation))
 	{

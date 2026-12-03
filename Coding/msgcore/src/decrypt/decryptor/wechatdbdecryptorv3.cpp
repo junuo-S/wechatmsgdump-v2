@@ -61,7 +61,8 @@ static bool VerifyFirstPage(const QByteArray &firstPage, const QByteArray &macKe
 	return hashMac.result().compare(firstPage.mid(firstPage.size() - 32, 20)) == 0;
 }
 
-static bool WriteDecryptedPage(QFile &output, junuo::qt::crypto::Aes256CbcDecryptor &decryptor, const uchar *page, int pageSize, QByteArray &plainText, bool firstPage)
+static bool WriteDecryptedPage(QFile &output, junuo::qt::crypto::Aes256CbcDecryptor &decryptor, const uchar *page, int pageSize,
+                               QByteArray &plainText, bool firstPage)
 {
 	const int cipherLength = pageSize - 48;
 	if (plainText.size() < cipherLength)

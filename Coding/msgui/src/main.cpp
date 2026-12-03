@@ -64,7 +64,8 @@ static int RunApplication(int argc, char **argv)
 			}
 		} logSessionGuard;
 		JUNUOLOG_INFO_M("msgui", "UI starting: pid={}, qt={}, executable={}, appData={}, log={}", QCoreApplication::applicationPid(), qVersion(),
-		                QCoreApplication::applicationFilePath(), QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), junuolog::CurrentFile());
+		                QCoreApplication::applicationFilePath(), QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation),
+		                junuolog::CurrentFile());
 		QQuickStyle::setStyle(QStringLiteral("Basic"));
 		QTranslator translator;
 		const QString translationDirectory = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../translation"));

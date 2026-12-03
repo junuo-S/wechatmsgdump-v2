@@ -21,6 +21,13 @@ jobs:
           submodules: recursive
           token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
 
+      # install-qt-action 内置的 aqtinstall 在 runner 自带的 Python 3.15 上会失败，
+      # 固定到 3.12 后安装流程稳定。
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -31,10 +38,13 @@ jobs:
           dir: C:\Qt
           cache: true
 
+      # windows-2022 镜像自带 C:\vcpkg，存在时只需 bootstrap，避免 clone 失败。
       - name: Install vcpkg
         shell: pwsh
         run: |
-          git clone --depth 1 https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+          if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+          }
           & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
 
       - name: Cache vcpkg packages

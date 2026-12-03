@@ -667,7 +667,6 @@ void JViewClient::requestAvatar(const QString &userName)
 			loaded = image.loadFromData(data);
 		if (!loaded || image.isNull())
 		{
-			// Allow a later delegate or conversation to retry this avatar.
 			QMetaObject::invokeMethod(this, [this, userName]() {
 				m_avatarRequested.remove(userName);
 			}, Qt::QueuedConnection);
@@ -675,8 +674,6 @@ void JViewClient::requestAvatar(const QString &userName)
 		}
 		JAvatarImageProvider::setImage(userName, image);
 		QMetaObject::invokeMethod(this, [this, userName]() {
-			// Coalesce bursts of avatar loads into one revision bump. Restarting
-			// the single-shot timer on every load could postpone it forever.
 			if (m_avatarTimer != nullptr && !m_avatarTimer->isActive())
 				m_avatarTimer->start();
 			emit avatarLoaded(userName);

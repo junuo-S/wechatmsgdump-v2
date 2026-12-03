@@ -63,7 +63,8 @@ void CreateSourceDatabase(const QString &path, const QList<QPair<int, QString>> 
 	             [&rows](QSqlDatabase &database)
 	             {
 		             QSqlQuery create(database);
-		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE message (id INTEGER PRIMARY KEY, talker TEXT NOT NULL, score REAL DEFAULT 0.5, payload BLOB)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral(
+		                 "CREATE TABLE message (id INTEGER PRIMARY KEY, talker TEXT NOT NULL, score REAL DEFAULT 0.5, payload BLOB)")));
 		             QSqlQuery insert(database);
 		             ASSERT_TRUE(insert.prepare(QStringLiteral("INSERT INTO message (id, talker) VALUES (?, ?)")));
 		             for (const QPair<int, QString> &row : rows)
@@ -85,12 +86,10 @@ TEST(MergerTest, KeepsColumnTypesAndEveryRow)
 	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
 	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}, {2, QStringLiteral("bob")}});
 	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}, {3, QStringLiteral("carol")}});
-
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, secondPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
 	EXPECT_EQ(report.mergedDatabases, 2);
 	EXPECT_EQ(report.failedTables, 0);
-
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
 	             {
@@ -121,17 +120,14 @@ TEST(MergerTest, KeepsColumnTypesAndEveryRow)
 		             EXPECT_EQ(talkerNotNull, 0);
 		             EXPECT_EQ(idType, QStringLiteral("INTEGER"));
 		             EXPECT_EQ(talkerType, QStringLiteral("TEXT"));
-
 		             QSqlQuery count(database);
 		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.message")));
 		             ASSERT_TRUE(count.next());
 		             EXPECT_EQ(count.value(0).toInt(), 4);
-
 		             QSqlQuery duplicates(database);
 		             ASSERT_TRUE(duplicates.exec(QStringLiteral("SELECT COUNT(*) FROM main.message WHERE id = 2")));
 		             ASSERT_TRUE(duplicates.next());
 		             EXPECT_EQ(duplicates.value(0).toInt(), 2);
-
 		             QSqlQuery score(database);
 		             ASSERT_TRUE(score.exec(QStringLiteral("SELECT score FROM main.message WHERE id = 1")));
 		             ASSERT_TRUE(score.next());
@@ -162,12 +158,10 @@ TEST(MergerTest, MergesTablesWhoseOwnConstraintsWouldRejectTheRows)
 		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO extra (tag) VALUES ('kept')")));
 		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO item (value) VALUES ('abc')")));
 	             });
-
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{strictPath, brokenPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
 	EXPECT_EQ(report.mergedDatabases, 2);
 	EXPECT_EQ(report.failedTables, 0);
-
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
 	             {
@@ -191,11 +185,9 @@ TEST(MergerTest, KeepsMergingAfterAFailedAttach)
 	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
 	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}});
 	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}});
-
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, brokenPath, secondPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
 	EXPECT_EQ(report.mergedDatabases, 2);
-
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
 	             {
@@ -224,7 +216,6 @@ TEST(MergerTest, ReportsProgressForEverySourceDatabase)
 	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
 	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}});
 	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}});
-
 	std::vector<std::pair<int, int>> steps;
 	JWeChatDBMerger::merge(QStringList{firstPath, secondPath}, mergedPath,
 	                       [&steps](int done, int total)
@@ -246,13 +237,10 @@ TEST(MergerTest, ReportsFailureWhenTheOutputFileCannotBeReplaced)
 	CreateSourceDatabase(sourcePath, {{1, QStringLiteral("alice")}});
 	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
 	CreateSourceDatabase(mergedPath, {{1, QStringLiteral("stale")}});
-
 	HANDLE holder = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(mergedPath).utf16()), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
 	                            FILE_ATTRIBUTE_NORMAL, nullptr);
 	ASSERT_NE(holder, INVALID_HANDLE_VALUE);
-
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{sourcePath}, mergedPath, {});
-
 	CloseHandle(holder);
 	EXPECT_FALSE(report.created);
 	EXPECT_EQ(report.mergedDatabases, 0);

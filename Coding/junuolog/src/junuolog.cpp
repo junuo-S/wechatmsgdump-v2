@@ -130,11 +130,9 @@ QString ProcessStem(const QString &configured)
 {
 	if (!configured.isEmpty())
 		return configured;
-
 	const QString path = ExecutablePath();
 	if (path.isEmpty())
 		return QStringLiteral("process");
-
 	const QString stem = QFileInfo(path).completeBaseName();
 	return stem.isEmpty() ? QStringLiteral("process") : stem;
 }
@@ -188,7 +186,6 @@ QString CreateLogFile(const QString &directory, const QString &stem, QString *er
 		filePath = directory + QLatin1Char('/') + baseName + QLatin1Char('_') + QString::number(index)
 		           + QStringLiteral(".txt");
 	}
-
 	QFile header(filePath);
 	if (!header.open(QIODevice::WriteOnly | QIODevice::Truncate))
 	{
@@ -248,10 +245,8 @@ JState &GetState()
 bool Init(const JOptions &options, QString *error)
 {
 	Shutdown();
-
 	if (options.directory.trimmed().isEmpty())
 		return ReportError(error, QStringLiteral("log directory is empty"));
-
 	QDir directory(options.directory);
 	if (!directory.exists() && !directory.mkpath(QStringLiteral(".")))
 	{
@@ -259,17 +254,14 @@ bool Init(const JOptions &options, QString *error)
 		    error,
 		    QStringLiteral("cannot create the log directory: %1").arg(QDir::toNativeSeparators(options.directory)));
 	}
-
 	const QString filePath = CreateLogFile(directory.absolutePath(),
 	                                       SanitizeFileName(ProcessStem(options.processName)),
 	                                       error);
 	if (filePath.isEmpty())
 		return false;
-
 	std::shared_ptr<spdlog::sinks::basic_file_sink_mt> sink = CreateSink(filePath, error);
 	if (!sink)
 		return false;
-
 	JState &state = GetState();
 	std::lock_guard<std::mutex> lock(state.mutex);
 	state.sink = std::move(sink);
@@ -345,7 +337,6 @@ bool ParseLevel(std::string_view text, Level *level)
 	std::string value(text);
 	for (char &character : value)
 		character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
-
 	Level parsed = Level::Info;
 	if (value == "trace")
 		parsed = Level::Trace;
@@ -422,7 +413,6 @@ void Write(Level level, const char *module, const char *file, const char *functi
 {
 	if (!IsLevelEnabled(level))
 		return;
-
 	JState &state = GetState();
 	std::shared_ptr<spdlog::logger> logger;
 	{
@@ -441,7 +431,6 @@ void Write(Level level, const char *module, const char *file, const char *functi
 			state.loggers.emplace(name, logger);
 		}
 	}
-
 	const char *sourceFile = (file != nullptr && file[0] != '\0') ? file : "";
 	const char *sourceFunction = (function != nullptr && function[0] != '\0') ? function : "";
 	std::string sanitized;

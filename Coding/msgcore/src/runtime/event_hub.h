@@ -12,7 +12,6 @@ class JEventHub final
 {
 public:
 	void attach(IJCoreObserver *observer);
-	// 等待在途回调结束后返回；在回调内部调用时立即返回，观察者生命周期由调用方保证。
 	void detach(IJCoreObserver *observer);
 	void notify(IJCoreEvent *event);
 

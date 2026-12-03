@@ -161,11 +161,9 @@ TEST_F(JunuologTest, CreatesFileWithExpectedNameAndHeader)
 	ASSERT_FALSE(path.isEmpty());
 	ASSERT_FALSE(fileName.isEmpty());
 	EXPECT_TRUE(QFileInfo::exists(path));
-
 	const std::string name = fileName.toStdString();
 	EXPECT_TRUE(std::regex_match(name, std::regex("^[0-9]{12}_junuolog_tests_[0-9]+(_[0-9]+)?\\.txt$"))) << name;
 	EXPECT_NE(name.find("_" + std::to_string(ProcessId())), std::string::npos) << name;
-
 	const std::vector<std::string> lines = SplitLines(ReadAll(path));
 	ASSERT_FALSE(lines.empty());
 	EXPECT_EQ(lines.front(), gs_header);
@@ -182,7 +180,6 @@ TEST_F(JunuologTest, WritesSevenColumnsForEveryLevel)
 	JUNUOLOG_DEBUG("debug message");
 	const QString path = junuolog::CurrentFile();
 	junuolog::Shutdown();
-
 	const std::vector<JRecord> records = ReadRecords(path);
 	ASSERT_EQ(records.size(), 5u);
 	EXPECT_EQ(records.at(0).level, "Info");
@@ -217,7 +214,6 @@ TEST_F(JunuologTest, FiltersByConfiguredAndRuntimeLevel)
 	JUNUOLOG_DEBUG("visible debug");
 	const QString path = junuolog::CurrentFile();
 	junuolog::Shutdown();
-
 	const std::vector<JRecord> records = ReadRecords(path);
 	ASSERT_EQ(records.size(), 3u);
 	EXPECT_EQ(records.at(0).data, "visible info");
@@ -232,12 +228,10 @@ TEST_F(JunuologTest, KeepsModulesAndSessionsSeparate)
 	JUNUOLOG_MODULE("module.first");
 	JUNUOLOG_INFO("first session");
 	junuolog::Shutdown();
-
 	ASSERT_TRUE(InitLogger());
 	const QString second = junuolog::CurrentFile();
 	JUNUOLOG_INFO_M("module.second", "second session");
 	junuolog::Shutdown();
-
 	ASSERT_NE(first, second);
 	const std::vector<JRecord> firstRecords = ReadRecords(first);
 	const std::vector<JRecord> secondRecords = ReadRecords(second);
@@ -256,7 +250,6 @@ TEST_F(JunuologTest, FormatsArgumentsAndUnicode)
 	JUNUOLOG_INFO("qstring={} inner={}", QStringLiteral("中文值"), QStringLiteral("路径"));
 	const QString path = junuolog::CurrentFile();
 	junuolog::Shutdown();
-
 	const std::vector<JRecord> records = ReadRecords(path);
 	ASSERT_EQ(records.size(), 2u);
 	EXPECT_EQ(records.at(0).data, "value=42 text=中文 tail={}");
@@ -286,7 +279,6 @@ TEST_F(JunuologTest, RecordsConcurrentThreadIds)
 	second.join();
 	const QString path = junuolog::CurrentFile();
 	junuolog::Shutdown();
-
 	const std::vector<JRecord> records = ReadRecords(path);
 	ASSERT_EQ(records.size(), 2u);
 	EXPECT_NE(records.at(0).tid, records.at(1).tid);
@@ -330,12 +322,10 @@ TEST_F(JunuologTest, ParsesLevelNames)
 	EXPECT_EQ(level, junuolog::Level::Critical);
 	EXPECT_TRUE(junuolog::ParseLevel("off", &level));
 	EXPECT_EQ(level, junuolog::Level::Off);
-
 	level = junuolog::Level::Info;
 	EXPECT_FALSE(junuolog::ParseLevel("verbose", &level));
 	EXPECT_FALSE(junuolog::ParseLevel("", &level));
 	EXPECT_EQ(level, junuolog::Level::Info);
-
 	EXPECT_STREQ(junuolog::LevelName(junuolog::Level::Warning), "Warning");
 	EXPECT_STREQ(junuolog::LevelName(junuolog::Level::Critical), "Critical");
 }

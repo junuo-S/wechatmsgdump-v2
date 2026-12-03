@@ -1,4 +1,4 @@
-﻿name: ci
+name: ci
 on:
   push:
   pull_request:
@@ -13,9 +13,14 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git submodule update --init --recursive
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.12.0'
+          arch: win64_msvc2022_64
       - name: configure
         shell: pwsh
         run: cmake -S Coding -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
