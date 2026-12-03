@@ -37,6 +37,9 @@ jobs:
           arch: win64_msvc2022_64
           dir: C:\Qt
           cache: true
+          # 动作默认会自装 Python >=3.14，而它内置的 aqtinstall 在 3.15 上失败；
+          # 关闭后沿用上一步固定的 3.12。
+          setup-python: false
 
       # windows-2022 镜像自带 C:\vcpkg，存在时只需 bootstrap，避免 clone 失败。
       - name: Install vcpkg
