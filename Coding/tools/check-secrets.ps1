@@ -6,7 +6,7 @@ $allowedHex = @(
     '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
     '000102030405060708090a0b0c0d0e0f',
     '53514c69746520666f726d6174203300',
-    '0e357dd3bae1549ad1ea0145f1362d057695dce0'
+    '19780d9cdf84d0944cf9a318666703b89ab6629c'
 )
 $syntheticFixtureFiles = @(
     'Coding/tests/msgcore/decrypt/reader_test.cpp',
