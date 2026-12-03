@@ -48,7 +48,14 @@ jobs:
           if ((git rev-parse --is-shallow-repository).Trim() -eq "true") {
             git fetch --unshallow origin *>> $log
           }
+          # 镜像自带的 vcpkg 可能是完整但过期的克隆，仍需更新引用与对象。
+          git fetch origin --tags --prune *>> $log
           Pop-Location
+          $baseline = (Get-Content "Coding/vcpkg.json" -Raw | ConvertFrom-Json).'builtin-baseline'
+          "baseline=$baseline" | Out-File -Append -Encoding utf8 $log
+          git -C $root log --oneline -1 *>> $log
+          git -C $root cat-file -e "$baseline^{commit}" 2>&1 | Out-File -Append -Encoding utf8 $log
+          "baseline present exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
           & "$root\bootstrap-vcpkg.bat" -disableMetrics *>> $log
           "bootstrap exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
           cmake -S Coding -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$root/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT" -DVCPKG_TARGET_TRIPLET=x64-windows *>> $log

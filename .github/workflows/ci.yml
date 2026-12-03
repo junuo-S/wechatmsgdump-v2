@@ -25,7 +25,7 @@ jobs:
           arch: win64_msvc2022_64
           setup-python: false
           aqtversion: '@https://codeload.github.com/miurahr/aqtinstall/tar.gz/4c759852b1108cc801d8e24979136b895b5155d4'
-      # 镜像自带的 vcpkg 可能是浅克隆，先补全历史，baseline 才能解析。
+      # 镜像自带的 vcpkg 可能是浅克隆或过期克隆，需要补全并更新后才能解析 baseline。
       - name: vcpkg
         shell: pwsh
         run: |
@@ -34,7 +34,19 @@ jobs:
           if ((git rev-parse --is-shallow-repository).Trim() -eq "true") {
             git fetch --unshallow origin
           }
+          git fetch origin --tags --prune
           Pop-Location
+          # 若仓库仍缺少 builtin-baseline 指向的提交，退回到临时目录重新完整克隆。
+          $baseline = (Get-Content "Coding/vcpkg.json" -Raw | ConvertFrom-Json).'builtin-baseline'
+          git -C $root cat-file -e "$baseline^{commit}" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            $fallback = Join-Path $env:RUNNER_TEMP "vcpkg"
+            Remove-Item -Recurse -Force $fallback -ErrorAction SilentlyContinue
+            git clone https://github.com/microsoft/vcpkg.git $fallback
+            "VCPKG_INSTALLATION_ROOT=$fallback" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            $root = $fallback
+          }
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
       - name: configure
         shell: pwsh
         run: cmake -S Coding -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"

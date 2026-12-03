@@ -56,7 +56,19 @@ jobs:
           if ((git rev-parse --is-shallow-repository).Trim() -eq "true") {
             git fetch --unshallow origin
           }
+          # 镜像自带的 vcpkg 可能是完整但过期的克隆，仍需更新引用与对象。
+          git fetch origin --tags --prune
           Pop-Location
+          # 若仓库仍缺少 builtin-baseline 指向的提交，退回到临时目录重新完整克隆。
+          $baseline = (Get-Content "Coding/vcpkg.json" -Raw | ConvertFrom-Json).'builtin-baseline'
+          git -C $root cat-file -e "$baseline^{commit}" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            $fallback = Join-Path $env:RUNNER_TEMP "vcpkg"
+            Remove-Item -Recurse -Force $fallback -ErrorAction SilentlyContinue
+            git clone https://github.com/microsoft/vcpkg.git $fallback
+            "VCPKG_ROOT=$fallback" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            $root = $fallback
+          }
           & "$root\bootstrap-vcpkg.bat" -disableMetrics
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
