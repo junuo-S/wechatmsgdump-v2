@@ -1,7 +1,7 @@
 {
   "name": "wechatmsgdump-v2",
   "version-string": "0.2.0",
-  "builtin-baseline": "0e357dd3bae1549ad1ea0145f1362d057695dce0",
+  "builtin-baseline": "19780d9cdf84d0944cf9a318666703b89ab6629c",
   "dependencies": [
     "gtest",
     "lz4",
