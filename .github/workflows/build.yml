@@ -21,13 +21,16 @@ jobs:
           submodules: recursive
           token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
 
-      # install-qt-action 内置的 aqtinstall 在 runner 自带的 Python 3.15 上会失败，
-      # 固定到 3.12 后安装流程稳定。
+      # install-qt-action 默认自装的 Python 与 aqtinstall 组合存在兼容问题，
+      # 这里先固定 Python 3.12，再显式指定 aqtinstall 版本。
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      # Qt 6.11 起官方仓库改为按架构分目录（qt6_6120/qt6_6120_msvc2022_64），
+      # 已发布的 aqtinstall 3.3.0 仍按旧路径查找，Install Qt 会失败；
+      # 这里固定到已修复该问题的 aqtinstall 提交。
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -37,9 +40,9 @@ jobs:
           arch: win64_msvc2022_64
           dir: C:\Qt
           cache: true
-          # 动作默认会自装 Python >=3.14，而它内置的 aqtinstall 在 3.15 上失败；
-          # 关闭后沿用上一步固定的 3.12。
+          # 动作默认会自装 Python >=3.14，关闭后沿用上一步固定的 3.12。
           setup-python: false
+          aqtversion: '@https://codeload.github.com/miurahr/aqtinstall/tar.gz/4c759852b1108cc801d8e24979136b895b5155d4'
 
       # windows-2022 镜像自带 C:\vcpkg，存在时只需 bootstrap，避免 clone 失败。
       - name: Install vcpkg
