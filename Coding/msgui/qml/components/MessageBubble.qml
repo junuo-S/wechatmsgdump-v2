@@ -39,7 +39,32 @@ Item {
         text: root.metaText()
     }
 
-    readonly property int contentWidth: Math.min(root.maxBubbleWidth - 24, Math.max(20, Math.max(bodyMetrics.advanceWidth, Math.max(descriptionMetrics.advanceWidth, metaMetrics.advanceWidth)) + 2))
+    TextMetrics {
+        id: quoteSenderMetrics
+        font.pixelSize: 11
+        font.weight: Font.DemiBold
+        text: hasText(root.content.quoteSender) ? root.content.quoteSender : ""
+    }
+
+    TextMetrics {
+        id: quoteTextMetrics
+        font.pixelSize: 12
+        text: hasText(root.content.quoteText) ? root.content.quoteText.replace(/\r?\n/g, " ") : ""
+    }
+
+    readonly property int maxContentWidth: root.maxBubbleWidth - 24
+
+    // The quote card is a block of its own: give it enough width for its longest
+    // line (capped by the bubble limit) so a short reply is not squeezed into a
+    // one-character column.
+    readonly property int quoteWidth: {
+        if (!hasText(root.content.quoteText))
+            return 0
+        var natural = Math.max(Math.min(quoteSenderMetrics.advanceWidth, 220), quoteTextMetrics.advanceWidth)
+        return Math.min(root.maxContentWidth, Math.max(148, natural + 36))
+    }
+
+    readonly property int contentWidth: Math.min(root.maxContentWidth, Math.max(20, Math.max(bodyMetrics.advanceWidth, Math.max(descriptionMetrics.advanceWidth, metaMetrics.advanceWidth)) + 2, root.quoteWidth))
 
     function hasText(value) {
         return value !== undefined && value !== null && value.length > 0
@@ -238,32 +263,52 @@ Item {
                         }
 
                         Rectangle {
+                            id: quoteCard
                             visible: hasText(root.content.quoteText)
                             width: parent.width
-                            height: quoteColumn.implicitHeight + 12
-                            radius: 8
-                            color: "#F7F1F6"
+                            height: Math.max(quoteColumn.implicitHeight + 16, 38)
+                            radius: 10
+                            color: root.isSelf ? "#FFF8FC" : "#F9F4FB"
+                            border.width: 1
+                            border.color: root.isSelf ? "#F8D6E6" : "#EEE2F4"
+
+                            Rectangle {
+                                width: 3
+                                radius: 1.5
+                                color: root.isSelf ? "#E78CB3" : "#B79BD3"
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                anchors.topMargin: 8
+                                anchors.bottomMargin: 8
+                            }
 
                             Column {
                                 id: quoteColumn
-                                x: 8
-                                y: 6
-                                width: parent.width - 16
-                                spacing: 2
+                                x: 14
+                                y: 8
+                                width: parent.width - 26
+                                spacing: 3
 
                                 Text {
                                     text: hasText(root.content.quoteSender) ? root.content.quoteSender : ""
-                                    color: "#A593AE"
+                                    width: parent.width
+                                    color: root.isSelf ? "#B25E86" : "#8F6BA5"
                                     font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
                                     visible: text.length > 0
                                 }
 
                                 Text {
                                     text: root.content.quoteText
                                     width: parent.width
-                                    color: "#8B7A95"
+                                    color: "#6E5879"
                                     font.pixelSize: 12
-                                    wrapMode: Text.Wrap
+                                    lineHeight: 1.3
+                                    lineHeightMode: Text.ProportionalHeight
+                                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                     maximumLineCount: 3
                                     elide: Text.ElideRight
                                 }
