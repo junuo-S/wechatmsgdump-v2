@@ -25,16 +25,16 @@ Item {
 
     function kindLabel(kind) {
         if (kind === 2)
-            return qsTr("群聊")
+            return qsTr("Group Chats")
         if (kind === 3)
-            return qsTr("公众号")
+            return qsTr("Official Accounts")
         if (kind === 4)
-            return qsTr("企业")
+            return qsTr("Enterprise")
         if (kind === 5)
-            return qsTr("系统")
+            return qsTr("System")
         if (kind === 1)
-            return qsTr("好友")
-        return qsTr("会话")
+            return qsTr("Friends")
+        return qsTr("Conversations")
     }
 
     function buildConversations(source, currentFilter, needle) {
@@ -340,7 +340,7 @@ Item {
                     Layout.fillWidth: true
 
                     Text {
-                        text: page.mode === "conversations" ? qsTr("会话") : qsTr("联系人")
+                        text: page.mode === "conversations" ? qsTr("Conversations") : qsTr("Contacts")
                         color: "#4B3B57"
                         font.pixelSize: 15
                         font.bold: true
@@ -357,7 +357,7 @@ Item {
                 TextField {
                     id: listFilter
                     Layout.fillWidth: true
-                    placeholderText: page.mode === "conversations" ? qsTr("筛选会话，回车搜索全部聊天") : qsTr("筛选联系人")
+                    placeholderText: page.mode === "conversations" ? qsTr("Filter conversations, press Enter to search all chats") : qsTr("Filter contacts")
                     color: "#5A4A66"
                     font.pixelSize: 12
                     selectByMouse: true
@@ -394,9 +394,9 @@ Item {
 
                     Repeater {
                         model: [
-                            { key: "all", label: qsTr("全部") },
-                            { key: "group", label: qsTr("群聊") },
-                            { key: "official", label: qsTr("公众号") }
+                            { key: "all", label: qsTr("All") },
+                            { key: "group", label: qsTr("Group Chats") },
+                            { key: "official", label: qsTr("Official Accounts") }
                         ]
 
                         delegate: Rectangle {
@@ -432,15 +432,15 @@ Item {
                     spacing: 6
 
                     Text {
-                        text: qsTr("排序")
+                        text: qsTr("Sort")
                         color: "#C0B2C9"
                         font.pixelSize: 10
                     }
 
                     Repeater {
                         model: [
-                            { key: "time", label: qsTr("时间") },
-                            { key: "count", label: qsTr("条数") }
+                            { key: "time", label: qsTr("Time") },
+                            { key: "count", label: qsTr("Count") }
                         ]
 
                         delegate: Rectangle {
@@ -582,7 +582,7 @@ Item {
                             anchors.rightMargin: 10
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 10
-                            text: modelData.messageCount > 0 ? qsTr("%1 条").arg(modelData.messageCount) : ""
+                            text: modelData.messageCount > 0 ? qsTr("%1 messages").arg(modelData.messageCount) : ""
                             color: "#BDAEC6"
                             font.pixelSize: 10
                         }
@@ -640,7 +640,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.remark.length > 0 ? qsTr("备注：%1").arg(modelData.remark) : modelData.userName
+                                    text: modelData.remark.length > 0 ? qsTr("Remark: %1").arg(modelData.remark) : modelData.userName
                                     color: "#B0A0B9"
                                     font.pixelSize: 10
                                     elide: Text.ElideRight
@@ -697,7 +697,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: page.hasSelection ? page.view.currentTitle : (page.view !== null && page.view.state === "opening" ? qsTr("正在打开数据库…") : (page.view !== null && page.view.state === "error" ? qsTr("无法打开数据库") : ""))
+                                text: page.hasSelection ? page.view.currentTitle : (page.view !== null && page.view.state === "opening" ? qsTr("Opening database…") : (page.view !== null && page.view.state === "error" ? qsTr("Unable to open database") : ""))
                                 color: "#4B3B57"
                                 font.pixelSize: 15
                                 font.bold: true
@@ -706,7 +706,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: page.hasSelection ? qsTr("%1 · %2 条消息").arg(page.kindLabel(page.view.currentKind)).arg(page.view.messageCount) : ""
+                                text: page.hasSelection ? qsTr("%1 · %2 messages").arg(page.kindLabel(page.view.currentKind)).arg(page.view.messageCount) : ""
                                 color: "#B0A0B9"
                                 font.pixelSize: 10
                             }
@@ -718,7 +718,7 @@ Item {
                             implicitHeight: 30
                             fontSize: 11
                             primary: false
-                            label: page.searchOpen || page.searchResultsOpen ? qsTr("收起") : qsTr("搜索")
+                            label: page.searchOpen || page.searchResultsOpen ? qsTr("Collapse") : qsTr("Search")
                             onClicked: {
                                 if (page.searchOpen || page.searchResultsOpen) {
                                     page.closeSearch()
@@ -737,7 +737,7 @@ Item {
                             implicitHeight: 30
                             fontSize: 11
                             primary: false
-                            label: page.detailOpen ? qsTr("收起详情") : qsTr("详情")
+                            label: page.detailOpen ? qsTr("Hide Details") : qsTr("Details")
                             onClicked: {
                                 page.detailOpen = !page.detailOpen
                                 if (page.detailOpen && page.view.currentKind === 2)
@@ -762,7 +762,7 @@ Item {
                         TextField {
                             id: searchField
                             Layout.fillWidth: true
-                            placeholderText: qsTr("搜索聊天记录")
+                            placeholderText: qsTr("Search chat history")
                             color: "#5A4A66"
                             font.pixelSize: 12
                             leftPadding: 10
@@ -785,7 +785,7 @@ Item {
                             implicitWidth: 72
                             implicitHeight: 30
                             fontSize: 11
-                            label: qsTr("搜索")
+                            label: qsTr("Search")
                             enabled: searchField.text.length > 0
                             onClicked: {
                                 page.searchKeyword = searchField.text
@@ -847,7 +847,7 @@ Item {
                         anchors.centerIn: parent
                         z: 1
                         visible: page.view !== null && !page.view.loading && page.view.messageCount === 0
-                        text: qsTr("这个会话没有可显示的消息")
+                        text: qsTr("No messages to show in this conversation")
                         color: "#B9A9C2"
                         font.pixelSize: 12
                     }
@@ -873,7 +873,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: page.view.searching ? qsTr("正在搜索…") : qsTr("搜索结果 · %1 条 · %2").arg(page.view.searchResults.length).arg(page.searchScopeAll ? qsTr("全部聊天记录") : qsTr("当前聊天"))
+                                    text: page.view.searching ? qsTr("Searching…") : qsTr("Results · %1 · %2").arg(page.view.searchResults.length).arg(page.searchScopeAll ? qsTr("All chats") : qsTr("Current chat"))
                                     color: "#4B3B57"
                                     font.pixelSize: 13
                                     font.bold: true
@@ -884,7 +884,7 @@ Item {
                                     implicitHeight: 28
                                     fontSize: 11
                                     primary: false
-                                    label: qsTr("关闭")
+                                    label: qsTr("Close")
                                     onClicked: page.closeSearch()
                                 }
                             }
@@ -907,7 +907,7 @@ Item {
                                 Layout.fillHeight: true
                                 verticalAlignment: Text.AlignVCenter
                                 visible: !page.view.searching && page.view.searchResults.length === 0
-                                text: qsTr("没有找到匹配的消息，换个关键词试试")
+                                text: qsTr("No matching messages. Try another keyword.")
                                 color: "#A593AE"
                                 font.pixelSize: 12
                                 horizontalAlignment: Text.AlignHCenter
@@ -989,7 +989,7 @@ Item {
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("正在打开数据库…")
+                            text: qsTr("Opening database…")
                             color: "#8B7A95"
                             font.pixelSize: 12
                         }
@@ -1020,7 +1020,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
-                            text: qsTr("无法打开这个数据库")
+                            text: qsTr("Unable to open this database")
                             color: "#5A4A66"
                             font.pixelSize: 13
                             font.bold: true
@@ -1040,7 +1040,7 @@ Item {
                             implicitWidth: 126
                             implicitHeight: 34
                             fontSize: 12
-                            label: qsTr("返回解密页")
+                            label: qsTr("Back to Decrypt")
                             onClicked: page.back()
                         }
                     }
@@ -1074,7 +1074,7 @@ Item {
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: page.view !== null && page.view.conversations.length === 0 ? qsTr("这个数据库里没有可展示的会话") : qsTr("从左侧选择一个会话，即可查看聊天记录")
+                            text: page.view !== null && page.view.conversations.length === 0 ? qsTr("No conversations to display in this database") : qsTr("Select a conversation on the left to view its messages")
                             color: "#B0A0B9"
                             font.pixelSize: 12
                         }
@@ -1096,7 +1096,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("会话信息")
+                    text: qsTr("Conversation Info")
                     color: "#4B3B57"
                     font.pixelSize: 14
                     font.bold: true
@@ -1149,7 +1149,7 @@ Item {
                         spacing: 4
 
                         Text {
-                            text: qsTr("会话标识")
+                            text: qsTr("Conversation ID")
                             color: "#B0A0B9"
                             font.pixelSize: 10
                         }
@@ -1163,7 +1163,7 @@ Item {
                         }
 
                         Text {
-                            text: qsTr("点击复制")
+                            text: qsTr("Click to copy")
                             color: "#C9A9D8"
                             font.pixelSize: 10
                             MouseArea {
@@ -1189,7 +1189,7 @@ Item {
                         spacing: 4
 
                         Text {
-                            text: qsTr("数据库")
+                            text: qsTr("Database")
                             color: "#B0A0B9"
                             font.pixelSize: 10
                         }
@@ -1211,7 +1211,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: page.view.selfName.length > 0 ? qsTr("本人：%1").arg(page.view.selfName) : ""
+                            text: page.view.selfName.length > 0 ? qsTr("Me: %1").arg(page.view.selfName) : ""
                             color: "#A593AE"
                             font.pixelSize: 10
                         }
@@ -1221,7 +1221,7 @@ Item {
                 Text {
                     visible: page.view.currentKind === 2
                     Layout.fillWidth: true
-                    text: qsTr("群成员（%1）").arg(page.view.members.length)
+                    text: qsTr("Members (%1)").arg(page.view.members.length)
                     color: "#4B3B57"
                     font.pixelSize: 12
                     font.bold: true

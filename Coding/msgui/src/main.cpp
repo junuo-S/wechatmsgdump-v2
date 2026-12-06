@@ -68,10 +68,26 @@ static int RunApplication(int argc, char **argv)
 		                junuolog::CurrentFile());
 		QQuickStyle::setStyle(QStringLiteral("Basic"));
 		QTranslator translator;
-		const QString translationDirectory = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../translation"));
-		const bool translated = translator.load(QLocale(), QStringLiteral("msgui"), QStringLiteral("_"), translationDirectory);
-		const bool fallbackTranslated = translated || translator.load(QDir(translationDirectory).absoluteFilePath(QStringLiteral("msgui_zh_CN.qm")));
-		if (fallbackTranslated)
+		const QDir applicationDirectory(QCoreApplication::applicationDirPath());
+		const QStringList translationDirectories = {
+			applicationDirectory.absoluteFilePath(QStringLiteral("translation")),
+			applicationDirectory.absoluteFilePath(QStringLiteral("../translation"))};
+		bool translated = false;
+		for (const QString &translationDirectory : translationDirectories)
+		{
+			if (translator.load(QLocale(), QStringLiteral("msgui"), QStringLiteral("_"), translationDirectory))
+			{
+				translated = true;
+				break;
+			}
+		}
+		for (const QString &translationDirectory : translationDirectories)
+		{
+			if (translated)
+				break;
+			translated = translator.load(QDir(translationDirectory).absoluteFilePath(QStringLiteral("msgui_zh_CN.qm")));
+		}
+		if (translated)
 			application.installTranslator(&translator);
 		qmlRegisterType<JCoreClient>("WeChatMsgDump", 1, 0, "CoreClient");
 		qmlRegisterType<JViewClient>("WeChatMsgDump", 1, 0, "ViewClient");

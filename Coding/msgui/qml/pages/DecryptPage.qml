@@ -38,7 +38,7 @@ Item {
 
         function onSucceeded(outputPath, done, total) {
             page.resultSuccess = true
-            page.resultMessage = qsTr("解密完成：%1 / %2").arg(done).arg(total)
+            page.resultMessage = qsTr("Decryption complete: %1 / %2").arg(done).arg(total)
             page.resultPath = outputPath
             page.resultVisible = true
             if (page.view)
@@ -55,8 +55,8 @@ Item {
 
     FileDialog {
         id: databaseDialog
-        title: qsTr("选择已合并的微信数据库")
-        nameFilters: [qsTr("微信数据库 (*.db)"), qsTr("所有文件 (*)")]
+        title: qsTr("Select merged WeChat database")
+        nameFilters: [qsTr("WeChat databases (*.db)"), qsTr("All files (*)")]
         onAccepted: page.openViewer(databaseDialog.selectedFile)
     }
 
@@ -112,7 +112,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("微信聊天记录工具")
+                        text: qsTr("WeChat Chat History Viewer")
                         color: "#43344F"
                         font.pixelSize: 21
                         font.bold: true
@@ -121,7 +121,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("读取本机微信账号，解密并合并为可查阅的记录")
+                        text: qsTr("Read local WeChat accounts, decrypt and merge into viewable records")
                         color: "#A593AE"
                         font.pixelSize: 12
                         elide: Text.ElideRight
@@ -131,7 +131,7 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignTop | Qt.AlignRight
                     Layout.topMargin: 5
-                    text: page.core.version.length > 0 ? qsTr("版本 %1").arg(page.core.version) : ""
+                    text: page.core.version.length > 0 ? qsTr("Version %1").arg(page.core.version) : ""
                     color: "#C4B6CC"
                     font.pixelSize: 10
                 }
@@ -165,14 +165,14 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("当前环境")
+                            text: qsTr("Current Environment")
                             color: "#43344F"
                             font.pixelSize: 13
                             font.bold: true
                         }
 
                         Text {
-                            text: page.core.busy ? qsTr("读取中…") : qsTr("刷新")
+                            text: page.core.busy ? qsTr("Reading…") : qsTr("Refresh")
                             color: page.core.busy ? "#C8BBD0" : "#C86496"
                             font.pixelSize: 11
 
@@ -198,16 +198,16 @@ Item {
                         columnSpacing: 12
                         rowSpacing: 8
 
-                        Text { text: qsTr("微信版本"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                        Text { text: qsTr("WeChat Version"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
                         Text { text: page.core.versionText.length > 0 ? page.core.versionText : "—"; color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
 
-                        Text { text: qsTr("账号"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
-                        Text { text: page.core.wxid.length > 0 ? page.core.wxid : qsTr("未登录"); color: page.core.wxid.length > 0 ? "#5A4A66" : "#B0A0B9"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Text { text: qsTr("Account"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                        Text { text: page.core.wxid.length > 0 ? page.core.wxid : qsTr("Not signed in"); color: page.core.wxid.length > 0 ? "#5A4A66" : "#B0A0B9"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
 
-                        Text { text: qsTr("数据目录"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                        Text { text: qsTr("Data Directory"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
                         Text { text: page.core.dataPath.length > 0 ? page.core.dataPath : "—"; color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideMiddle }
 
-                        Text { text: qsTr("安装路径"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                        Text { text: qsTr("Install Path"); color: "#A593AE"; font.pixelSize: 11; Layout.preferredWidth: 64 }
                         Text { text: page.core.installPath.length > 0 ? page.core.installPath : "—"; color: "#5A4A66"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideMiddle }
                     }
                 }
@@ -251,7 +251,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("查阅已有记录")
+                            text: qsTr("Browse Existing Records")
                             color: "#43344F"
                             font.pixelSize: 13
                             font.bold: true
@@ -265,7 +265,7 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: page.probing ? qsTr("检测中") : (page.detected ? qsTr("已就绪") : qsTr("未检测"))
+                                text: page.probing ? qsTr("Checking") : (page.detected ? qsTr("Ready") : qsTr("Not Detected"))
                                 color: page.detected ? "#C86496" : "#A79BAF"
                                 font.pixelSize: 10
                             }
@@ -301,7 +301,7 @@ Item {
                     Text {
                         visible: page.detected && page.view !== null && page.view.detectedSource.length > 0
                         Layout.fillWidth: true
-                        text: page.view !== null ? qsTr("来源 · %1").arg(page.view.detectedSource) : ""
+                        text: page.view !== null ? qsTr("Source · %1").arg(page.view.detectedSource) : ""
                         color: "#B9A9C2"
                         font.pixelSize: 10
                     }
@@ -309,7 +309,7 @@ Item {
                     Text {
                         visible: !page.detected && !page.probing && page.viewError.length === 0
                         Layout.fillWidth: true
-                        text: qsTr("还没有解密结果，先执行解密，或手动选择数据库文件")
+                        text: qsTr("No decryption result yet. Decrypt first or select a database file manually.")
                         color: "#A593AE"
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
@@ -318,7 +318,7 @@ Item {
                     Text {
                         visible: page.probing
                         Layout.fillWidth: true
-                        text: qsTr("正在检查已解密的数据库…")
+                        text: qsTr("Checking decrypted databases…")
                         color: "#A593AE"
                         font.pixelSize: 11
                     }
@@ -342,7 +342,7 @@ Item {
                             implicitWidth: 126
                             implicitHeight: 36
                             fontSize: 12
-                            label: qsTr("开始查阅")
+                            label: qsTr("Start Browsing")
                             onClicked: page.openViewer(page.detectedPath)
                         }
 
@@ -351,12 +351,12 @@ Item {
                             implicitHeight: 36
                             fontSize: 12
                             primary: !page.detected
-                            label: page.detected ? qsTr("更换数据库") : qsTr("选择数据库文件")
+                            label: page.detected ? qsTr("Change Database") : qsTr("Select Database File")
                             onClicked: databaseDialog.open()
                         }
 
                         Text {
-                            text: qsTr("重新检测")
+                            text: qsTr("Detect Again")
                             color: page.probing ? "#C8BBD0" : "#A593AE"
                             font.pixelSize: 11
 
@@ -410,7 +410,7 @@ Item {
                             }
 
                             Text {
-                                text: qsTr("解密数据")
+                                text: qsTr("Decrypted Data")
                                 color: "#43344F"
                                 font.pixelSize: 13
                                 font.bold: true
@@ -419,7 +419,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("从运行中的微信读取密钥，解密并合并成可查阅的数据库。")
+                            text: qsTr("Read the key from running WeChat, then decrypt and merge into a viewable database.")
                             color: "#A593AE"
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
@@ -494,7 +494,7 @@ Item {
                             implicitWidth: 152
                             implicitHeight: 42
                             fontSize: 12
-                            label: page.hasResult ? qsTr("重新解密") : qsTr("开始解密")
+                            label: page.hasResult ? qsTr("Decrypt Again") : qsTr("Start Decryption")
                             onClicked: page.startDecryptFlow()
                         }
 
@@ -504,14 +504,14 @@ Item {
                             implicitHeight: 42
                             fontSize: 12
                             primary: false
-                            label: qsTr("取消解密")
+                            label: qsTr("Cancel Decryption")
                             onClicked: page.core.cancelDecrypt()
                         }
 
                         Text {
                             visible: !page.core.busy && !page.hasResult
                             Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("需保持微信登录")
+                            text: qsTr("Keep WeChat signed in")
                             color: "#C4B6CC"
                             font.pixelSize: 9
                         }

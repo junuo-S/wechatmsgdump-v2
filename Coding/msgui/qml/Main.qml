@@ -13,7 +13,7 @@ ApplicationWindow {
     minimumWidth: 700
     minimumHeight: 600
     visible: true
-    title: qsTr("微信聊天记录工具")
+    title: qsTr("WeChat Chat History Viewer")
     color: "transparent"
     flags: Qt.Window | Qt.FramelessWindowHint
 

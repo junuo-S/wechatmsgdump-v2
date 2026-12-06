@@ -329,7 +329,7 @@ Item {
 
         MenuItem {
             id: copySelectionItem
-            text: qsTr("复制选中")
+            text: qsTr("Copy Selection")
             enabled: bodyEdit.selectedText.length > 0
             implicitHeight: 30
             contentItem: Text {
@@ -347,7 +347,7 @@ Item {
 
         MenuItem {
             id: copyMessageItem
-            text: qsTr("复制消息")
+            text: qsTr("Copy Message")
             implicitHeight: 30
             contentItem: Text {
                 text: copyMessageItem.text
@@ -364,7 +364,7 @@ Item {
 
         MenuItem {
             id: selectAllItem
-            text: qsTr("全选")
+            text: qsTr("Select All")
             implicitHeight: 30
             contentItem: Text {
                 text: selectAllItem.text
