@@ -225,21 +225,24 @@ cd wechatmsgdump-v2
 $env:VCPKG_ROOT = "C:\vcpkg"                              # vcpkg 根目录
 $env:QT_ROOT    = "C:\Qt\6.12.0\msvc2022_64"              # Qt 根目录
 
-cd Coding
-cmake --preset windows-x64                                # vcpkg 会按 vcpkg.json 自动装依赖
-cmake --build ..\build --config Debug --parallel
-ctest --test-dir ..\build -C Debug --output-on-failure
+cmake -S Coding --preset debug                            # 配置到 build-debug（vcpkg 按 vcpkg.json 自动装依赖）
+cmake --build --preset debug --parallel
+ctest --preset debug
+
+cmake -S Coding --preset release                          # 配置到 build-release
+cmake --build --preset release --parallel
 ```
 
-若用 VS 2022 自带生成器，可手动配置：
+若用其它生成器，可手动配置：
 
 ```powershell
-cmake -S Coding -B build -G "Visual Studio 17 2022" -A x64 `
+cmake -S Coding -B build-debug -G "Visual Studio 17 2022" -A x64 `
+  -DCMAKE_BUILD_TYPE=Debug `
   -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
   -DCMAKE_PREFIX_PATH="$env:QT_ROOT" -DVCPKG_TARGET_TRIPLET=x64-windows
 ```
 
-**产物**：全部输出到 `build/output/bin` —— `wechatmsgdump.exe`、`msgcore.dll`、`msgui.dll`、`wechathook.dll`、`junuolog.dll`、Qt `sqldrivers/qsqlite.dll`；翻译文件在 `build/output/translation`。
+**产物**：Debug 输出到 `build-debug/output/bin`，Release 输出到 `build-release/output/bin` —— `wechatmsgdump.exe`、`msgcore.dll`、`msgui.dll`、`wechathook.dll`、`junuolog.dll`、Qt `sqldrivers/qsqlite.dll`；翻译文件在同目录的 `translation`。
 
 **运行**：程序清单要求管理员权限。3.x 需保持微信登录；4.x 请让微信停在登录窗口时开始解密，并在抓取过程中完成登录——密钥只在开库瞬间出现。
 

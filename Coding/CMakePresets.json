@@ -7,13 +7,31 @@
 	},
 	"configurePresets": [
 		{
-			"name": "windows-x64",
-			"displayName": "Windows x64",
-			"description": "使用 vcpkg 与独立安装的 Qt 构建，依赖 VCPKG_ROOT 与 QT_ROOT 两个环境变量",
+			"name": "windows-x64-debug",
+			"displayName": "Windows x64 Debug",
+			"description": "Debug 构建到 build-debug；使用 vcpkg 与独立安装的 Qt，依赖 VCPKG_ROOT 与 QT_ROOT 两个环境变量",
 			"generator": "Visual Studio 18 2026",
 			"architecture": "x64",
-			"binaryDir": "${sourceDir}/../build",
+			"binaryDir": "${sourceDir}/../build-debug",
 			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Debug",
+				"CMAKE_TOOLCHAIN_FILE": {
+					"value": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+					"type": "FILEPATH"
+				},
+				"CMAKE_PREFIX_PATH": "$env{QT_ROOT}",
+				"VCPKG_TARGET_TRIPLET": "x64-windows"
+			}
+		},
+		{
+			"name": "windows-x64-release",
+			"displayName": "Windows x64 Release",
+			"description": "Release 构建到 build-release；使用 vcpkg 与独立安装的 Qt，依赖 VCPKG_ROOT 与 QT_ROOT 两个环境变量",
+			"generator": "Visual Studio 18 2026",
+			"architecture": "x64",
+			"binaryDir": "${sourceDir}/../build-release",
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Release",
 				"CMAKE_TOOLCHAIN_FILE": {
 					"value": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
 					"type": "FILEPATH"
@@ -27,13 +45,13 @@
 		{
 			"name": "debug",
 			"displayName": "Debug",
-			"configurePreset": "windows-x64",
+			"configurePreset": "windows-x64-debug",
 			"configuration": "Debug"
 		},
 		{
 			"name": "release",
 			"displayName": "Release",
-			"configurePreset": "windows-x64",
+			"configurePreset": "windows-x64-release",
 			"configuration": "Release"
 		}
 	],
@@ -41,7 +59,7 @@
 		{
 			"name": "debug",
 			"displayName": "Debug",
-			"configurePreset": "windows-x64",
+			"configurePreset": "windows-x64-debug",
 			"configuration": "Debug",
 			"output": {
 				"outputOnFailure": true
@@ -50,7 +68,7 @@
 		{
 			"name": "release",
 			"displayName": "Release",
-			"configurePreset": "windows-x64",
+			"configurePreset": "windows-x64-release",
 			"configuration": "Release",
 			"output": {
 				"outputOnFailure": true

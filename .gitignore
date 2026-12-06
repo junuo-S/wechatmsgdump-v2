@@ -1,5 +1,7 @@
 /build/
 /build-demo/
+/build-debug/
+/build-release/
 /keys/
 /decrypted/
 __pycache__/
