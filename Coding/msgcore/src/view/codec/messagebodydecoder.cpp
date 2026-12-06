@@ -31,7 +31,6 @@ static QString StripSenderPrefix(const QString &text, const QString &senderUserN
 {
 	if (text.isEmpty())
 		return text;
-	// 群聊正文常以 "<发送者账号>:\n" 开头，账号可能是 wxid_ 也可能是自定义微信号。
 	if (!senderUserName.isEmpty() && text.startsWith(senderUserName, Qt::CaseInsensitive))
 	{
 		const int senderColon = text.indexOf(QLatin1Char(':'), senderUserName.size());
