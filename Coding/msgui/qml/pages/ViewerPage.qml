@@ -823,23 +823,31 @@ Item {
                                 implicitHeight: 26
                                 fontSize: 11
                                 primary: false
-                                label: qsTr("加载更早消息")
+                                label: qsTr("Load earlier messages")
                                 enabled: page.view !== null && !page.view.loading
                                 onClicked: page.view.loadOlder()
                             }
                         }
 
-                        delegate: MessageBubble {
+                        delegate: Item {
+                            id: messageRowItem
                             required property int index
                             required property var modelData
-                            width: messageList.width - 56
-                            x: 28
-                            view: page.view
-                            message: modelData
-                            avatarRevision: page.view !== null ? page.view.avatarRevision : 0
-                            maxBubbleWidth: Math.max(200, messageList.width * 0.62)
-                            highlighted: page.highlightLocalId > 0 && modelData.localId === page.highlightLocalId
-                            showDay: index === 0 || (messageList.model[index - 1] !== undefined && messageList.model[index - 1].dayText !== modelData.dayText)
+                            width: messageList.width
+                            height: bubble.implicitHeight
+
+                            MessageBubble {
+                                id: bubble
+                                x: 28
+                                width: messageRowItem.width - 56
+                                height: implicitHeight
+                                view: page.view
+                                message: messageRowItem.modelData
+                                avatarRevision: page.view !== null ? page.view.avatarRevision : 0
+                                maxBubbleWidth: Math.max(200, (messageRowItem.width - 56) * 0.62)
+                                highlighted: page.highlightLocalId > 0 && messageRowItem.modelData.localId === page.highlightLocalId
+                                showDay: messageRowItem.index === 0 || (messageList.model[messageRowItem.index - 1] !== undefined && messageList.model[messageRowItem.index - 1].dayText !== messageRowItem.modelData.dayText)
+                            }
                         }
                     }
 
