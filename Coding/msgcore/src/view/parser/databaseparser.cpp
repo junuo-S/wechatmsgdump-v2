@@ -77,6 +77,7 @@ JViewMessage JDatabaseParser::makeMessage(std::uint32_t rawType, std::uint32_t r
 	input.rawSubType = rawSubType;
 	input.payload = payload;
 	input.isGroup = message.isGroup;
+	input.senderUserName = isSelf ? QString() : senderUserName;
 	message.type = JMessageBodyDecoder::decode(input, &message.content);
 	if (isSelf)
 	{

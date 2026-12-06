@@ -10,6 +10,7 @@ struct JMessageBodyInput
 	std::uint32_t rawSubType = 0;
 	QString payload;
 	bool isGroup = false;
+	QString senderUserName;
 };
 
 class JMessageBodyDecoder

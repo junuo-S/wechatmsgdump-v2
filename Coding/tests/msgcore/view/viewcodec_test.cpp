@@ -6,6 +6,7 @@
 #include "junuobase/qt.h"
 
 #include "view/codec/appmessagexml.h"
+#include "view/codec/messagebodydecoder.h"
 #include "view/codec/payloaddecoder.h"
 #include "view/common/messageclassifier.h"
 #include "viewfixture.h"
@@ -99,4 +100,58 @@ TEST(JViewCodecTest, FormatsText)
 	EXPECT_EQ(junuo::qt::text::Truncate(QStringLiteral("abcdef"), 3), QStringLiteral("abc…"));
 	EXPECT_EQ(junuo::qt::text::FormatDuration(90000), QStringLiteral("1′30″"));
 	EXPECT_FALSE(junuo::qt::text::FormatFileSize(2048).isEmpty());
+}
+
+TEST(JViewCodecTest, StripsWxidSenderPrefixFromGroupText)
+{
+	JMessageBodyInput input;
+	input.rawType = 1;
+	input.payload = QStringLiteral("wxid_abc123:\nhello there");
+	input.isGroup = true;
+	input.senderUserName = QStringLiteral("wxid_abc123");
+	JViewContent content;
+	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Text);
+	EXPECT_EQ(content.text, QStringLiteral("hello there"));
+}
+
+TEST(JViewCodecTest, StripsCustomAccountSenderPrefixFromGroupText)
+{
+	JMessageBodyInput input;
+	input.rawType = 1;
+	input.payload = QStringLiteral("whq0403:\n冲哥去哪个公司了");
+	input.isGroup = true;
+	input.senderUserName = QStringLiteral("whq0403");
+	JViewContent content;
+	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Text);
+	EXPECT_EQ(content.text, QStringLiteral("冲哥去哪个公司了"));
+}
+
+TEST(JViewCodecTest, KeepsUnrelatedColonText)
+{
+	JMessageBodyInput input;
+	input.rawType = 1;
+	input.payload = QStringLiteral("note:\nkeep this line");
+	input.isGroup = true;
+	input.senderUserName = QStringLiteral("whq0403");
+	JViewContent content;
+	JMessageBodyDecoder::decode(input, &content);
+	EXPECT_EQ(content.text, QStringLiteral("note:\nkeep this line"));
+}
+
+TEST(JViewCodecTest, StripsSenderPrefixFromQuotedContent)
+{
+	const QString xml = QStringLiteral("<msg><appmsg><title>reply body</title><type>57</type>"
+		"<refermsg><displayname>王华钦</displayname><content>whq0403:\nquoted body</content></refermsg>"
+		"</appmsg></msg>");
+	JMessageBodyInput input;
+	input.rawType = 49;
+	input.rawSubType = 57;
+	input.payload = xml;
+	input.isGroup = true;
+	input.senderUserName = QStringLiteral("whq0403");
+	JViewContent content;
+	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Quote);
+	EXPECT_EQ(content.title, QStringLiteral("reply body"));
+	EXPECT_EQ(content.quoteSender, QStringLiteral("王华钦"));
+	EXPECT_EQ(content.quoteText, QStringLiteral("quoted body"));
 }

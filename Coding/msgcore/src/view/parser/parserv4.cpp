@@ -644,7 +644,7 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			break;
 		const QString hitTalker = talkerForTable(table);
 		QSqlQuery query(connection().database());
-		const QString realSql = QStringLiteral("SELECT local_id, create_time, local_type, message_content, "
+		const QString realSql = QStringLiteral("SELECT local_id, create_time, local_type, real_sender_id, message_content, "
 			"WCDB_CT_message_content FROM %1 WHERE typeof(message_content) = 'text' AND message_content LIKE ? ESCAPE '\\' "
 			"ORDER BY create_time DESC LIMIT ?").arg(QuoteIdentifier(table));
 		if (!query.prepare(realSql))
@@ -660,8 +660,16 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			const quint64 localType = query.value(2).toULongLong();
 			const std::uint32_t rawType = static_cast<std::uint32_t>(localType & 0x7FFFFFFFULL);
 			const std::uint32_t subType = static_cast<std::uint32_t>(localType >> 31);
-			const QString payload = decodePayload(query.value(3), QVariant(), query.value(4).toInt());
-			const JViewMessage message = makeMessage(rawType, subType, payload, hitTalker, QString(), false, createTime, localId, 0);
+			const std::int64_t senderId = query.value(3).toLongLong();
+			const QString payload = decodePayload(query.value(4), QVariant(), query.value(5).toInt());
+			const QString sender = senderFor(table, createTime, senderId);
+			const QString self = selfUserName();
+			bool isSelf = false;
+			if (!self.isEmpty())
+				isSelf = sender == self;
+			else if (!JMessageClassifier::isGroupTalker(hitTalker))
+				isSelf = !sender.isEmpty() && sender != hitTalker;
+			const JViewMessage message = makeMessage(rawType, subType, payload, hitTalker, sender, isSelf, createTime, localId, 0);
 			JViewSearchHit hit;
 			hit.talker = hitTalker;
 			hit.conversationName = displayName(hitTalker);

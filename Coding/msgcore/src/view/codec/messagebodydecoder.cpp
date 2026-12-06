@@ -27,8 +27,17 @@ static QString PayloadForParsing(const QString &payload)
 	return payload;
 }
 
-static QString StripSenderPrefix(const QString &text)
+static QString StripSenderPrefix(const QString &text, const QString &senderUserName)
 {
+	if (text.isEmpty())
+		return text;
+	// 群聊正文常以 "<发送者账号>:\n" 开头，账号可能是 wxid_ 也可能是自定义微信号。
+	if (!senderUserName.isEmpty() && text.startsWith(senderUserName, Qt::CaseInsensitive))
+	{
+		const int senderColon = text.indexOf(QLatin1Char(':'), senderUserName.size());
+		if (senderColon == senderUserName.size())
+			return text.mid(senderColon + 1).trimmed();
+	}
 	if (!text.startsWith(QStringLiteral("wxid_")))
 		return text;
 	const int colon = text.indexOf(QLatin1Char(':'));
@@ -73,7 +82,7 @@ static void FillContactCard(const QString &payload, JViewContent *content)
 		content->title = JAppMessageXml::attribute(payload, QStringLiteral("msg"), QStringLiteral("displayname"));
 }
 
-static void FillAppMessage(const QString &payload, JMessageType type, JViewContent *content)
+static void FillAppMessage(const QString &payload, JMessageType type, JViewContent *content, const QString &senderUserName)
 {
 	const QString title = JAppMessageXml::field(payload, QStringLiteral("title"));
 	const QString description = JAppMessageXml::field(payload, QStringLiteral("des"));
@@ -93,7 +102,7 @@ static void FillAppMessage(const QString &payload, JMessageType type, JViewConte
 	{
 		const QString refer = JAppMessageXml::field(payload, QStringLiteral("refermsg"));
 		content->quoteSender = JAppMessageXml::field(refer, QStringLiteral("displayname"));
-		content->quoteText = JAppMessageXml::plainText(JAppMessageXml::field(refer, QStringLiteral("content")));
+		content->quoteText = StripSenderPrefix(JAppMessageXml::plainText(JAppMessageXml::field(refer, QStringLiteral("content"))), senderUserName);
 		break;
 	}
 	case JMessageType::MergedForward:
@@ -168,7 +177,7 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 	{
 	case JMessageType::Text:
 	{
-		const QString text = StripSenderPrefix(payload);
+		const QString text = StripSenderPrefix(payload, input.senderUserName);
 		if (IsGreetingNotice(text))
 		{
 			type = JMessageType::SystemNotice;
@@ -212,12 +221,12 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 	case JMessageType::Unknown:
 		content->label = QStringLiteral("类型 %1").arg(input.rawType);
 		if (LooksLikeXml(payload))
-			FillAppMessage(payload, JMessageType::Unknown, content);
+			FillAppMessage(payload, JMessageType::Unknown, content, input.senderUserName);
 		else
 			content->text = junuo::qt::text::Truncate(payload, 4000);
 		break;
 	default:
-		FillAppMessage(payload, type, content);
+		FillAppMessage(payload, type, content, input.senderUserName);
 		break;
 	}
 	return type;
