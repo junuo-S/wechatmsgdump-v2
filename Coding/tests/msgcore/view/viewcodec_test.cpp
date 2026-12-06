@@ -118,12 +118,12 @@ TEST(JViewCodecTest, StripsCustomAccountSenderPrefixFromGroupText)
 {
 	JMessageBodyInput input;
 	input.rawType = 1;
-	input.payload = QStringLiteral("whq0403:\n冲哥去哪个公司了");
+	input.payload = QStringLiteral("alice01:\nhello group");
 	input.isGroup = true;
-	input.senderUserName = QStringLiteral("whq0403");
+	input.senderUserName = QStringLiteral("alice01");
 	JViewContent content;
 	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Text);
-	EXPECT_EQ(content.text, QStringLiteral("冲哥去哪个公司了"));
+	EXPECT_EQ(content.text, QStringLiteral("hello group"));
 }
 
 TEST(JViewCodecTest, KeepsUnrelatedColonText)
@@ -132,7 +132,7 @@ TEST(JViewCodecTest, KeepsUnrelatedColonText)
 	input.rawType = 1;
 	input.payload = QStringLiteral("note:\nkeep this line");
 	input.isGroup = true;
-	input.senderUserName = QStringLiteral("whq0403");
+	input.senderUserName = QStringLiteral("alice01");
 	JViewContent content;
 	JMessageBodyDecoder::decode(input, &content);
 	EXPECT_EQ(content.text, QStringLiteral("note:\nkeep this line"));
@@ -141,17 +141,17 @@ TEST(JViewCodecTest, KeepsUnrelatedColonText)
 TEST(JViewCodecTest, StripsSenderPrefixFromQuotedContent)
 {
 	const QString xml = QStringLiteral("<msg><appmsg><title>reply body</title><type>57</type>"
-		"<refermsg><displayname>王华钦</displayname><content>whq0403:\nquoted body</content></refermsg>"
+		"<refermsg><displayname>Alice</displayname><content>alice01:\nquoted body</content></refermsg>"
 		"</appmsg></msg>");
 	JMessageBodyInput input;
 	input.rawType = 49;
 	input.rawSubType = 57;
 	input.payload = xml;
 	input.isGroup = true;
-	input.senderUserName = QStringLiteral("whq0403");
+	input.senderUserName = QStringLiteral("alice01");
 	JViewContent content;
 	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Quote);
 	EXPECT_EQ(content.title, QStringLiteral("reply body"));
-	EXPECT_EQ(content.quoteSender, QStringLiteral("王华钦"));
+	EXPECT_EQ(content.quoteSender, QStringLiteral("Alice"));
 	EXPECT_EQ(content.quoteText, QStringLiteral("quoted body"));
 }

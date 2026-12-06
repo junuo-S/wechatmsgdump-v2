@@ -11,10 +11,11 @@ $allowedHex = @(
 $syntheticFixtureFiles = @(
     'Coding/tests/msgcore/decrypt/reader_test.cpp',
     'Coding/tests/msgcore/decrypt/decryptor_test.cpp',
-    'Coding/tests/msgcore/integration/real_decrypt_test.cpp'
+    'Coding/tests/msgcore/integration/real_decrypt_test.cpp',
+    'Coding/tests/msgcore/view/viewcodec_test.cpp'
 )
 $binaryExtensions = @('.png', '.jpg', '.jpeg', '.ico', '.pdf', '.zip', '.7z', '.gz', '.exe', '.dll', '.pdb', '.lib', '.obj', '.pyc')
-$artifactPattern = '^(build|build-demo|keys|decrypted|out)/|\.(db|db-wal|db-shm|wal|material|kvdb|kvdb-wal|mmkv)$|(^|/)integration_result\.txt$|(^|/)run_integration\.flag$'
+$artifactPattern = '^(build|build-debug|build-release|build-demo|keys|decrypted|out)/|\.(db|db-wal|db-shm|wal|material|kvdb|kvdb-wal|mmkv)$|(^|/)integration_result\.txt$|(^|/)run_integration\.flag$'
 $hexPattern = '(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?:[0-9a-fA-F]{8}){0,3}(?![0-9a-fA-F])'
 $accountPattern = 'wxid_[0-9A-Za-z]{6,}'
 $profilePattern = '[A-Za-z]:[\\/]+(?:[^\\/\r\n"'']+[\\/])*(?:Users|用户)[\\/]'
