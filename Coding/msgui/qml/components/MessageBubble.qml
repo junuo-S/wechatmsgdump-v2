@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "."
+import "../theme"
 
 Item {
     id: root
@@ -153,26 +154,16 @@ Item {
         width: root.width
         spacing: 8
 
-        Rectangle {
+        Item {
             visible: root.showDay
             width: parent.width
             height: 26
-            color: "transparent"
 
-            Rectangle {
+            Text {
                 anchors.centerIn: parent
-                width: dayLabel.implicitWidth + 20
-                height: 22
-                radius: 11
-                color: "#F1EAF5"
-
-                Text {
-                    id: dayLabel
-                    anchors.centerIn: parent
-                    text: root.message.dayText !== undefined ? root.message.dayText : ""
-                    color: "#9C8AA5"
-                    font.pixelSize: 11
-                }
+                text: root.message.dayText !== undefined ? root.message.dayText : ""
+                color: Theme.textSecondary
+                font.pixelSize: 11
             }
         }
 
@@ -186,7 +177,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.bodyText()
-                color: "#A593AE"
+                color: Theme.textSecondary
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
             }
@@ -200,7 +191,7 @@ Item {
             layoutDirection: root.isSelf ? Qt.RightToLeft : Qt.LeftToRight
 
             Avatar {
-                diameter: 34
+                diameter: 38
                 userName: root.message.senderUserName !== undefined ? root.message.senderUserName : ""
                 displayName: root.message.senderName !== undefined ? root.message.senderName : ""
                 imageSource: root.avatarSource()
@@ -217,7 +208,7 @@ Item {
                     visible: root.isGroup && !root.isSelf && hasText(root.message.senderName)
                     width: bubbleBox.width
                     text: hasText(root.message.senderName) ? root.message.senderName : ""
-                    color: "#A593AE"
+                    color: Theme.textSecondary
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
@@ -226,10 +217,10 @@ Item {
                     id: bubbleBox
                     width: root.contentWidth + 24
                     height: bubbleContent.implicitHeight + 18
-                    radius: 14
-                    color: root.isPlaceholder ? "#F8F4FA" : (root.isSelf ? "#FFE4EF" : "#FFFFFF")
-                    border.color: root.isPlaceholder ? "#DCCBE8" : (root.isSelf ? "#F7C3D8" : "#F0E2EA")
-                    border.width: root.highlighted ? 2 : 1
+                    radius: Theme.radiusBubble
+                    color: root.isPlaceholder ? Theme.bubblePlaceholder : (root.isSelf ? Theme.bubbleSelf : Theme.bubbleOther)
+                    border.color: Theme.accent
+                    border.width: root.highlighted ? 2 : 0
 
                     Column {
                         id: bubbleContent
@@ -243,7 +234,7 @@ Item {
                             width: root.contentWidth
                             height: text.length > 0 ? contentHeight : 0
                             text: root.bodyText()
-                            color: root.isPlaceholder ? "#8B7A95" : "#4B3B57"
+                            color: root.isPlaceholder ? Theme.textSecondary : Theme.textPrimary
                             font.pixelSize: 14
                             font.italic: root.isPlaceholder
                             wrapMode: TextEdit.Wrap
@@ -254,8 +245,8 @@ Item {
                             persistentSelection: true
                             activeFocusOnPress: true
                             cursorVisible: false
-                            selectionColor: "#F7C3D8"
-                            selectedTextColor: "#4B3B57"
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.textOnAccent
                             leftPadding: 0
                             rightPadding: 0
                             topPadding: 0
@@ -267,15 +258,13 @@ Item {
                             visible: hasText(root.content.quoteText)
                             width: parent.width
                             height: Math.max(quoteColumn.implicitHeight + 16, 38)
-                            radius: 10
-                            color: root.isSelf ? "#FFF8FC" : "#F9F4FB"
-                            border.width: 1
-                            border.color: root.isSelf ? "#F8D6E6" : "#EEE2F4"
+                            radius: Theme.radiusSmall
+                            color: root.isSelf ? Theme.quoteSelf : Theme.quoteOther
 
                             Rectangle {
                                 width: 3
                                 radius: 1.5
-                                color: root.isSelf ? "#E78CB3" : "#B79BD3"
+                                color: root.isSelf ? "#7FD455" : "#C6C6CA"
                                 anchors.left: parent.left
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
@@ -293,7 +282,7 @@ Item {
                                 Text {
                                     text: hasText(root.content.quoteSender) ? root.content.quoteSender : ""
                                     width: parent.width
-                                    color: root.isSelf ? "#B25E86" : "#8F6BA5"
+                                    color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
@@ -304,7 +293,7 @@ Item {
                                 Text {
                                     text: root.content.quoteText
                                     width: parent.width
-                                    color: "#6E5879"
+                                    color: Theme.textRegular
                                     font.pixelSize: 12
                                     lineHeight: 1.3
                                     lineHeightMode: Text.ProportionalHeight
@@ -319,7 +308,7 @@ Item {
                             visible: hasText(root.content.description) && root.content.description !== root.bodyText()
                             width: root.contentWidth
                             text: root.content.description
-                            color: "#8B7A95"
+                            color: Theme.textSecondary
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
                             maximumLineCount: 3
@@ -329,7 +318,7 @@ Item {
                         Text {
                             width: root.contentWidth
                             text: root.metaText()
-                            color: "#A593AE"
+                            color: Theme.textSecondary
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                             visible: text.length > 0
@@ -352,7 +341,7 @@ Item {
                 Text {
                     width: bubbleColumn.width
                     text: root.message.timeText !== undefined ? root.message.timeText : ""
-                    color: "#BDAEC6"
+                    color: Theme.textSecondary
                     font.pixelSize: 10
                     horizontalAlignment: root.isSelf ? Text.AlignRight : Text.AlignLeft
                 }
@@ -367,9 +356,9 @@ Item {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
         background: Rectangle {
-            radius: 10
-            color: "#FFFFFF"
-            border.color: "#EFE3ED"
+            radius: Theme.radiusMedium
+            color: Theme.cardBackground
+            border.color: Theme.inputBorder
         }
 
         MenuItem {
@@ -379,13 +368,13 @@ Item {
             implicitHeight: 30
             contentItem: Text {
                 text: copySelectionItem.text
-                color: copySelectionItem.enabled ? "#4B3B57" : "#C8BBD0"
+                color: copySelectionItem.enabled ? Theme.textPrimary : Theme.disabledText
                 font.pixelSize: 12
                 leftPadding: 8
             }
             background: Rectangle {
-                radius: 6
-                color: copySelectionItem.highlighted ? "#FFF0F6" : "transparent"
+                radius: Theme.radiusSmall
+                color: copySelectionItem.highlighted ? Theme.listBackground : "transparent"
             }
             onTriggered: bodyEdit.copy()
         }
@@ -396,13 +385,13 @@ Item {
             implicitHeight: 30
             contentItem: Text {
                 text: copyMessageItem.text
-                color: copyMessageItem.enabled ? "#4B3B57" : "#C8BBD0"
+                color: copyMessageItem.enabled ? Theme.textPrimary : Theme.disabledText
                 font.pixelSize: 12
                 leftPadding: 8
             }
             background: Rectangle {
-                radius: 6
-                color: copyMessageItem.highlighted ? "#FFF0F6" : "transparent"
+                radius: Theme.radiusSmall
+                color: copyMessageItem.highlighted ? Theme.listBackground : "transparent"
             }
             onTriggered: root.copyMessage()
         }
@@ -413,13 +402,13 @@ Item {
             implicitHeight: 30
             contentItem: Text {
                 text: selectAllItem.text
-                color: selectAllItem.enabled ? "#4B3B57" : "#C8BBD0"
+                color: selectAllItem.enabled ? Theme.textPrimary : Theme.disabledText
                 font.pixelSize: 12
                 leftPadding: 8
             }
             background: Rectangle {
-                radius: 6
-                color: selectAllItem.highlighted ? "#FFF0F6" : "transparent"
+                radius: Theme.radiusSmall
+                color: selectAllItem.highlighted ? Theme.listBackground : "transparent"
             }
             onTriggered: bodyEdit.selectAll()
         }

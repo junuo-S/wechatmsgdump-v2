@@ -1,17 +1,25 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
+import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 import WeChatMsgDump 1.0
 import "components"
 import "pages"
+import "theme"
 
+// Frameless shell: one rounded, softly shadowed surface. The caption strip is
+// a transparent overlay spanning the whole width; every page column reserves
+// Theme.titleBarHeight at its top, so rail / list / chat run full-bleed under
+// it and the caption never reads as a separate band.
 ApplicationWindow {
     id: window
-    width: 820
-    height: 760
+    width: 780
+    height: 620
     minimumWidth: 700
-    minimumHeight: 600
+    // The decrypt page cannot shrink below its content; the viewer keeps its
+    // own working minimum.
+    minimumHeight: window.viewerMode ? 600 : Math.max(480, decryptPage.fitHeight + 2 * Theme.windowMargin)
     visible: true
     title: qsTr("WeChat Chat History Viewer")
     color: "transparent"
@@ -20,8 +28,6 @@ ApplicationWindow {
     property bool viewerMode: false
     property bool quitting: false
     property bool maximized: visibility === Window.Maximized
-    property real restoreWidth: 820
-    property real restoreHeight: 760
     readonly property string coreVersion: core.version
     readonly property bool viewerRegistered: view !== null
     readonly property string viewerState: view !== null ? view.state : "idle"
@@ -40,8 +46,10 @@ ApplicationWindow {
         const currentScreen = window.screen
         const availableWidth = currentScreen !== null ? currentScreen.width : 1920
         const availableHeight = currentScreen !== null ? currentScreen.height : 1080
-        const wantedWidth = toViewer ? 1180 : window.restoreWidth
-        const wantedHeight = toViewer ? 760 : window.restoreHeight
+        // The viewer is a fixed working size; the decrypt page sizes the
+        // window to its own content instead of stretching its cards.
+        const wantedWidth = toViewer ? 1180 : decryptPage.fitWidth + 2 * Theme.windowMargin
+        const wantedHeight = toViewer ? 760 : decryptPage.fitHeight + 2 * Theme.windowMargin
         const targetWidth = Math.min(wantedWidth, availableWidth - 80)
         const targetHeight = Math.min(wantedHeight, availableHeight - 80)
         const centerX = window.x + window.width / 2
@@ -76,11 +84,17 @@ ApplicationWindow {
         view.selectConversation(view.conversations[index].talker)
     }
 
-    function searchFromOutside(keyword) {
+    function searchFromOutside(keyword, currentChat) {
         if (view === null || keyword.length === 0)
             return
         window.viewerMode = true
-        viewerPage.searchFromOutside(keyword)
+        viewerPage.searchFromOutside(keyword, currentChat === true)
+    }
+
+    function openDetailsFromOutside() {
+        if (!window.viewerMode)
+            return
+        viewerPage.openDetailsFromOutside()
     }
 
     function leaveViewer() {
@@ -96,13 +110,7 @@ ApplicationWindow {
             window.showMaximized()
     }
 
-    onViewerModeChanged: {
-        if (viewerMode) {
-            window.restoreWidth = window.width
-            window.restoreHeight = window.height
-        }
-        window.applyModeSize(viewerMode)
-    }
+    onViewerModeChanged: window.applyModeSize(viewerMode)
 
     onClosing: function(close) {
         if (window.quitting)
@@ -134,64 +142,100 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: decryptPage
+
+        // The decrypt page is content-sized: when its natural height changes
+        // (probe result, detected state) keep the window fitted to it.
+        function onFitHeightChanged() {
+            if (!window.viewerMode && !window.maximized && window.visible)
+                window.applyModeSize(false)
+        }
+    }
+
     Item {
-        id: cardHost
+        id: shell
         anchors.fill: parent
-        anchors.margins: window.maximized ? 0 : 34
+        anchors.margins: window.maximized ? 0 : Theme.windowMargin
 
         RectangularShadow {
             anchors.fill: background
             radius: background.radius
-            blur: 48
-            spread: 2
-            offset.y: 10
-            color: "#30000000"
+            blur: 20
+            spread: 0
+            offset.y: 6
+            color: Theme.shadowWindowAmbient
             visible: !window.maximized
         }
 
         RectangularShadow {
             anchors.fill: background
             radius: background.radius
-            blur: 16
+            blur: 8
             spread: 0
-            offset.y: 3
-            color: "#66000000"
+            offset.y: 2
+            color: Theme.shadowWindowKey
+            visible: !window.maximized
+        }
+
+        RectangularShadow {
+            anchors.fill: background
+            radius: background.radius
+            blur: 3
+            spread: 0
+            offset.y: 1
+            color: Theme.shadowWindowContact
             visible: !window.maximized
         }
 
         Rectangle {
             id: background
             anchors.fill: parent
-            radius: window.maximized ? 0 : 18
-            color: "#FFFFFF"
+            radius: window.maximized ? 0 : Theme.radiusWindow
+            color: Theme.windowBackground
+            clip: true
 
+            DecryptPage {
+                id: decryptPage
+                anchors.fill: parent
+                visible: !window.viewerMode
+                core: core
+                view: view
+                shellRadius: window.maximized ? 0 : Theme.radiusWindow
+                onOpenViewer: function(path) {
+                    window.openDatabasePath(path)
+                }
+            }
+
+            ViewerPage {
+                id: viewerPage
+                anchors.fill: parent
+                visible: window.viewerMode
+                view: view
+                shellRadius: window.maximized ? 0 : Theme.radiusWindow
+                onBack: window.leaveViewer()
+            }
+
+            // Hairline outline sits above the pages so the full-bleed surfaces
+            // cannot paint over it; transparent fill keeps input untouched.
+            // It hugs the exact edge with the same radius as the content, so
+            // the stroke and the rounded corners stay concentric — no sliver
+            // of content outside the line and no mismatched corner halo.
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
-                visible: !window.viewerMode
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#FFF1F7" }
-                    GradientStop { position: 0.55; color: "#F7F2FF" }
-                    GradientStop { position: 1.0; color: "#EEF6FF" }
-                }
+                color: "transparent"
+                border.color: Theme.windowBorder
+                border.width: 1
             }
-        }
-
-        Rectangle {
-            anchors.fill: background
-            anchors.margins: 1
-            radius: background.radius
-            color: "transparent"
-            border.color: window.viewerMode ? "#EFE6F2" : "#F0DDE9"
-            border.width: 1
         }
 
         Item {
             id: titleBar
-            anchors.top: background.top
-            anchors.left: background.left
-            anchors.right: background.right
-            height: 48
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: Theme.titleBarHeight
 
             MouseArea {
                 anchors.fill: parent
@@ -199,12 +243,56 @@ ApplicationWindow {
                 onDoubleClicked: window.toggleMaximize()
             }
 
+            // Caption title for the decrypt page: the product logo and name sit
+            // in the caption strip, so the page below starts directly with its
+            // cards. Hidden in the viewer, where the rail/list own the strip.
+            RowLayout {
+                visible: !window.viewerMode
+                anchors.left: parent.left
+                anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 7
+
+                Image {
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    source: "qrc:/icons/ic_logo.svg"
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.width: 36
+                    sourceSize.height: 36
+                }
+
+                Text {
+                    text: qsTr("WeChat Chat History Viewer")
+                    color: Theme.textPrimary
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                }
+
+                Rectangle {
+                    visible: window.coreVersion.length > 0
+                    Layout.preferredWidth: versionText.implicitWidth + 12
+                    Layout.preferredHeight: 18
+                    radius: 9
+                    color: Theme.cardBackground
+                    border.color: Theme.windowBorder
+                    border.width: 1
+
+                    Text {
+                        id: versionText
+                        anchors.centerIn: parent
+                        text: qsTr("Version %1").arg(window.coreVersion)
+                        color: Theme.textSecondary
+                        font.pixelSize: 9
+                    }
+                }
+            }
 
             Row {
                 anchors.right: parent.right
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
+                spacing: 2
 
                 WindowButton {
                     kind: "min"
@@ -224,34 +312,6 @@ ApplicationWindow {
             }
         }
 
-        Item {
-            id: contentArea
-            anchors.fill: background
-            anchors.topMargin: window.viewerMode ? 48 : 56
-            anchors.leftMargin: window.viewerMode ? 0 : 20
-            anchors.rightMargin: window.viewerMode ? 0 : 20
-            anchors.bottomMargin: window.viewerMode ? 0 : 18
-
-            DecryptPage {
-                id: decryptPage
-                anchors.fill: parent
-                visible: !window.viewerMode
-                core: core
-                view: view
-                onOpenViewer: function(path) {
-                    window.openDatabasePath(path)
-                }
-            }
-
-            ViewerPage {
-                id: viewerPage
-                anchors.fill: parent
-                visible: window.viewerMode
-                view: view
-                onBack: window.leaveViewer()
-            }
-        }
-
         MouseArea {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -261,6 +321,7 @@ ApplicationWindow {
             onPressed: window.startSystemResize(Qt.BottomRightCorner)
         }
     }
+
     CoreClient {
         id: core
 
@@ -277,5 +338,6 @@ ApplicationWindow {
     Component.onCompleted: {
         core.readWeChatProcess()
         view.probeExisting("")
+        window.applyModeSize(false)
     }
 }

@@ -36,14 +36,6 @@
         <translation>当前环境</translation>
     </message>
     <message>
-        <source>Reading…</source>
-        <translation>读取中…</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>刷新</translation>
-    </message>
-    <message>
         <source>WeChat Version</source>
         <translation>微信版本</translation>
     </message>
@@ -133,38 +125,65 @@
     </message>
 </context>
 <context>
+    <name>DetailsPanel</name>
+    <message>
+        <source>Conversation Info</source>
+        <translation>会话信息</translation>
+    </message>
+    <message>
+        <source>Conversation ID</source>
+        <translation>会话标识</translation>
+    </message>
+    <message>
+        <source>Click to copy</source>
+        <translation>点击复制</translation>
+    </message>
+    <message>
+        <source>Database</source>
+        <translation>数据库</translation>
+    </message>
+    <message>
+        <source>Me: %1</source>
+        <translation>本人：%1</translation>
+    </message>
+    <message>
+        <source>Members (%1)</source>
+        <translation>群成员（%1）</translation>
+    </message>
+</context>
+<context>
     <name>JCoreClient</name>
     <message>
         <source>Core manager is not available</source>
-        <translation>Core manager is not available</translation>
+        <translation>核心管理器不可用</translation>
     </message>
     <message>
         <source>WeChat 4.x was not found. Start WeChat and stay on the login page.</source>
-        <translation>WeChat 4.x was not found. Start WeChat and stay on the login page.</translation>
+        <translation>未找到微信 4.x，请启动微信并停留在登录页。</translation>
     </message>
     <message>
         <source>Please detect the WeChat environment first</source>
-        <translation>Please detect the WeChat environment first</translation>
+        <translation>请先检测微信环境</translation>
     </message>
     <message>
         <source>Starting decryption</source>
-        <translation>Starting decryption</translation>
+        <translation>开始解密</translation>
     </message>
     <message>
         <source>Capturing database keys %1/%2</source>
-        <translation>Capturing database keys %1/%2</translation>
+        <translation>正在获取数据库密钥 %1/%2</translation>
     </message>
     <message>
         <source>Waiting for WeChat sign-in</source>
-        <translation>Waiting for WeChat sign-in</translation>
+        <translation>等待微信登录</translation>
     </message>
     <message>
         <source>Merging databases %1/%2</source>
-        <translation>Merging databases %1/%2</translation>
+        <translation>正在合并数据库 %1/%2</translation>
     </message>
     <message>
         <source>Decrypting databases %1/%2</source>
-        <translation>Decrypting databases %1/%2</translation>
+        <translation>正在解密数据库 %1/%2</translation>
     </message>
 </context>
 <context>
@@ -187,6 +206,40 @@
     <message>
         <source>Select All</source>
         <translation>全选</translation>
+    </message>
+</context>
+<context>
+    <name>SearchComposer</name>
+    <message>
+        <source>Search chat history</source>
+        <translation>搜索聊天记录</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>搜索</translation>
+    </message>
+</context>
+<context>
+    <name>SearchResultsPanel</name>
+    <message>
+        <source>Searching…</source>
+        <translation>正在搜索…</translation>
+    </message>
+    <message>
+        <source>Results · %1 · %2</source>
+        <translation>搜索结果 · %1 条 · %2</translation>
+    </message>
+    <message>
+        <source>All chats</source>
+        <translation>全部聊天记录</translation>
+    </message>
+    <message>
+        <source>Current chat</source>
+        <translation>当前聊天</translation>
+    </message>
+    <message>
+        <source>No matching messages. Try another keyword.</source>
+        <translation>没有找到匹配的消息，换个关键词试试</translation>
     </message>
 </context>
 <context>
@@ -214,18 +267,6 @@
     <message>
         <source>Conversations</source>
         <translation>会话</translation>
-    </message>
-    <message>
-        <source>Contacts</source>
-        <translation>联系人</translation>
-    </message>
-    <message>
-        <source>Filter conversations, press Enter to search all chats</source>
-        <translation>筛选会话，回车搜索全部聊天</translation>
-    </message>
-    <message>
-        <source>Filter contacts</source>
-        <translation>筛选联系人</translation>
     </message>
     <message>
         <source>All</source>
@@ -264,24 +305,8 @@
         <translation>%1 · %2 条消息</translation>
     </message>
     <message>
-        <source>Collapse</source>
-        <translation>收起</translation>
-    </message>
-    <message>
         <source>Search</source>
         <translation>搜索</translation>
-    </message>
-    <message>
-        <source>Hide Details</source>
-        <translation>收起详情</translation>
-    </message>
-    <message>
-        <source>Details</source>
-        <translation>详情</translation>
-    </message>
-    <message>
-        <source>Search chat history</source>
-        <translation>搜索聊天记录</translation>
     </message>
     <message>
         <source>Load earlier messages</source>
@@ -290,30 +315,6 @@
     <message>
         <source>No messages to show in this conversation</source>
         <translation>这个会话没有可显示的消息</translation>
-    </message>
-    <message>
-        <source>Searching…</source>
-        <translation>正在搜索…</translation>
-    </message>
-    <message>
-        <source>Results · %1 · %2</source>
-        <translation>搜索结果 · %1 条 · %2</translation>
-    </message>
-    <message>
-        <source>All chats</source>
-        <translation>全部聊天记录</translation>
-    </message>
-    <message>
-        <source>Current chat</source>
-        <translation>当前聊天</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <source>No matching messages. Try another keyword.</source>
-        <translation>没有找到匹配的消息，换个关键词试试</translation>
     </message>
     <message>
         <source>Unable to open this database</source>
@@ -330,30 +331,6 @@
     <message>
         <source>Select a conversation on the left to view its messages</source>
         <translation>从左侧选择一个会话，即可查看聊天记录</translation>
-    </message>
-    <message>
-        <source>Conversation Info</source>
-        <translation>会话信息</translation>
-    </message>
-    <message>
-        <source>Conversation ID</source>
-        <translation>会话标识</translation>
-    </message>
-    <message>
-        <source>Click to copy</source>
-        <translation>点击复制</translation>
-    </message>
-    <message>
-        <source>Database</source>
-        <translation>数据库</translation>
-    </message>
-    <message>
-        <source>Me: %1</source>
-        <translation>本人：%1</translation>
-    </message>
-    <message>
-        <source>Members (%1)</source>
-        <translation>群成员（%1）</translation>
     </message>
 </context>
 </TS>

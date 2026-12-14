@@ -100,6 +100,8 @@ static int RunApplication(int argc, char **argv)
 		bool openFirst = false;
 		int openIndex = -1;
 		QString searchKeyword;
+		bool searchCurrent = false;
+		bool openDetails = false;
 		for (int i = 1; i < argc; ++i)
 		{
 			const std::string_view argument(argv[i]);
@@ -115,6 +117,10 @@ static int RunApplication(int argc, char **argv)
 				openIndex = QString::fromLocal8Bit(argv[++i]).toInt();
 			else if (argument == "--search" && i + 1 < argc)
 				searchKeyword = QString::fromLocal8Bit(argv[++i]);
+			else if (argument == "--search-current")
+				searchCurrent = true;
+			else if (argument == "--details")
+				openDetails = true;
 			else if (argument == "--self-test")
 				selfTest = true;
 		}
@@ -161,7 +167,7 @@ static int RunApplication(int argc, char **argv)
 		}
 		if (!searchKeyword.isEmpty() && !databasePath.isEmpty())
 		{
-			QMetaObject::invokeMethod(root, "searchFromOutside", Q_ARG(QVariant, searchKeyword));
+			QMetaObject::invokeMethod(root, "searchFromOutside", Q_ARG(QVariant, searchKeyword), Q_ARG(QVariant, searchCurrent));
 			QElapsedTimer searchTimer;
 			searchTimer.start();
 			while (searchTimer.elapsed() < 2500)
@@ -170,6 +176,8 @@ static int RunApplication(int argc, char **argv)
 				QThread::msleep(50);
 			}
 		}
+		if (openDetails && !databasePath.isEmpty())
+			QMetaObject::invokeMethod(root, "openDetailsFromOutside");
 		if (!screenshotPath.isEmpty())
 		{
 			QElapsedTimer probeTimer;

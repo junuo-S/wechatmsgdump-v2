@@ -3,10 +3,18 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import WeChatMsgDump 1.0
 import "../components"
+import "../theme"
 
+// WeChat-style three-pane viewer: rail | conversation/contact list | chat.
+// All view-model logic (filtering, sorting, search orchestration, focus
+// highlighting) lives here; presentation is delegated to components.
 Item {
     id: page
     property var view
+    // Outer window corner radius; 0 while maximized. Rectangle clip is square,
+    // so each surface that paints a window corner rounds that corner itself;
+    // same-colour edge strips keep the interior seams square.
+    property real shellRadius: 0
     property string mode: "conversations"
     property bool detailOpen: false
     property bool searchOpen: false
@@ -108,9 +116,27 @@ Item {
         page.view.selectConversation(talker)
     }
 
-    function searchFromOutside(keyword) {
+    function searchFromOutside(keyword, currentChat) {
+        if (currentChat === true) {
+            page.searchScopeAll = false
+            page.searchKeyword = keyword
+            page.searchOpen = true
+            searchComposer.setKeyword(keyword)
+            page.runSearch()
+            return
+        }
         page.globalSearch(keyword)
     }
+
+    function openDetailsFromOutside() {
+        if (!page.hasSelection)
+            return
+        page.detailOpen = true
+        if (page.view.currentKind === 2)
+            page.view.loadMembers(page.view.currentTalker)
+    }
+
+
 
     function globalSearch(keyword) {
         page.searchScopeAll = true
@@ -118,6 +144,18 @@ Item {
         page.searchOpen = true
         page.searchResultsOpen = true
         page.runSearch()
+    }
+
+    function toggleSearch() {
+        if (page.searchOpen || page.searchResultsOpen) {
+            page.closeSearch()
+            return
+        }
+        page.searchScopeAll = false
+        page.searchKeyword = ""
+        page.searchOpen = true
+        searchComposer.setKeyword("")
+        Qt.callLater(function() { searchComposer.focusInput() })
     }
 
     function runSearch() {
@@ -186,209 +224,96 @@ Item {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: "#FFFFFF"
-        topLeftRadius: 0
-        topRightRadius: 0
-        bottomLeftRadius: 18
-        bottomRightRadius: 18
-    }
-
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
-        Rectangle {
+        RailBar {
             Layout.fillHeight: true
-            Layout.preferredWidth: 64
-            color: "#FBF6FA"
-            bottomLeftRadius: 18
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.topMargin: 14
-                anchors.bottomMargin: 14
-                spacing: 8
-
-                Item {
-                    Layout.preferredWidth: 64
-                    Layout.preferredHeight: 52
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 40
-                        height: 40
-                        radius: 12
-                        color: page.mode === "conversations" ? "#FFE4EF" : "transparent"
-
-                        Item {
-                            anchors.centerIn: parent
-                            width: 20
-                            height: 18
-
-                            Rectangle {
-                                width: 20
-                                height: 14
-                                radius: 5
-                                color: page.mode === "conversations" ? "#C2568A" : "#BFAECB"
-                            }
-
-                            Rectangle {
-                                x: 4
-                                y: 12
-                                width: 6
-                                height: 6
-                                rotation: 45
-                                color: page.mode === "conversations" ? "#C2568A" : "#BFAECB"
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.mode = "conversations"
-                    }
-                }
-
-                Item {
-                    Layout.preferredWidth: 64
-                    Layout.preferredHeight: 52
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 40
-                        height: 40
-                        radius: 12
-                        color: page.mode === "contacts" ? "#FFE4EF" : "transparent"
-
-                        Item {
-                            anchors.centerIn: parent
-                            width: 22
-                            height: 18
-
-                            Rectangle {
-                                x: 0
-                                y: 2
-                                width: 9
-                                height: 9
-                                radius: 4.5
-                                color: page.mode === "contacts" ? "#C2568A" : "#BFAECB"
-                            }
-
-                            Rectangle {
-                                x: 11
-                                y: 2
-                                width: 8
-                                height: 8
-                                radius: 4
-                                color: page.mode === "contacts" ? "#D97FA8" : "#CBBDD5"
-                            }
-
-                            Rectangle {
-                                x: 0
-                                y: 12
-                                width: 22
-                                height: 6
-                                radius: 3
-                                color: page.mode === "contacts" ? "#C2568A" : "#BFAECB"
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.mode = "contacts"
-                    }
-                }
-
-                Item { Layout.fillHeight: true }
-
-                Item {
-                    Layout.preferredWidth: 64
-                    Layout.preferredHeight: 44
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "←"
-                        color: "#A593AE"
-                        font.pixelSize: 20
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.back()
-                    }
-                }
-            }
+            Layout.preferredWidth: Theme.railWidth
+            mode: page.mode
+            cornerRadius: page.shellRadius
+            onConversationsRequested: page.mode = "conversations"
+            onContactsRequested: page.mode = "contacts"
+            onBackRequested: page.back()
         }
 
         Rectangle {
             Layout.fillHeight: true
-            Layout.preferredWidth: 300
-            color: "#FDFAFD"
+            Layout.preferredWidth: Theme.listWidth
+            color: Theme.listBackground
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 12
-                spacing: 8
+                anchors.topMargin: Theme.titleBarHeight
+                spacing: 0
 
-                RowLayout {
+                Item {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 50
 
-                    Text {
-                        text: page.mode === "conversations" ? qsTr("Conversations") : qsTr("Contacts")
-                        color: "#4B3B57"
-                        font.pixelSize: 15
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        anchors.topMargin: 9
+                        anchors.bottomMargin: 9
+                        radius: Theme.radiusMedium
+                        color: Theme.searchFieldBackground
 
-                    Text {
-                        text: page.mode === "conversations" ? String(page.shownConversations.length) : String(page.shownContacts.length)
-                        color: "#B0A0B9"
-                        font.pixelSize: 11
-                    }
-                }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 6
 
-                TextField {
-                    id: listFilter
-                    Layout.fillWidth: true
-                    placeholderText: page.mode === "conversations" ? qsTr("Filter conversations, press Enter to search all chats") : qsTr("Filter contacts")
-                    color: "#5A4A66"
-                    font.pixelSize: 12
-                    selectByMouse: true
-                    leftPadding: 10
-                    topPadding: 6
-                    bottomPadding: 6
-                    background: Rectangle {
-                        radius: 10
-                        color: "#FFFFFF"
-                        border.color: "#EFE3ED"
-                    }
-                    onTextChanged: {
-                        if (text.length === 0) {
-                            filterDebounce.stop()
-                            page.query = ""
-                        } else {
-                            filterDebounce.restart()
+                            Image {
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
+                                source: "qrc:/icons/ic_search_muted.svg"
+                                fillMode: Image.PreserveAspectFit
+                                sourceSize.width: 32
+                                sourceSize.height: 32
+                            }
+
+                            TextField {
+                                id: listFilter
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("Search")
+                                color: Theme.textPrimary
+                                font.pixelSize: 12
+                                selectByMouse: true
+                                leftPadding: 0
+                                rightPadding: 0
+                                topPadding: 0
+                                bottomPadding: 0
+                                background: Item {}
+                                onTextChanged: {
+                                    if (text.length === 0) {
+                                        filterDebounce.stop()
+                                        page.query = ""
+                                    } else {
+                                        filterDebounce.restart()
+                                    }
+                                }
+                                onAccepted: page.globalSearch(text)
+
+                                Timer {
+                                    id: filterDebounce
+                                    interval: 120
+                                    repeat: false
+                                    onTriggered: page.query = listFilter.text
+                                }
+                            }
                         }
                     }
-                    onAccepted: page.globalSearch(text)
-
-                    Timer {
-                        id: filterDebounce
-                        interval: 120
-                        repeat: false
-                        onTriggered: page.query = listFilter.text
-                    }
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.bottomMargin: 6
                     visible: page.mode === "conversations"
                     spacing: 6
 
@@ -401,17 +326,16 @@ Item {
 
                         delegate: Rectangle {
                             required property var modelData
-                            implicitWidth: chipLabel.implicitWidth + 16
-                            implicitHeight: 24
-                            radius: 12
-                            color: page.filter === modelData.key ? "#FFE4EF" : "#F5EEF4"
-                            border.color: page.filter === modelData.key ? "#F3BFD6" : "#EFE3ED"
+                            implicitWidth: chipLabel.implicitWidth + 14
+                            implicitHeight: 22
+                            radius: Theme.radiusSmall
+                            color: page.filter === modelData.key ? Theme.hoverOverlay : "transparent"
 
                             Text {
                                 id: chipLabel
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: page.filter === modelData.key ? "#C2568A" : "#9C8AA5"
+                                color: page.filter === modelData.key ? Theme.textPrimary : Theme.textSecondary
                                 font.pixelSize: 11
                             }
 
@@ -428,12 +352,15 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.bottomMargin: 6
                     visible: page.mode === "conversations"
                     spacing: 6
 
                     Text {
                         text: qsTr("Sort")
-                        color: "#C0B2C9"
+                        color: Theme.textSecondary
                         font.pixelSize: 10
                     }
 
@@ -445,17 +372,16 @@ Item {
 
                         delegate: Rectangle {
                             required property var modelData
-                            implicitWidth: sortLabel.implicitWidth + 18
-                            implicitHeight: 22
-                            radius: 11
-                            color: page.sortField === modelData.key ? "#FFE4EF" : "transparent"
-                            border.color: page.sortField === modelData.key ? "#F3BFD6" : "#EFE3ED"
+                            implicitWidth: sortLabel.implicitWidth + 14
+                            implicitHeight: 20
+                            radius: Theme.radiusSmall
+                            color: page.sortField === modelData.key ? Theme.hoverOverlay : "transparent"
 
                             Text {
                                 id: sortLabel
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: page.sortField === modelData.key ? "#C2568A" : "#A593AE"
+                                color: page.sortField === modelData.key ? Theme.textPrimary : Theme.textSecondary
                                 font.pixelSize: 10
                             }
 
@@ -468,16 +394,15 @@ Item {
                     }
 
                     Rectangle {
-                        implicitWidth: 22
-                        implicitHeight: 22
-                        radius: 11
-                        color: directionArea.containsMouse ? "#F5EEF4" : "transparent"
-                        border.color: "#EFE3ED"
+                        implicitWidth: 20
+                        implicitHeight: 20
+                        radius: Theme.radiusSmall
+                        color: directionArea.containsMouse ? Theme.hoverOverlay : "transparent"
 
                         Text {
                             anchors.centerIn: parent
                             text: page.sortAscending ? "↑" : "↓"
-                            color: "#A593AE"
+                            color: Theme.textSecondary
                             font.pixelSize: 11
                         }
 
@@ -498,7 +423,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    spacing: 2
+                    spacing: 0
                     visible: page.mode === "conversations"
                     model: page.shownConversations
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -507,28 +432,18 @@ Item {
                         required property var modelData
                         width: sidebarList.width
                         height: 64
-                        radius: 12
                         color: {
-                            if (page.view.currentTalker === modelData.talker)
-                                return "#FFE9F2"
-                            return conversationArea.containsMouse ? "#FBF1F7" : "transparent"
+                            if (page.view !== null && page.view.currentTalker === modelData.talker)
+                                return Theme.rowSelected
+                            return conversationArea.containsMouse ? Theme.hoverOverlay : "transparent"
                         }
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 1
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 3
-                            height: 26
-                            radius: 1.5
-                            color: "#E58FB4"
-                            visible: page.view.currentTalker === modelData.talker
-                        }
+                        readonly property bool selected: page.view !== null && page.view.currentTalker === modelData.talker
+                        readonly property color secondaryText: selected ? "#D8F3E3" : Theme.textSecondary
 
                         Avatar {
                             id: rowAvatar
                             anchors.left: parent.left
-                            anchors.leftMargin: 8
+                            anchors.leftMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
                             diameter: 38
                             displayName: modelData.name
@@ -541,13 +456,12 @@ Item {
                             anchors.left: rowAvatar.right
                             anchors.leftMargin: 10
                             anchors.top: parent.top
-                            anchors.topMargin: 10
+                            anchors.topMargin: 12
                             anchors.right: rowTime.left
                             anchors.rightMargin: 8
                             text: modelData.name
-                            color: "#4B3B57"
+                            color: parent.selected ? Theme.textOnSelected : Theme.textPrimary
                             font.pixelSize: 13
-                            font.bold: true
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
@@ -555,11 +469,11 @@ Item {
                         Text {
                             id: rowTime
                             anchors.right: parent.right
-                            anchors.rightMargin: 10
+                            anchors.rightMargin: 12
                             anchors.top: parent.top
-                            anchors.topMargin: 11
+                            anchors.topMargin: 14
                             text: modelData.timeText
-                            color: "#BDAEC6"
+                            color: parent.secondaryText
                             font.pixelSize: 10
                         }
 
@@ -571,7 +485,7 @@ Item {
                             anchors.top: rowName.bottom
                             anchors.topMargin: 3
                             text: modelData.preview
-                            color: "#A593AE"
+                            color: parent.secondaryText
                             font.pixelSize: 11
                             elide: Text.ElideRight
                             maximumLineCount: 1
@@ -579,11 +493,11 @@ Item {
 
                         Text {
                             anchors.right: parent.right
-                            anchors.rightMargin: 10
+                            anchors.rightMargin: 12
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 10
                             text: modelData.messageCount > 0 ? qsTr("%1 messages").arg(modelData.messageCount) : ""
-                            color: "#BDAEC6"
+                            color: parent.secondaryText
                             font.pixelSize: 10
                         }
 
@@ -601,7 +515,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    spacing: 2
+                    spacing: 0
                     visible: page.mode === "contacts"
                     model: page.shownContacts
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -610,13 +524,12 @@ Item {
                         required property var modelData
                         width: sidebarList.width
                         height: 54
-                        radius: 10
-                        color: contactArea.containsMouse ? "#FBF1F7" : "transparent"
+                        color: contactArea.containsMouse ? Theme.hoverOverlay : "transparent"
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 10
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
                             spacing: 10
 
                             Avatar {
@@ -633,7 +546,7 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.name
-                                    color: "#4B3B57"
+                                    color: Theme.textPrimary
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
                                 }
@@ -641,7 +554,7 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.remark.length > 0 ? qsTr("Remark: %1").arg(modelData.remark) : modelData.userName
-                                    color: "#B0A0B9"
+                                    color: Theme.textSecondary
                                     font.pixelSize: 10
                                     elide: Text.ElideRight
                                 }
@@ -649,7 +562,7 @@ Item {
 
                             Text {
                                 text: page.kindLabel(modelData.kind)
-                                color: "#C2B4CB"
+                                color: Theme.textSecondary
                                 font.pixelSize: 10
                             }
                         }
@@ -672,24 +585,41 @@ Item {
         Rectangle {
             Layout.fillHeight: true
             Layout.fillWidth: true
-            color: "#FFFFFF"
+            color: Theme.chatBackground
+            radius: page.detailOpen ? 0 : page.shellRadius
+
+            Rectangle {
+                anchors.left: parent.left
+                width: page.shellRadius
+                height: parent.height
+                color: Theme.chatBackground
+                visible: page.shellRadius > 0
+            }
 
             ColumnLayout {
                 anchors.fill: parent
+                anchors.topMargin: Theme.titleBarHeight
                 spacing: 0
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    color: "#FFFFFF"
-                    border.color: "#F5EBF2"
-                    border.width: 0
+                    Layout.preferredHeight: Theme.headerHeight
+                    color: Theme.chatBackground
+                    radius: page.detailOpen ? 0 : page.shellRadius
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: page.shellRadius
+                        color: Theme.chatBackground
+                        visible: page.shellRadius > 0
+                    }
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 16
+                        anchors.leftMargin: 20
                         anchors.rightMargin: 12
-                        spacing: 10
+                        spacing: 6
 
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -698,98 +628,32 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: page.hasSelection ? page.view.currentTitle : (page.view !== null && page.view.state === "opening" ? qsTr("Opening database…") : (page.view !== null && page.view.state === "error" ? qsTr("Unable to open database") : ""))
-                                color: "#4B3B57"
-                                font.pixelSize: 15
-                                font.bold: true
+                                color: Theme.textPrimary
+                                font.pixelSize: 16
                                 elide: Text.ElideRight
                             }
 
                             Text {
                                 Layout.fillWidth: true
                                 text: page.hasSelection ? qsTr("%1 · %2 messages").arg(page.kindLabel(page.view.currentKind)).arg(page.view.messageCount) : ""
-                                color: "#B0A0B9"
+                                color: Theme.textSecondary
                                 font.pixelSize: 10
                             }
                         }
 
-                        PillButton {
+                        IconButton {
                             visible: page.hasSelection
-                            implicitWidth: 76
-                            implicitHeight: 30
-                            fontSize: 11
-                            primary: false
-                            label: page.searchOpen || page.searchResultsOpen ? qsTr("Collapse") : qsTr("Search")
-                            onClicked: {
-                                if (page.searchOpen || page.searchResultsOpen) {
-                                    page.closeSearch()
-                                    return
-                                }
-                                page.searchScopeAll = false
-                                page.searchKeyword = ""
-                                page.searchOpen = true
-                                Qt.callLater(function() { searchField.forceActiveFocus() })
-                            }
+                            source: "qrc:/icons/ic_search_regular.svg"
+                            onClicked: page.toggleSearch()
                         }
 
-                        PillButton {
+                        IconButton {
                             visible: page.hasSelection
-                            implicitWidth: 76
-                            implicitHeight: 30
-                            fontSize: 11
-                            primary: false
-                            label: page.detailOpen ? qsTr("Hide Details") : qsTr("Details")
+                            source: "qrc:/icons/ic_more.svg"
                             onClicked: {
                                 page.detailOpen = !page.detailOpen
                                 if (page.detailOpen && page.view.currentKind === 2)
                                     page.view.loadMembers(page.view.currentTalker)
-                            }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 56 : 0
-                    visible: page.searchOpen && !page.searchScopeAll
-                    color: "#FDF8FB"
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
-
-                        TextField {
-                            id: searchField
-                            Layout.fillWidth: true
-                            placeholderText: qsTr("Search chat history")
-                            color: "#5A4A66"
-                            font.pixelSize: 12
-                            leftPadding: 10
-                            topPadding: 6
-                            bottomPadding: 6
-                            selectByMouse: true
-                            background: Rectangle {
-                                radius: 10
-                                color: "#FFFFFF"
-                                border.color: "#EFE3ED"
-                            }
-                            onAccepted: {
-                                page.searchKeyword = text
-                                page.runSearch()
-                            }
-                            Keys.onEscapePressed: page.closeSearch()
-                        }
-
-                        PillButton {
-                            implicitWidth: 72
-                            implicitHeight: 30
-                            fontSize: 11
-                            label: qsTr("Search")
-                            enabled: searchField.text.length > 0
-                            onClicked: {
-                                page.searchKeyword = searchField.text
-                                page.runSearch()
                             }
                         }
                     }
@@ -817,10 +681,10 @@ Item {
                             height: implicitHeight
                             visible: height > 0
 
-                            PillButton {
+                            ActionButton {
                                 anchors.centerIn: parent
-                                implicitWidth: 110
-                                implicitHeight: 26
+                                implicitWidth: 150
+                                implicitHeight: 28
                                 fontSize: 11
                                 primary: false
                                 label: qsTr("Load earlier messages")
@@ -856,126 +720,44 @@ Item {
                         z: 1
                         visible: page.view !== null && !page.view.loading && page.view.messageCount === 0
                         text: qsTr("No messages to show in this conversation")
-                        color: "#B9A9C2"
+                        color: Theme.textSecondary
                         font.pixelSize: 12
                     }
-                Loader {
-                    anchors.fill: parent
-                    active: page.searchResultsOpen && page.view !== null
-                    visible: active
-                    z: 3
 
-                    sourceComponent: Rectangle {
-                        color: "#FFFCFD"
-                        radius: 12
-                        border.color: "#F2E4EC"
+                    Loader {
+                        anchors.fill: parent
+                        active: page.searchResultsOpen && page.view !== null
+                        visible: active
+                        z: 3
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 8
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: page.view.searching ? qsTr("Searching…") : qsTr("Results · %1 · %2").arg(page.view.searchResults.length).arg(page.searchScopeAll ? qsTr("All chats") : qsTr("Current chat"))
-                                    color: "#4B3B57"
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                }
-
-                                PillButton {
-                                    implicitWidth: 78
-                                    implicitHeight: 28
-                                    fontSize: 11
-                                    primary: false
-                                    label: qsTr("Close")
-                                    onClicked: page.closeSearch()
-                                }
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                visible: page.view.searching
-
-                                BusyIndicator {
-                                    anchors.centerIn: parent
-                                    running: page.view.searching
-                                    implicitWidth: 28
-                                    implicitHeight: 28
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                verticalAlignment: Text.AlignVCenter
-                                visible: !page.view.searching && page.view.searchResults.length === 0
-                                text: qsTr("No matching messages. Try another keyword.")
-                                color: "#A593AE"
-                                font.pixelSize: 12
-                                horizontalAlignment: Text.AlignHCenter
-                            }
-
-                            ListView {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                visible: !page.view.searching && page.view.searchResults.length > 0
-                                clip: true
-                                model: page.view.searchResults
-                                spacing: 4
-                                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    width: ListView.view.width
-                                    height: 54
-                                    radius: 10
-                                    color: resultArea.containsMouse ? "#FFF0F6" : "#FFFFFF"
-                                    border.color: "#F3E4EE"
-
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 8
-                                        spacing: 2
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: modelData.conversationName + " · " + modelData.fullTime
-                                            color: "#B089A8"
-                                            font.pixelSize: 10
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: modelData.preview
-                                            color: "#5A4A66"
-                                            font.pixelSize: 12
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: resultArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            page.view.selectConversation(modelData.talker)
-                                            page.view.loadAround(modelData.createTime, modelData.localId)
-                                            page.closeSearch()
-                                        }
-                                    }
-                                }
+                        sourceComponent: SearchResultsPanel {
+                            view: page.view
+                            scopeAll: page.searchScopeAll
+                            cornerRadius: page.detailOpen ? 0 : page.shellRadius
+                            onCloseRequested: page.closeSearch()
+                            onResultActivated: function(talker, createTime, localId) {
+                                page.view.selectConversation(talker)
+                                page.view.loadAround(createTime, localId)
+                                page.closeSearch()
                             }
                         }
                     }
                 }
+
+                SearchComposer {
+                    id: searchComposer
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.bottomMargin: 10
+                    Layout.preferredHeight: visible ? 96 : 0
+                    visible: page.searchOpen && !page.searchScopeAll
+                    searching: page.view !== null && page.view.searching
+                    onSubmitted: function(keyword) {
+                        page.searchKeyword = keyword
+                        page.runSearch()
+                    }
+                    onDismissed: page.closeSearch()
                 }
 
                 Item {
@@ -998,7 +780,7 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("Opening database…")
-                            color: "#8B7A95"
+                            color: Theme.textSecondary
                             font.pixelSize: 12
                         }
                     }
@@ -1014,12 +796,12 @@ Item {
                             width: 42
                             height: 42
                             radius: 21
-                            color: "#FDECF1"
+                            color: "#FDECEC"
 
                             Text {
                                 anchors.centerIn: parent
                                 text: "!"
-                                color: "#D05A7A"
+                                color: Theme.danger
                                 font.pixelSize: 20
                                 font.bold: true
                             }
@@ -1029,7 +811,7 @@ Item {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: qsTr("Unable to open this database")
-                            color: "#5A4A66"
+                            color: Theme.textPrimary
                             font.pixelSize: 13
                             font.bold: true
                         }
@@ -1038,12 +820,12 @@ Item {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: page.view !== null ? page.view.errorText : ""
-                            color: "#A593AE"
+                            color: Theme.textSecondary
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                         }
 
-                        PillButton {
+                        ActionButton {
                             Layout.alignment: Qt.AlignHCenter
                             implicitWidth: 126
                             implicitHeight: 34
@@ -1058,32 +840,20 @@ Item {
                         spacing: 8
                         visible: page.view !== null && page.view.state !== "opening" && page.view.state !== "error"
 
-                        Item {
+                        Image {
                             Layout.alignment: Qt.AlignHCenter
-                            width: 46
-                            height: 40
-
-                            Rectangle {
-                                width: 46
-                                height: 32
-                                radius: 12
-                                color: "#F3E4EE"
-                            }
-
-                            Rectangle {
-                                x: 10
-                                y: 28
-                                width: 12
-                                height: 12
-                                rotation: 45
-                                color: "#F3E4EE"
-                            }
+                            Layout.preferredWidth: 46
+                            Layout.preferredHeight: 40
+                            source: "qrc:/icons/ic_chat_gray.svg"
+                            fillMode: Image.PreserveAspectFit
+                            sourceSize.width: 92
+                            sourceSize.height: 80
                         }
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: page.view !== null && page.view.conversations.length === 0 ? qsTr("No conversations to display in this database") : qsTr("Select a conversation on the left to view its messages")
-                            color: "#B0A0B9"
+                            color: Theme.textSecondary
                             font.pixelSize: 12
                         }
                     }
@@ -1091,184 +861,13 @@ Item {
             }
         }
 
-        Rectangle {
+        DetailsPanel {
             Layout.fillHeight: true
-            Layout.preferredWidth: page.detailOpen ? 288 : 0
+            Layout.preferredWidth: page.detailOpen ? Theme.detailsWidth : 0
             visible: page.detailOpen
-            color: "#FDFAFD"
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 10
-
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Conversation Info")
-                    color: "#4B3B57"
-                    font.pixelSize: 14
-                    font.bold: true
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    Avatar {
-                        diameter: 44
-                        displayName: page.view.currentTitle
-                        userName: page.view.currentTalker
-                        view: page.view
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.view.currentTitle
-                            color: "#4B3B57"
-                            font.pixelSize: 13
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.kindLabel(page.view.currentKind)
-                            color: "#A593AE"
-                            font.pixelSize: 11
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: talkerColumn.implicitHeight + 16
-                    radius: 10
-                    color: "#FFFFFF"
-                    border.color: "#F0E2EA"
-
-                    ColumnLayout {
-                        id: talkerColumn
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 4
-
-                        Text {
-                            text: qsTr("Conversation ID")
-                            color: "#B0A0B9"
-                            font.pixelSize: 10
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.view.currentTalker
-                            color: "#6B5A78"
-                            font.pixelSize: 11
-                            wrapMode: Text.WrapAnywhere
-                        }
-
-                        Text {
-                            text: qsTr("Click to copy")
-                            color: "#C9A9D8"
-                            font.pixelSize: 10
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: page.copyText(page.view.currentTalker)
-                            }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: infoColumn.implicitHeight + 16
-                    radius: 10
-                    color: "#FFFFFF"
-                    border.color: "#F0E2EA"
-
-                    ColumnLayout {
-                        id: infoColumn
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 4
-
-                        Text {
-                            text: qsTr("Database")
-                            color: "#B0A0B9"
-                            font.pixelSize: 10
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.view.versionLabel
-                            color: "#6B5A78"
-                            font.pixelSize: 11
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.view.databasePath
-                            color: "#A593AE"
-                            font.pixelSize: 10
-                            wrapMode: Text.WrapAnywhere
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.view.selfName.length > 0 ? qsTr("Me: %1").arg(page.view.selfName) : ""
-                            color: "#A593AE"
-                            font.pixelSize: 10
-                        }
-                    }
-                }
-
-                Text {
-                    visible: page.view.currentKind === 2
-                    Layout.fillWidth: true
-                    text: qsTr("Members (%1)").arg(page.view.members.length)
-                    color: "#4B3B57"
-                    font.pixelSize: 12
-                    font.bold: true
-                }
-
-                ListView {
-                    visible: page.view.currentKind === 2
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    model: page.view.members
-                    spacing: 2
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                    delegate: RowLayout {
-                        required property var modelData
-                        width: ListView.view.width
-                        height: 34
-                        spacing: 8
-
-                        Avatar {
-                            diameter: 24
-                            displayName: modelData.name
-                            userName: modelData.userName
-                            view: page.view
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: modelData.name
-                            color: "#6B5A78"
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
-
-                Item { Layout.fillHeight: true }
-            }
+            view: page.view
+            cornerRadius: page.shellRadius
+            kindText: page.view !== null ? page.kindLabel(page.view.currentKind) : ""
         }
     }
 }

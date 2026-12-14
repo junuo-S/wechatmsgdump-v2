@@ -1,5 +1,8 @@
 import QtQuick
+import "../theme"
 
+// Square-rounded WeChat avatar with lazy provider-backed picture and a neutral
+// initial-letter fallback.
 Item {
     id: root
     property string userName: ""
@@ -7,8 +10,8 @@ Item {
     property string imageSource: ""
     property var view: null
     property int diameter: 40
-    property color fallbackColor: "#F5DCE9"
-    property color fallbackTextColor: "#B05F86"
+    property color fallbackColor: "#C8C8C8"
+    property color fallbackTextColor: "#FFFFFF"
     property string loadedSource: ""
     readonly property bool hasPicture: picture.status === Image.Ready && picture.sourceSize.width > 8
     implicitWidth: diameter
@@ -54,7 +57,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: width / 2
+        radius: Theme.avatarRadius
         color: root.fallbackColor
         clip: true
 

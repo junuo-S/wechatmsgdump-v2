@@ -1,15 +1,18 @@
 import QtQuick
+import "../theme"
 
+// Frameless-window caption button (min / max / restore / close) with drawn
+// glyphs, restyled to the WeChat gray caption palette.
 Rectangle {
     id: windowButton
     property string kind: "close"
     property bool danger: false
     signal clicked()
-    width: 32
+    width: 40
     height: 32
-    radius: 8
-    color: area.containsMouse ? (windowButton.danger ? "#E05A7A" : "#F3E6F0") : "transparent"
-    readonly property color strokeColor: windowButton.danger && area.containsMouse ? "#FFFFFF" : "#8B7A95"
+    radius: Theme.radiusSmall
+    color: area.containsMouse ? (windowButton.danger ? Theme.danger : Theme.hoverOverlayRail) : "transparent"
+    readonly property color strokeColor: windowButton.danger && area.containsMouse ? "#FFFFFF" : Theme.iconRegular
 
     Item {
         anchors.centerIn: parent
