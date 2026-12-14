@@ -32,6 +32,7 @@ ApplicationWindow {
     readonly property bool viewerRegistered: view !== null
     readonly property string viewerState: view !== null ? view.state : "idle"
     readonly property int messageCount: view !== null ? view.messageCount : 0
+    readonly property int memberCount: view !== null ? view.members.length : 0
 
     function openDatabasePath(path) {
         if (path === undefined || path === null || path.length === 0)

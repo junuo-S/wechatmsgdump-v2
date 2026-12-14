@@ -491,8 +491,8 @@ bool JParserV3::loadGroupMembers(const QString &room, QList<JViewGroupMember> *m
 	query.addBindValue(room);
 	if (!query.exec() || !query.next())
 		return true;
-	const QStringList userNames = query.value(0).toString().split(QChar(0x07), Qt::SkipEmptyParts);
-	const QStringList displayNames = query.value(1).toString().split(QChar(0x07), Qt::SkipEmptyParts);
+	const QStringList userNames = query.value(0).toString().split(QChar(0x07), Qt::KeepEmptyParts);
+	const QStringList displayNames = query.value(1).toString().split(QChar(0x07), Qt::KeepEmptyParts);
 	QSet<QString> seen;
 	for (int index = 0; index < userNames.size(); ++index)
 	{

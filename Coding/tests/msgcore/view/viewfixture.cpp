@@ -58,6 +58,11 @@ QString JViewFixture:: GroupTalker()
 	return QStringLiteral("team") + QStringLiteral("@chatroom");
 }
 
+QString JViewFixture:: BlankSlotTalker()
+{
+	return QStringLiteral("blankslot") + QStringLiteral("@chatroom");
+}
+
 QByteArray JViewFixture:: Lz4Compress(const QByteArray &input)
 {
 	const int bound = LZ4_compressBound(input.size());
@@ -89,6 +94,46 @@ QByteArray JViewFixture:: BytesExtraSender(const QString &userName)
 	extra.append(static_cast<char>(name.size()));
 	extra.append(name);
 	return extra;
+}
+
+namespace
+{
+QByteArray Varint(quint64 value)
+{
+	QByteArray bytes;
+	do
+	{
+		char byte = static_cast<char>(value & 0x7F);
+		value >>= 7;
+		if (value != 0)
+			byte = static_cast<char>(byte | 0x80);
+		bytes.append(byte);
+	} while (value != 0);
+	return bytes;
+}
+
+QByteArray DelimitedField(int field, const QByteArray &payload)
+{
+	QByteArray bytes = Varint((static_cast<quint64>(field) << 3) | 2);
+	bytes.append(Varint(static_cast<quint64>(payload.size())));
+	bytes.append(payload);
+	return bytes;
+}
+}
+
+QByteArray JViewFixture:: RoomRosterBuffer(const QList<QPair<QString, QString>> &members)
+{
+	QByteArray buffer;
+	for (const QPair<QString, QString> &member : members)
+	{
+		QByteArray entry = DelimitedField(1, member.first.toUtf8());
+		if (!member.second.isEmpty())
+			entry.append(DelimitedField(2, member.second.toUtf8()));
+		buffer.append(DelimitedField(1, entry));
+	}
+	buffer.append(Varint((static_cast<quint64>(3) << 3) | 0));
+	buffer.append(Varint(700000015));
+	return buffer;
 }
 
 QString JViewFixture:: CreateV39Database(const QString &directory)
@@ -142,6 +187,10 @@ QString JViewFixture:: CreateV39Database(const QString &directory)
 	room.addBindValue(GroupTalker());
 	room.addBindValue(QStringLiteral("alice") + QChar(0x07) + QStringLiteral("bob") + QChar(0x07) + QStringLiteral("carol"));
 	room.addBindValue(QStringLiteral("Alice") + QChar(0x07) + QStringLiteral("Bob") + QChar(0x07) + QStringLiteral("Carol"));
+	room.exec();
+	room.addBindValue(BlankSlotTalker());
+	room.addBindValue(QStringLiteral("alice") + QChar(0x07) + QChar(0x07) + QStringLiteral("zed"));
+	room.addBindValue(QStringLiteral("Alice") + QChar(0x07) + QStringLiteral("Bob") + QChar(0x07) + QStringLiteral("Zed"));
 	room.exec();
 	QSqlQuery message(database);
 	message.prepare(QStringLiteral("INSERT INTO MSG (localId, MsgSvrID, CreateTime, Type, SubType, IsSender, StrTalker, "
@@ -248,7 +297,8 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	Exec(database, QStringLiteral("CREATE TABLE name2id (username TEXT)"));
 	Exec(database, QStringLiteral("CREATE TABLE SessionTable (username TEXT, unread_count INTEGER, is_hidden INTEGER, "
 		"summary TEXT, sort_timestamp INTEGER, last_timestamp INTEGER, last_msg_type INTEGER, last_msg_sub_type INTEGER)"));
-	Exec(database, QStringLiteral("CREATE TABLE chat_room (id INTEGER PRIMARY KEY, username TEXT)"));
+	Exec(database, QStringLiteral("CREATE TABLE chat_room (id INTEGER PRIMARY KEY, username TEXT, owner TEXT, "
+		"ext_buffer BLOB)"));
 	Exec(database, QStringLiteral("CREATE TABLE chatroom_member (room_id INTEGER, member_id INTEGER)"));
 	Exec(database, QStringLiteral("CREATE TABLE head_image (username TEXT, image_buffer BLOB, update_time INTEGER)"));
 	const QString self = SelfUserName();
@@ -309,13 +359,17 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	session.bindValue(5, 1699999999);
 	session.exec();
 	QSqlQuery room(database);
-	room.prepare(QStringLiteral("INSERT INTO chat_room (id, username) VALUES (?, ?)"));
+	room.prepare(QStringLiteral("INSERT INTO chat_room (id, username, owner, ext_buffer) VALUES (?, ?, ?, ?)"));
 	room.addBindValue(1);
 	room.addBindValue(GroupTalker());
+	room.addBindValue(QStringLiteral("carol"));
+	room.addBindValue(RoomRosterBuffer({qMakePair(QStringLiteral("carol"), QStringLiteral("Carol G")),
+		qMakePair(QStringLiteral("bob"), QString()),
+		qMakePair(QStringLiteral("alice"), QStringLiteral("Alice G"))}));
 	room.exec();
 	QSqlQuery member(database);
 	member.prepare(QStringLiteral("INSERT INTO chatroom_member (room_id, member_id) VALUES (?, ?)"));
-	for (int id = 1; id <= 3; ++id)
+	for (int id = 2; id <= 4; ++id)
 	{
 		member.addBindValue(1);
 		member.addBindValue(id);

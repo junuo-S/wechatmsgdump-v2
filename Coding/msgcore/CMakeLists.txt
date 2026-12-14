@@ -75,6 +75,8 @@ junuo_sources(
     src/view/database/viewlocator.h
     src/view/manager/viewmanager.cpp
     src/view/manager/viewmanager.h
+    src/view/parser/chatroomroster.cpp
+    src/view/parser/chatroomroster.h
     src/view/parser/databaseparser.cpp
     src/view/parser/databaseparser.h
     src/view/parser/parserfactory.cpp

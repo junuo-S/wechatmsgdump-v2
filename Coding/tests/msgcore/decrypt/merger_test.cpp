@@ -246,3 +246,62 @@ TEST(MergerTest, ReportsFailureWhenTheOutputFileCannotBeReplaced)
 	EXPECT_EQ(report.mergedDatabases, 0);
 	EXPECT_EQ(report.failedTables, 0);
 }
+
+TEST(MergerTest, KeepsContactIdIndexAndResolvesGroupMembers)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString contactPath = directory.filePath(QStringLiteral("contact.db"));
+	const QString ftsPath = directory.filePath(QStringLiteral("contact_fts.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	WithDatabase(contactPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE contact (username TEXT NOT NULL, nick_name TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE name2id (username TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE chat_room (id INTEGER PRIMARY KEY, username TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE chatroom_member (room_id INTEGER, member_id INTEGER)")));
+		             QSqlQuery insert(database);
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO contact (username, nick_name) VALUES "
+		                                                    "('wxid_alpha', 'Alpha'), ('wxid_beta', 'Beta'), ('wxid_gamma', 'Gamma')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO name2id (username) VALUES "
+		                                                    "('wxid_alpha'), ('wxid_beta'), ('wxid_gamma')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO chat_room (id, username) VALUES (1, 'room@chatroom')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO chatroom_member (room_id, member_id) VALUES (1, 1), (1, 2), (1, 3)")));
+	             });
+	WithDatabase(ftsPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE name2id (user_name TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE message_fts_v3 (content TEXT)")));
+		             QSqlQuery insert(database);
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO name2id (user_name) VALUES "
+		                                                    "('fts_one'), ('fts_two'), ('fts_three')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO message_fts_v3 (content) VALUES ('hello')")));
+	             });
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{contactPath, ftsPath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_EQ(report.mergedDatabases, 2);
+	EXPECT_EQ(report.failedTables, 0);
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery ids(database);
+		             ASSERT_TRUE(ids.exec(QStringLiteral("SELECT COUNT(*) FROM main.name2id")));
+		             ASSERT_TRUE(ids.next());
+		             EXPECT_EQ(ids.value(0).toInt(), 3);
+		             QSqlQuery members(database);
+		             ASSERT_TRUE(members.exec(QStringLiteral(
+		                 "SELECT member_name FROM main.wmd_member WHERE room_name = 'room@chatroom' ORDER BY member_name")));
+		             QStringList names;
+		             while (members.next())
+			             names.append(members.value(0).toString());
+		             EXPECT_EQ(names, QStringList({QStringLiteral("wxid_alpha"), QStringLiteral("wxid_beta"), QStringLiteral("wxid_gamma")}));
+		             QSqlQuery indexed(database);
+		             ASSERT_TRUE(indexed.exec(QStringLiteral("SELECT username FROM main.name2id WHERE rowid = 1")));
+		             ASSERT_TRUE(indexed.next());
+		             EXPECT_EQ(indexed.value(0).toString(), QStringLiteral("wxid_alpha"));
+	             });
+}

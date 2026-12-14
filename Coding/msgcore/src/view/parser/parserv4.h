@@ -33,6 +33,9 @@ public:
 private:
 	bool loadContactsTable(QString *errorMessage);
 	bool loadNameToId(QString *errorMessage);
+	bool appendMembersFromRoomBuffer(const QString &room, QList<JViewGroupMember> *members);
+	bool appendMembersFromMemberTable(const QString &room, QList<JViewGroupMember> *members);
+	bool appendMembersFromIdIndex(const QString &room, QList<JViewGroupMember> *members, QString *errorMessage);
 	bool loadSenderNames(QString *errorMessage);
 	bool loadSenderNamesFromTable(QString *errorMessage);
 	void loadSenderNamesFromShards();

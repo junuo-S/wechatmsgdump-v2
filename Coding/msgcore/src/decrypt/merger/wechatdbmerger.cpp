@@ -49,6 +49,23 @@ static bool FindTableName(QSqlDatabase &database, const QString &table, QString 
 	return true;
 }
 
+static bool HasSourceTable(QSqlDatabase &database, const QString &table)
+{
+	QSqlQuery query(database);
+	query.prepare(QStringLiteral("SELECT name FROM src.sqlite_master WHERE type='table' AND lower(name) = lower(?)"));
+	query.addBindValue(table);
+	if (!query.exec())
+		return false;
+	return query.next();
+}
+
+static bool IsExternalIdIndex(QSqlDatabase &database, const QString &table)
+{
+	if (table.compare(QStringLiteral("name2id"), Qt::CaseInsensitive) != 0)
+		return false;
+	return !HasSourceTable(database, QStringLiteral("contact"));
+}
+
 static bool EnsureSenderTable(QSqlDatabase &database)
 {
 	QSqlQuery create(database);
@@ -80,6 +97,38 @@ static bool EmbedSenderNames(QSqlDatabase &database, const QStringList &tables)
 	return true;
 }
 
+static bool EnsureMemberTable(QSqlDatabase &database)
+{
+	QSqlQuery create(database);
+	return create.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS main.wmd_member (room_name TEXT NOT NULL, member_name TEXT NOT NULL)"));
+}
+
+static bool EmbedGroupMembers(QSqlDatabase &database)
+{
+	if (!HasSourceTable(database, QStringLiteral("chat_room")) || !HasSourceTable(database, QStringLiteral("chatroom_member")) ||
+		!HasSourceTable(database, QStringLiteral("name2id")))
+		return true;
+	const QStringList idColumns = ListColumns(database, QStringLiteral("src"), QStringLiteral("name2id"));
+	QString idColumn;
+	if (idColumns.contains(QStringLiteral("user_name")))
+		idColumn = QStringLiteral("user_name");
+	else if (idColumns.contains(QStringLiteral("username")))
+		idColumn = QStringLiteral("username");
+	if (idColumn.isEmpty())
+		return true;
+	QString existing;
+	if (!FindTableName(database, QStringLiteral("wmd_member"), &existing) || !EnsureMemberTable(database))
+		return false;
+	QSqlQuery insert(database);
+	const QString sql = QStringLiteral("INSERT INTO main.wmd_member (room_name, member_name) "
+		"SELECT DISTINCT r.username, n.%1 FROM src.chatroom_member AS m "
+		"JOIN src.chat_room AS r ON r.id = m.room_id "
+		"JOIN src.name2id AS n ON n.rowid = m.member_id "
+		"WHERE n.%1 IS NOT NULL AND n.%1 <> ''")
+		.arg(QuoteIdentifier(idColumn));
+	return insert.exec(sql);
+}
+
 static bool CreateTable(QSqlDatabase &database, const QString &table)
 {
 	QSqlQuery info(database);
@@ -106,6 +155,8 @@ static bool CreateTable(QSqlDatabase &database, const QString &table)
 static bool MergeTable(QSqlDatabase &database, const QString &table, bool *merged)
 {
 	*merged = false;
+	if (IsExternalIdIndex(database, table))
+		return true;
 	QString existing;
 	if (!FindTableName(database, table, &existing))
 		return false;
@@ -165,6 +216,11 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 	{
 		QSqlQuery drop(database);
 		drop.exec(QStringLiteral("DROP TABLE IF EXISTS main.wmd_sender"));
+	}
+	if (succeeded && !EmbedGroupMembers(database))
+	{
+		QSqlQuery drop(database);
+		drop.exec(QStringLiteral("DROP TABLE IF EXISTS main.wmd_member"));
 	}
 	if (!EndTransaction(database, succeeded))
 		succeeded = false;

@@ -16,6 +16,7 @@
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
 
+#include "view/parser/chatroomroster.h"
 #include "view/parser/parserfactory.h"
 
 static const char *kMessageColumns = "local_id, server_id, create_time, local_type, real_sender_id, message_content, compress_content, WCDB_CT_message_content";
@@ -689,6 +690,71 @@ bool JParserV4::loadGroupMembers(const QString &room, QList<JViewGroupMember> *m
 	if (members == nullptr)
 		return false;
 	*members = QList<JViewGroupMember>();
+	if (appendMembersFromRoomBuffer(room, members))
+		return true;
+	if (appendMembersFromMemberTable(room, members))
+		return true;
+	return appendMembersFromIdIndex(room, members, errorMessage);
+}
+
+bool JParserV4::appendMembersFromRoomBuffer(const QString &room, QList<JViewGroupMember> *members)
+{
+	QStringList columns;
+	if (!connection().getColumnNames(QStringLiteral("chat_room"), &columns, nullptr))
+		return false;
+	if (!columns.contains(QStringLiteral("ext_buffer")))
+		return false;
+	QSqlQuery query(connection().database());
+	if (!query.prepare(QStringLiteral("SELECT ext_buffer FROM chat_room WHERE username = ?")))
+		return false;
+	query.addBindValue(room);
+	if (!query.exec() || !query.next())
+		return false;
+	const QList<JChatRoomRosterEntry> roster = JParseChatRoomRoster(query.value(0).toByteArray());
+	if (roster.isEmpty())
+		return false;
+	QSet<QString> seen;
+	for (const JChatRoomRosterEntry &entry : roster)
+	{
+		if (entry.userName.isEmpty() || seen.contains(entry.userName))
+			continue;
+		seen.insert(entry.userName);
+		JViewGroupMember member;
+		member.userName = entry.userName;
+		member.name = entry.nickName.isEmpty() ? displayName(entry.userName) : entry.nickName;
+		members->push_back(member);
+	}
+	return !members->isEmpty();
+}
+
+bool JParserV4::appendMembersFromMemberTable(const QString &room, QList<JViewGroupMember> *members)
+{
+	bool exists = false;
+	if (!connection().hasTable(QStringLiteral("wmd_member"), &exists, nullptr) || !exists)
+		return false;
+	QSqlQuery query(connection().database());
+	if (!query.prepare(QStringLiteral("SELECT member_name FROM wmd_member WHERE room_name = ?")))
+		return false;
+	query.addBindValue(room);
+	if (!query.exec())
+		return false;
+	QSet<QString> seen;
+	while (query.next())
+	{
+		const QString userName = query.value(0).toString();
+		if (userName.isEmpty() || seen.contains(userName))
+			continue;
+		seen.insert(userName);
+		JViewGroupMember member;
+		member.userName = userName;
+		member.name = displayName(userName);
+		members->push_back(member);
+	}
+	return !members->isEmpty();
+}
+
+bool JParserV4::appendMembersFromIdIndex(const QString &room, QList<JViewGroupMember> *members, QString *errorMessage)
+{
 	QSqlQuery roomQuery(connection().database());
 	if (!roomQuery.prepare(QStringLiteral("SELECT id FROM chat_room WHERE username = ?")))
 	{

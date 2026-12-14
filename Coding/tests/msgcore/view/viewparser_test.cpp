@@ -52,6 +52,16 @@ static QList<JViewMessage> LoadAll(IJWeChatDBViewManager *manager, const QString
 	return messages;
 }
 
+static const JViewGroupMember *FindMember(const QList<JViewGroupMember> &members, const QString &userName)
+{
+	for (const JViewGroupMember &member : members)
+	{
+		if (member.userName == userName)
+			return &member;
+	}
+	return nullptr;
+}
+
 TEST(JViewParserTest, OpensV39Fixture)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
@@ -232,5 +242,55 @@ TEST(JViewParserTest, ReadsV4Messages)
 	QList<JViewGroupMember> members;
 	ASSERT_TRUE(manager->getGroupMembers(JViewFixture::GroupTalker(), &members, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(members.size(), 3);
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, ReadsV4GroupMembersFromRoomBuffer)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewGroupMember> members;
+	ASSERT_TRUE(manager->getGroupMembers(JViewFixture::GroupTalker(), &members, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(members.size(), 3);
+	EXPECT_EQ(members.at(0).userName, QStringLiteral("carol"));
+	EXPECT_EQ(members.at(1).userName, QStringLiteral("bob"));
+	EXPECT_EQ(members.at(2).userName, QStringLiteral("alice"));
+	EXPECT_EQ(FindMember(members, QStringLiteral("self")), nullptr);
+	const JViewGroupMember *carol = FindMember(members, QStringLiteral("carol"));
+	ASSERT_NE(carol, nullptr);
+	EXPECT_EQ(carol->name, QStringLiteral("Carol G"));
+	const JViewGroupMember *alice = FindMember(members, QStringLiteral("alice"));
+	ASSERT_NE(alice, nullptr);
+	EXPECT_EQ(alice->name, QStringLiteral("Alice G"));
+	const JViewGroupMember *bob = FindMember(members, QStringLiteral("bob"));
+	ASSERT_NE(bob, nullptr);
+	EXPECT_EQ(bob->name, QStringLiteral("Bob"));
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, AlignsV39GroupDisplayNames)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV39Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewGroupMember> members;
+	ASSERT_TRUE(manager->getGroupMembers(JViewFixture::BlankSlotTalker(), &members, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(members.size(), 2);
+	const JViewGroupMember *zed = FindMember(members, QStringLiteral("zed"));
+	ASSERT_NE(zed, nullptr);
+	EXPECT_EQ(zed->name, QStringLiteral("Zed"));
 	manager->closeDatabase();
 }

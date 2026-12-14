@@ -192,7 +192,5 @@ Rectangle {
                 }
             }
         }
-
-        Item { Layout.fillHeight: true }
     }
 }

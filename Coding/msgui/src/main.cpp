@@ -177,7 +177,18 @@ static int RunApplication(int argc, char **argv)
 			}
 		}
 		if (openDetails && !databasePath.isEmpty())
+		{
 			QMetaObject::invokeMethod(root, "openDetailsFromOutside");
+			QElapsedTimer memberTimer;
+			memberTimer.start();
+			while (memberTimer.elapsed() < 5000)
+			{
+				application.processEvents(QEventLoop::AllEvents, 50);
+				if (root->property("memberCount").toInt() > 0)
+					break;
+				QThread::msleep(50);
+			}
+		}
 		if (!screenshotPath.isEmpty())
 		{
 			QElapsedTimer probeTimer;
