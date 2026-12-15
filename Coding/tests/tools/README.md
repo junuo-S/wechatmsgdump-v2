@@ -82,6 +82,10 @@ python Coding/tests/tools/measure_ui.py shot.png --pane-left 696 --pane-right 20
 # 按会话下标/关键字打开
 ./Coding/tests/tools/ui_smoke.ps1 -Db $env:WECHATMSGDUMP_VIEW_DB -WaitReady -OpenIndex 7 -Screenshot "$env:TEMP\\viewer.png"
 ./Coding/tests/tools/ui_smoke.ps1 -Db $env:WECHATMSGDUMP_VIEW_DB -Search "keyword" -Screenshot "$env:TEMP\\search.png"
+
+# 联系人页与通用人员卡片（--contact-index 用联系人列表下标，跳过分组标题）
+./Coding/tests/tools/ui_smoke.ps1 -Db $env:WECHATMSGDUMP_VIEW_DB -WaitReady -Contacts -ContactIndex 1 -Screenshot "$env:TEMP\\contacts.png"
+./Coding/tests/tools/ui_smoke.ps1 -Db $env:WECHATMSGDUMP_VIEW_DB -WaitReady -Person filehelper -Screenshot "$env:TEMP\\card.png"
 ```
 
 真实库路径统一用环境变量 `WECHATMSGDUMP_VIEW_DB`（与

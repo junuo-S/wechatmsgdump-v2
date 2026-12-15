@@ -138,6 +138,19 @@ struct JViewGroupMember
 	bool hasChatHistory = false;
 };
 
+struct JViewPersonInfo
+{
+	QString userName;
+	QString displayName;
+	QString nickName;
+	QString remark;
+	QString alias;
+	JContactCategory category = JContactCategory::Unknown;
+	bool isSelf = false;
+	bool known = false;
+	bool hasChatHistory = false;
+};
+
 struct JViewDatabaseInfo
 {
 	WeChatVersion version = WeChatVersion::UnknownVersion;

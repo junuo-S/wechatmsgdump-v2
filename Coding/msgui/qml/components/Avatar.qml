@@ -2,7 +2,8 @@ import QtQuick
 import "../theme"
 
 // Square-rounded WeChat avatar with lazy provider-backed picture and a neutral
-// initial-letter fallback.
+// initial-letter fallback. Clicking is opt-in so avatars embedded in clickable
+// rows keep forwarding their row's click instead of swallowing it.
 Item {
     id: root
     property string userName: ""
@@ -10,12 +11,14 @@ Item {
     property string imageSource: ""
     property var view: null
     property int diameter: 40
+    property bool clickable: false
     property color fallbackColor: "#C8C8C8"
     property color fallbackTextColor: "#FFFFFF"
     property string loadedSource: ""
     readonly property bool hasPicture: picture.status === Image.Ready && picture.sourceSize.width > 8
     implicitWidth: diameter
     implicitHeight: diameter
+    signal clicked()
 
     function initial() {
         var name = root.displayName.length > 0 ? root.displayName : root.userName
@@ -79,5 +82,13 @@ Item {
             font.pixelSize: Math.max(10, Math.round(root.diameter * 0.38))
             font.bold: true
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.clickable
+        hoverEnabled: root.clickable
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 }

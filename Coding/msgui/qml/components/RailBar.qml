@@ -2,15 +2,18 @@ import QtQuick
 import QtQuick.Layouts
 import "../theme"
 
-// Left WeChat rail: conversation / contact mode switches plus a back action.
-// Only modes that exist in the app are offered (no favorites / settings stubs).
+// Left WeChat rail: the signed-in account avatar above the conversation /
+// contact mode switches, plus a back action. Only modes that exist in the app
+// are offered (no favorites / settings stubs).
 Rectangle {
     id: rail
+    property var view: null
     property string mode: "conversations"
     property real cornerRadius: 0
     signal conversationsRequested()
     signal contactsRequested()
     signal backRequested()
+    signal selfInfoRequested(var anchor)
 
     color: Theme.railBackground
     radius: rail.cornerRadius
@@ -29,6 +32,18 @@ Rectangle {
         anchors.topMargin: Theme.titleBarHeight + 16
         anchors.bottomMargin: 12
         spacing: 12
+
+        // Signed-in account avatar, mirroring the reference client.
+        Avatar {
+            id: selfAvatar
+            Layout.alignment: Qt.AlignHCenter
+            diameter: 40
+            userName: rail.view !== null ? rail.view.selfTalker : ""
+            displayName: rail.view !== null ? rail.view.selfName : ""
+            clickable: rail.view !== null && rail.view.selfTalker.length > 0
+            view: rail.view
+            onClicked: rail.selfInfoRequested(selfAvatar)
+        }
 
         IconButton {
             Layout.alignment: Qt.AlignHCenter

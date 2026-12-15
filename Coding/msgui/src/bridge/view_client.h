@@ -5,6 +5,7 @@
 #include <QString>
 #include <QThread>
 #include <QVariantList>
+#include <QVariantMap>
 
 #include <atomic>
 #include <functional>
@@ -26,6 +27,7 @@ class JViewClient : public QObject
 	Q_PROPERTY(QString databasePath READ databasePath NOTIFY databaseChanged)
 	Q_PROPERTY(QString versionLabel READ versionLabel NOTIFY databaseChanged)
 	Q_PROPERTY(QString selfName READ selfName NOTIFY databaseChanged)
+	Q_PROPERTY(QString selfTalker READ selfTalker NOTIFY databaseChanged)
 	Q_PROPERTY(QVariantList conversations READ conversations NOTIFY conversationsChanged)
 	Q_PROPERTY(QVariantList contacts READ contacts NOTIFY contactsChanged)
 	Q_PROPERTY(QVariantList contactSummary READ contactSummary NOTIFY contactsChanged)
@@ -55,6 +57,7 @@ public:
 	QString databasePath() const;
 	QString versionLabel() const;
 	QString selfName() const;
+	QString selfTalker() const;
 	QVariantList conversations() const;
 	QVariantList contacts() const;
 	QVariantList contactSummary() const;
@@ -84,6 +87,7 @@ public:
 	Q_INVOKABLE void requestAvatar(const QString &userName);
 	Q_INVOKABLE void loadMembers(const QString &room);
 	Q_INVOKABLE QVariantList contactRows(const QString &query, int categoryFilter) const;
+	Q_INVOKABLE QVariantMap personInfo(const QString &userName, const QString &fallbackName) const;
 	Q_INVOKABLE void toggleContactGroup(const QString &groupKey);
 
 signals:
@@ -109,6 +113,8 @@ private:
 	void setState(const QString &state);
 	void setError(const QString &message);
 	void resetConversation();
+	JViewContact contactFor(const QString &userName) const;
+	QVariantMap conversationFor(const QString &talker) const;
 
 	Microsoft::WRL::ComPtr<IJWeChatDBViewManager> m_manager;
 	QThread m_taskThread;
@@ -120,6 +126,7 @@ private:
 	QString m_databasePath;
 	QString m_versionLabel;
 	QString m_selfName;
+	QString m_selfTalker;
 	QVariantList m_conversations;
 	QVariantList m_contacts;
 	QVariantList m_contactSummary;

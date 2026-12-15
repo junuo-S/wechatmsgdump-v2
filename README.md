@@ -10,7 +10,8 @@ C++20 + Qt 6，界面与核心通过 COM 接口解耦，同时支持微信 3.x �
 - **双体系支持**：3.x 从 `WeChatWin.dll` 内存读密钥；4.x 短时注入 hook，抓取每库独立的 AES 密钥。
 - **解密 + 合并**：逐库解密（含 `-wal` 最新页），合并为 `merged_db.db`。
 - **聊天记录查阅**：会话/联系人列表、消息分页、当前会话与全库搜索、群成员、头像、气泡详情。
-- **可自动化**：`msgui.dll` 支持 `--db`、`--open-first`、`--search`、`--screenshot`、`--self-test` 等参数。
+- **人员信息**：左栏展示本账号头像；点击任意头像弹出通用人员卡片，联系人页选中后右侧展示详情并可跳转会话。
+- **可自动化**：`msgui.dll` 支持 `--db`、`--open-first`、`--contacts`、`--contact-index`、`--person`、`--search`、`--screenshot`、`--self-test` 等参数。
 
 ## 微信版本支持
 
@@ -213,6 +214,7 @@ classDiagram
 1. 定位 `merged_db.db`：显式路径 → 解密结果目录 → 当前账号 → 最新账号 → 程序目录 → 当前目录。
 2. `JSchemaProber` 通过表结构判定 3.9 / 4.x，`JParserFactory` 创建对应解析器。
 3. 会话、联系人、群成员、消息分页、全库搜索全部走同一基类接口；4.x 额外处理 `Msg_<md5>` 分片表、`name2id` 发送者、zstd 解压与 `local_type` 位域。
+4. 人员卡片与联系人详情共用 `JPersonInfoBuilder`：把联系人属性（备注/昵称/微信号/类型）与会话统计（消息数/最近时间）合并成一份视图数据，界面只负责渲染。
 
 ## 如何编译
 

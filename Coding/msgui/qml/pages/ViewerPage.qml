@@ -31,6 +31,11 @@ Item {
     readonly property bool hasSelection: view !== null && view.currentTalker.length > 0
     readonly property var shownConversations: sortedConversations(view !== null ? view.conversations : [], filter, query, sortField, sortAscending)
     readonly property var contactRows: refreshContactRows()
+    // Contacts tab preview: clicking a contact fills this pane instead of
+    // jumping into the chat; opening the conversation stays an explicit action.
+    property string contactTalker: ""
+    property var contactProfile: null
+    readonly property bool contactPaneOpen: page.mode === "contacts" && page.contactTalker.length > 0
 
     function kindLabel(kind) {
         if (kind === 2)
@@ -141,6 +146,37 @@ Item {
         page.view.selectConversation(talker)
     }
 
+    function selectContact(userName) {
+        if (userName === undefined || userName === null || userName.length === 0)
+            return
+        page.contactTalker = userName
+        page.detailOpen = false
+        page.searchOpen = false
+        page.searchResultsOpen = false
+        page.refreshContactProfile()
+    }
+
+    function clearContactSelection() {
+        page.contactTalker = ""
+        page.contactProfile = null
+    }
+
+    function refreshContactProfile() {
+        if (page.view === null || page.contactTalker.length === 0) {
+            page.contactProfile = null
+            return
+        }
+        page.contactProfile = page.view.personInfo(page.contactTalker, "")
+    }
+
+    //! Resolves \a userName and shows the shared person card next to \a anchorItem.
+    function showPersonCard(userName, fallbackName, anchorItem) {
+        if (page.view === null || userName === undefined || userName === null || userName.length === 0)
+            return
+        var name = fallbackName === undefined || fallbackName === null ? "" : fallbackName
+        personCard.openFor(page.view.personInfo(userName, name), anchorItem)
+    }
+
     function searchFromOutside(keyword, currentChat) {
         if (currentChat === true) {
             page.searchScopeAll = false
@@ -159,6 +195,27 @@ Item {
         page.detailOpen = true
         if (page.view.currentKind === 2)
             page.view.loadMembers(page.view.currentTalker)
+    }
+
+    // Harness entry points (used by msgui_smoke --contacts/--contact-index/
+    // --person): they exercise the same handlers a user click runs.
+    function showContactsFromOutside() {
+        page.mode = "contacts"
+        page.detailOpen = false
+    }
+
+    function openContactAtFromOutside(index) {
+        page.mode = "contacts"
+        if (index < 0 || index >= page.contactRows.length)
+            return
+        var row = page.contactRows[index]
+        if (row.header === true || row.contact === undefined)
+            return
+        page.selectContact(row.contact.userName)
+    }
+
+    function openPersonCardFromOutside(userName, fallbackName) {
+        page.showPersonCard(userName, fallbackName === undefined ? "" : fallbackName, null)
     }
 
 
@@ -247,6 +304,14 @@ Item {
             if (page.view !== null)
                 page.view.clearSearch()
         }
+
+        function onConversationsChanged() {
+            page.refreshContactProfile()
+        }
+
+        function onDatabaseChanged() {
+            page.clearContactSelection()
+        }
     }
 
     RowLayout {
@@ -256,11 +321,15 @@ Item {
         RailBar {
             Layout.fillHeight: true
             Layout.preferredWidth: Theme.railWidth
+            view: page.view
             mode: page.mode
             cornerRadius: page.shellRadius
             onConversationsRequested: page.mode = "conversations"
             onContactsRequested: page.mode = "contacts"
             onBackRequested: page.back()
+            onSelfInfoRequested: function(anchor) {
+                page.showPersonCard(page.view !== null ? page.view.selfTalker : "", page.view !== null ? page.view.selfName : "", anchor)
+            }
         }
 
         Rectangle {
@@ -595,6 +664,12 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
+                            visible: !modelData.header
+                            color: page.contactTalker === modelData.contact.userName || contactArea.containsMouse ? Theme.hoverOverlay : "transparent"
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
                             visible: modelData.header
                             color: contactHeaderArea.containsMouse ? Theme.hoverOverlay : "transparent"
 
@@ -683,10 +758,7 @@ Item {
                             enabled: !modelData.header
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                page.view.selectConversation(modelData.contact.userName)
-                                page.mode = "conversations"
-                            }
+                            onClicked: page.selectContact(modelData.contact.userName)
                         }
                     }
                 }
@@ -711,6 +783,7 @@ Item {
                 anchors.fill: parent
                 anchors.topMargin: Theme.titleBarHeight
                 spacing: 0
+                visible: page.mode !== "contacts"
 
                 Rectangle {
                     Layout.fillWidth: true
@@ -822,6 +895,9 @@ Item {
                                 maxBubbleWidth: Math.max(200, (messageRowItem.width - 56) * 0.62)
                                 highlighted: page.highlightLocalId > 0 && messageRowItem.modelData.localId === page.highlightLocalId
                                 showDay: messageRowItem.index === 0 || (messageList.model[messageRowItem.index - 1] !== undefined && messageList.model[messageRowItem.index - 1].dayText !== messageRowItem.modelData.dayText)
+                                onPersonRequested: function(userName, fallbackName, anchor) {
+                                    page.showPersonCard(userName, fallbackName, anchor)
+                                }
                             }
                         }
                     }
@@ -970,6 +1046,53 @@ Item {
                     }
                 }
             }
+
+            // Contacts tab without a selection: guidance instead of the chat.
+            Item {
+                anchors.fill: parent
+                anchors.topMargin: Theme.titleBarHeight
+                visible: page.mode === "contacts" && !page.contactPaneOpen
+
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Image {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: 46
+                        Layout.preferredHeight: 40
+                        source: "qrc:/icons/ic_contacts_gray.svg"
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.width: 92
+                        sourceSize.height: 80
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("Select a contact on the left to view details")
+                        color: Theme.textSecondary
+                        font.pixelSize: 12
+                    }
+                }
+            }
+
+            ContactProfile {
+                id: contactProfilePane
+                anchors.fill: parent
+                visible: page.contactPaneOpen
+                view: page.view
+                info: page.contactProfile
+                categoryText: page.contactProfile !== null ? page.contactCategoryLabel(page.contactProfile.category) : ""
+                cornerRadius: page.shellRadius
+                onOpenConversationRequested: function(talker) {
+                    page.openConversation(talker)
+                    page.mode = "conversations"
+                }
+                onCopyAccountRequested: function(account) {
+                    page.copyText(account)
+                }
+                onCloseRequested: page.clearContactSelection()
+            }
         }
 
         DetailsPanel {
@@ -979,6 +1102,24 @@ Item {
             view: page.view
             cornerRadius: page.shellRadius
             kindText: page.view !== null ? page.kindLabel(page.view.currentKind) : ""
+            onPersonRequested: function(userName, fallbackName, anchor) {
+                page.showPersonCard(userName, fallbackName, anchor)
+            }
+        }
+    }
+
+    // Single shared instance of the generic person card; every avatar click
+    // funnels through page.showPersonCard().
+    PersonCard {
+        id: personCard
+        view: page.view
+        categoryText: personCard.info !== null ? page.contactCategoryLabel(personCard.info.category) : ""
+        onOpenConversationRequested: function(talker) {
+            page.openConversation(talker)
+            page.mode = "conversations"
+        }
+        onCopyAccountRequested: function(account) {
+            page.copyText(account)
         }
     }
 }

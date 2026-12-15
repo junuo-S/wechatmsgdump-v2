@@ -14,6 +14,7 @@
 
 #include <qqml.h>
 
+#include <functional>
 #include <string_view>
 
 #include "bridge/avatar_image_provider.h"
@@ -102,6 +103,9 @@ static int RunApplication(int argc, char **argv)
 		QString searchKeyword;
 		bool searchCurrent = false;
 		bool openDetails = false;
+		bool contactsMode = false;
+		int contactIndex = -1;
+		QString personName;
 		for (int i = 1; i < argc; ++i)
 		{
 			const std::string_view argument(argv[i]);
@@ -121,11 +125,20 @@ static int RunApplication(int argc, char **argv)
 				searchCurrent = true;
 			else if (argument == "--details")
 				openDetails = true;
+			else if (argument == "--contacts")
+				contactsMode = true;
+			else if (argument == "--contact-index" && i + 1 < argc)
+				contactIndex = QString::fromLocal8Bit(argv[++i]).toInt();
+			else if (argument == "--person" && i + 1 < argc)
+				personName = QString::fromLocal8Bit(argv[++i]);
 			else if (argument == "--self-test")
 				selfTest = true;
 		}
-		JUNUOLOG_DEBUG_M("msgui", "arguments: db='{}', waitReady={}, selfTest={}, openFirst={}, openIndex={}, search={}, screenshot='{}'",
-		                 databasePath, waitReady, selfTest, openFirst, openIndex, !searchKeyword.isEmpty(), screenshotPath);
+		JUNUOLOG_DEBUG_M(
+		    "msgui",
+		    "arguments: db='{}', waitReady={}, selfTest={}, openFirst={}, openIndex={}, search={}, contacts={}, contactIndex={}, person={}, screenshot='{}'",
+		    databasePath, waitReady, selfTest, openFirst, openIndex, !searchKeyword.isEmpty(), contactsMode, contactIndex, !personName.isEmpty(),
+		    screenshotPath);
 		engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 		JUNUOLOG_DEBUG_M("msgui", "QML loaded: rootObjects={}", static_cast<int>(engine.rootObjects().size()));
 		if (engine.rootObjects().isEmpty())
@@ -137,70 +150,52 @@ static int RunApplication(int argc, char **argv)
 		QQuickWindow *window = qobject_cast<QQuickWindow *>(root);
 		if (!databasePath.isEmpty())
 			QMetaObject::invokeMethod(root, "openDatabasePath", Q_ARG(QVariant, databasePath));
-		if (waitReady && !databasePath.isEmpty())
+		const auto pumpEvents = [&application](int timeoutMs, const std::function<bool()> &done)
 		{
 			QElapsedTimer timer;
 			timer.start();
-			while (timer.elapsed() < 20000)
+			while (timer.elapsed() < timeoutMs)
 			{
 				application.processEvents(QEventLoop::AllEvents, 50);
-				if (root->property("viewerState").toString() == QStringLiteral("ready"))
+				if (done && done())
 					break;
 				QThread::msleep(50);
 			}
-		}
+		};
+		if (waitReady && !databasePath.isEmpty())
+			pumpEvents(20000, [root]() { return root->property("viewerState").toString() == QStringLiteral("ready"); });
 		if ((openFirst || openIndex >= 0) && !databasePath.isEmpty())
 		{
 			if (openIndex >= 0)
 				QMetaObject::invokeMethod(root, "openConversationAt", Q_ARG(QVariant, openIndex));
 			else
 				QMetaObject::invokeMethod(root, "openFirstConversation");
-			QElapsedTimer messageTimer;
-			messageTimer.start();
-			while (messageTimer.elapsed() < 8000)
-			{
-				application.processEvents(QEventLoop::AllEvents, 50);
-				if (root->property("messageCount").toInt() > 0)
-					break;
-				QThread::msleep(50);
-			}
+			pumpEvents(8000, [root]() { return root->property("messageCount").toInt() > 0; });
 		}
 		if (!searchKeyword.isEmpty() && !databasePath.isEmpty())
 		{
 			QMetaObject::invokeMethod(root, "searchFromOutside", Q_ARG(QVariant, searchKeyword), Q_ARG(QVariant, searchCurrent));
-			QElapsedTimer searchTimer;
-			searchTimer.start();
-			while (searchTimer.elapsed() < 2500)
-			{
-				application.processEvents(QEventLoop::AllEvents, 50);
-				QThread::msleep(50);
-			}
+			pumpEvents(2500, {});
 		}
 		if (openDetails && !databasePath.isEmpty())
 		{
 			QMetaObject::invokeMethod(root, "openDetailsFromOutside");
-			QElapsedTimer memberTimer;
-			memberTimer.start();
-			while (memberTimer.elapsed() < 5000)
-			{
-				application.processEvents(QEventLoop::AllEvents, 50);
-				if (root->property("memberCount").toInt() > 0)
-					break;
-				QThread::msleep(50);
-			}
+			pumpEvents(5000, [root]() { return root->property("memberCount").toInt() > 0; });
+		}
+		if ((contactsMode || contactIndex >= 0) && !databasePath.isEmpty())
+		{
+			QMetaObject::invokeMethod(root, "showContactsFromOutside");
+			if (contactIndex >= 0)
+				QMetaObject::invokeMethod(root, "openContactAtFromOutside", Q_ARG(QVariant, contactIndex));
+			pumpEvents(2000, {});
+		}
+		if (!personName.isEmpty() && !databasePath.isEmpty())
+		{
+			QMetaObject::invokeMethod(root, "openPersonCardFromOutside", Q_ARG(QVariant, personName), Q_ARG(QVariant, QString()));
+			pumpEvents(1000, {});
 		}
 		if (!screenshotPath.isEmpty())
-		{
-			QElapsedTimer probeTimer;
-			probeTimer.start();
-			while (probeTimer.elapsed() < 5000)
-			{
-				application.processEvents(QEventLoop::AllEvents, 50);
-				if (root->property("viewerState").toString() != QStringLiteral("probing"))
-					break;
-				QThread::msleep(50);
-			}
-		}
+			pumpEvents(5000, [root]() { return root->property("viewerState").toString() != QStringLiteral("probing"); });
 		if (selfTest)
 		{
 			if (root->property("coreVersion").toString().isEmpty())

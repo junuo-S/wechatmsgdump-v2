@@ -10,6 +10,8 @@ Rectangle {
     property string kindText: ""
     property real cornerRadius: 0
 
+    signal personRequested(string userName, string fallbackName, var anchor)
+
     color: Theme.panelBackground
     radius: panel.cornerRadius
 
@@ -44,12 +46,15 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 10
 
-            Avatar {
-                diameter: 44
-                displayName: panel.view !== null ? panel.view.currentTitle : ""
-                userName: panel.view !== null ? panel.view.currentTalker : ""
-                view: panel.view
-            }
+                Avatar {
+                    id: talkerAvatar
+                    diameter: 44
+                    displayName: panel.view !== null ? panel.view.currentTitle : ""
+                    userName: panel.view !== null ? panel.view.currentTalker : ""
+                    view: panel.view
+                    clickable: userName.length > 0
+                    onClicked: panel.personRequested(talkerAvatar.userName, talkerAvatar.displayName, talkerAvatar)
+                }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -177,10 +182,13 @@ Rectangle {
                 spacing: 8
 
                 Avatar {
+                    id: memberAvatar
                     diameter: 24
                     displayName: modelData.name
                     userName: modelData.userName
                     view: panel.view
+                    clickable: true
+                    onClicked: panel.personRequested(memberAvatar.userName, memberAvatar.displayName, memberAvatar)
                 }
 
                 Text {

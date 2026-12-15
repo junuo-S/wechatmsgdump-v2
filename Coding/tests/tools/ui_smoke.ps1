@@ -7,7 +7,8 @@
     Wraps `msgui_smoke.exe` (Coding/tests/msgui/smoke.cpp), which loads msgui.dll
     and forwards its arguments to MsgMainExec:
         --db <file> --wait-ready --open-first | --open-index N | --search K
-        --screenshot <out.png> --self-test
+        --contacts --contact-index N --person <account> --screenshot <out.png>
+        --self-test
 
     Never point --db at a database you are not allowed to read, and never commit
     screenshots or databases produced by this script (build/ is ignored by git).
@@ -22,6 +23,9 @@ param(
     [switch]$OpenFirst,
     [int]$OpenIndex = -1,
     [string]$Search,
+    [switch]$Contacts,
+    [int]$ContactIndex = -1,
+    [string]$Person,
     [switch]$SelfTest,
     [switch]$NoBuild,
     [string]$BuildDir,
@@ -78,6 +82,9 @@ if ($WaitReady) { $arguments += "--wait-ready" }
 if ($OpenFirst) { $arguments += "--open-first" }
 if ($OpenIndex -ge 0) { $arguments += @("--open-index", "$OpenIndex") }
 if ($Search) { $arguments += @("--search", $Search) }
+if ($Contacts) { $arguments += "--contacts" }
+if ($ContactIndex -ge 0) { $arguments += @("--contact-index", "$ContactIndex") }
+if ($Person) { $arguments += @("--person", $Person) }
 if ($Screenshot) { $arguments += @("--screenshot", $Screenshot) }
 if ($SelfTest -or $arguments.Count -eq 0) { $arguments += "--self-test" }
 

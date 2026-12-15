@@ -6,6 +6,7 @@ junuo_sources(
     ../include/hook_protocol.h
     ../include/view_interface.h
     ../include/view_grouping.h
+    ../include/view_personinfo.h
     ../include/view_types.h
     ../include/hook_ipc.cpp
     src/base/com_base.h

@@ -16,6 +16,7 @@ junuo_add_test_module(msgcore
     runtime/event_hub_test.cpp
     view/chatroomroster_test.cpp
     view/contactgrouping_test.cpp
+    view/personinfo_test.cpp
     view/view_real_group_test.cpp
     view/view_real_integration_test.cpp
     view/viewcodec_test.cpp

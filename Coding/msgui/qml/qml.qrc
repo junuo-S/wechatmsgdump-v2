@@ -15,6 +15,9 @@
         <file>components/SearchComposer.qml</file>
         <file>components/DetailsPanel.qml</file>
         <file>components/SearchResultsPanel.qml</file>
+        <file>components/PersonCard.qml</file>
+        <file>components/ContactProfile.qml</file>
+        <file>components/PersonInfoFields.qml</file>
     </qresource>
     <qresource prefix="/icons">
         <file>wechat.png</file>

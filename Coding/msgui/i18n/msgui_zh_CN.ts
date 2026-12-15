@@ -2,6 +2,53 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN">
 <context>
+    <name>ContactProfile</name>
+    <message>
+        <source>Nickname</source>
+        <translation>昵称</translation>
+    </message>
+    <message>
+        <source>Remark</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <source>WeChat ID</source>
+        <translation>微信号</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>消息</translation>
+    </message>
+    <message>
+        <source>%1 messages · last %2</source>
+        <translation>%1 条消息 · 最近 %2</translation>
+    </message>
+    <message>
+        <source>No chat history</source>
+        <translation>无聊天记录</translation>
+    </message>
+    <message>
+        <source>Contact Info</source>
+        <translation>联系人信息</translation>
+    </message>
+    <message>
+        <source>Open Conversation</source>
+        <translation>打开会话</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>复制 ID</translation>
+    </message>
+    <message>
+        <source>There is no conversation with this contact yet</source>
+        <translation>暂无与该联系人的会话</translation>
+    </message>
+</context>
+<context>
     <name>DecryptPage</name>
     <message>
         <source>Decryption complete: %1 / %2</source>
@@ -18,18 +65,6 @@
     <message>
         <source>All files (*)</source>
         <translation>所有文件 (*)</translation>
-    </message>
-    <message>
-        <source>WeChat Chat History Viewer</source>
-        <translation>微信聊天记录工具</translation>
-    </message>
-    <message>
-        <source>Read local WeChat accounts, decrypt and merge into viewable records</source>
-        <translation>读取本机微信账号，解密并合并为可查阅的记录</translation>
-    </message>
-    <message>
-        <source>Version %1</source>
-        <translation>版本 %1</translation>
     </message>
     <message>
         <source>Current Environment</source>
@@ -192,6 +227,10 @@
         <source>WeChat Chat History Viewer</source>
         <translation>微信聊天记录工具</translation>
     </message>
+    <message>
+        <source>Version %1</source>
+        <translation>版本 %1</translation>
+    </message>
 </context>
 <context>
     <name>MessageBubble</name>
@@ -206,6 +245,45 @@
     <message>
         <source>Select All</source>
         <translation>全选</translation>
+    </message>
+</context>
+<context>
+    <name>PersonCard</name>
+    <message>
+        <source>Nickname</source>
+        <translation>昵称</translation>
+    </message>
+    <message>
+        <source>Remark</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <source>WeChat ID</source>
+        <translation>微信号</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>消息</translation>
+    </message>
+    <message>
+        <source>%1 messages · last %2</source>
+        <translation>%1 条消息 · 最近 %2</translation>
+    </message>
+    <message>
+        <source>No chat history</source>
+        <translation>无聊天记录</translation>
+    </message>
+    <message>
+        <source>Open Conversation</source>
+        <translation>打开会话</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>复制 ID</translation>
     </message>
 </context>
 <context>
@@ -303,6 +381,10 @@
     <message>
         <source>%1 · %2 messages</source>
         <translation>%1 · %2 条消息</translation>
+    </message>
+    <message>
+        <source>Select a contact on the left to view details</source>
+        <translation>从左侧选择联系人查看详情</translation>
     </message>
     <message>
         <source>Search</source>

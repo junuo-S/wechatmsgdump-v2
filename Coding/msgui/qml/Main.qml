@@ -98,6 +98,27 @@ ApplicationWindow {
         viewerPage.openDetailsFromOutside()
     }
 
+    function showContactsFromOutside() {
+        if (view === null)
+            return
+        window.viewerMode = true
+        viewerPage.showContactsFromOutside()
+    }
+
+    function openContactAtFromOutside(index) {
+        if (view === null)
+            return
+        window.viewerMode = true
+        viewerPage.openContactAtFromOutside(index)
+    }
+
+    function openPersonCardFromOutside(userName, fallbackName) {
+        if (view === null || userName === undefined || userName === null || userName.length === 0)
+            return
+        window.viewerMode = true
+        viewerPage.openPersonCardFromOutside(userName, fallbackName === undefined ? "" : fallbackName)
+    }
+
     function leaveViewer() {
         window.viewerMode = false
         if (view !== null)

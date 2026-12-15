@@ -12,6 +12,7 @@
 #include <QVariantMap>
 
 #include "junuolog/junuolog.h"
+#include "view_personinfo.h"
 
 JUNUOLOG_MODULE("msgui.view");
 
@@ -98,6 +99,21 @@ static QVariantMap contactToVariant(const JViewContact &contact)
 	map.insert(QStringLiteral("remark"), contact.remark);
 	map.insert(QStringLiteral("category"), static_cast<int>(contact.category));
 	map.insert(QStringLiteral("hasChatHistory"), contact.hasChatHistory);
+	return map;
+}
+
+static QVariantMap personInfoToVariant(const JViewPersonInfo &info)
+{
+	QVariantMap map;
+	map.insert(QStringLiteral("userName"), info.userName);
+	map.insert(QStringLiteral("displayName"), info.displayName);
+	map.insert(QStringLiteral("nickName"), info.nickName);
+	map.insert(QStringLiteral("remark"), info.remark);
+	map.insert(QStringLiteral("alias"), info.alias);
+	map.insert(QStringLiteral("category"), static_cast<int>(info.category));
+	map.insert(QStringLiteral("isSelf"), info.isSelf);
+	map.insert(QStringLiteral("known"), info.known);
+	map.insert(QStringLiteral("hasChatHistory"), info.hasChatHistory);
 	return map;
 }
 
@@ -193,6 +209,11 @@ QString JViewClient::versionLabel() const
 QString JViewClient::selfName() const
 {
 	return m_selfName;
+}
+
+QString JViewClient::selfTalker() const
+{
+	return m_selfTalker;
 }
 
 QVariantList JViewClient::conversations() const
@@ -415,9 +436,9 @@ bool JViewClient::openDatabase(const QString &path)
 		}
 		const QString databasePath = opened ? info.databasePath : QString();
 		const QString versionLabel = opened ? info.versionLabel : QString();
-		const QString selfName = opened ? m_manager->getSelfUserName() : QString();
+		const QString selfTalker = opened ? m_manager->getSelfUserName() : QString();
 		QMetaObject::invokeMethod(this,
-		    [this, opened, conversations, contacts, contactSummary, contactItems, databasePath, versionLabel, selfName,
+		    [this, opened, conversations, contacts, contactSummary, contactItems, databasePath, versionLabel, selfTalker,
 		        errorMessage, generation]() {
 			if (generation != m_generation.load())
 				return;
@@ -432,11 +453,14 @@ bool JViewClient::openDatabase(const QString &path)
 			m_state.clear();
 			m_databasePath = databasePath;
 			m_versionLabel = versionLabel;
-			m_selfName = selfName;
 			m_conversations = conversations;
 			m_contacts = contacts;
 			m_contactSummary = contactSummary;
 			m_contactItems = contactItems;
+			m_selfTalker = selfTalker;
+			m_selfName = selfTalker.isEmpty()
+			    ? QString()
+			    : JPersonInfoBuilder::build(selfTalker, contactFor(selfTalker), selfTalker, true, false).displayName;
 			m_collapsedContactGroups.clear();
 			++m_contactRevision;
 			emit contactRevisionChanged();
@@ -473,6 +497,7 @@ void JViewClient::closeDatabase()
 	m_databasePath.clear();
 	m_versionLabel.clear();
 	m_selfName.clear();
+	m_selfTalker.clear();
 	m_conversations.clear();
 	m_contacts.clear();
 	m_contactSummary.clear();
@@ -499,17 +524,9 @@ void JViewClient::selectConversation(const QString &talker)
 		return;
 	if (talker == m_currentTalker && !m_messages.isEmpty())
 		return;
-	int kind = 0;
-	QString title;
-	for (const QVariant &entry : m_conversations)
-	{
-		const QVariantMap map = entry.toMap();
-		if (map.value(QStringLiteral("talker")).toString() != talker)
-			continue;
-		title = map.value(QStringLiteral("name")).toString();
-		kind = map.value(QStringLiteral("kind")).toInt();
-		break;
-	}
+	const QVariantMap conversation = conversationFor(talker);
+	QString title = conversation.value(QStringLiteral("name")).toString();
+	const int kind = conversation.value(QStringLiteral("kind")).toInt();
 	if (title.isEmpty())
 		title = talker;
 	m_currentTalker = talker;
@@ -769,6 +786,47 @@ QVariantList JViewClient::contactRows(const QString &query, int categoryFilter) 
 		list.append(map);
 	}
 	return list;
+}
+
+QVariantMap JViewClient::personInfo(const QString &userName, const QString &fallbackName) const
+{
+	const JViewContact contact = contactFor(userName);
+	const QString talker = !contact.userName.isEmpty() ? contact.userName : userName;
+	const QVariantMap conversation = conversationFor(talker);
+	const bool isSelf = !userName.isEmpty() && userName == m_selfTalker;
+	const JViewPersonInfo info = JPersonInfoBuilder::build(userName, contact, fallbackName, isSelf, !conversation.isEmpty());
+	QVariantMap map = personInfoToVariant(info);
+	map.insert(QStringLiteral("hasConversation"), !conversation.isEmpty());
+	map.insert(QStringLiteral("messageCount"), conversation.value(QStringLiteral("messageCount")));
+	map.insert(QStringLiteral("lastTime"), conversation.value(QStringLiteral("lastTime")));
+	map.insert(QStringLiteral("timeText"), conversation.value(QStringLiteral("timeText")));
+	map.insert(QStringLiteral("kind"), conversation.value(QStringLiteral("kind")));
+	return map;
+}
+
+JViewContact JViewClient::contactFor(const QString &userName) const
+{
+	if (userName.isEmpty())
+		return JViewContact();
+	for (const JViewContact &item : m_contactItems)
+	{
+		if (item.userName == userName)
+			return item;
+	}
+	return JViewContact();
+}
+
+QVariantMap JViewClient::conversationFor(const QString &talker) const
+{
+	if (talker.isEmpty())
+		return QVariantMap();
+	for (const QVariant &entry : m_conversations)
+	{
+		const QVariantMap map = entry.toMap();
+		if (map.value(QStringLiteral("talker")).toString() == talker)
+			return map;
+	}
+	return QVariantMap();
 }
 
 void JViewClient::toggleContactGroup(const QString &groupKey)

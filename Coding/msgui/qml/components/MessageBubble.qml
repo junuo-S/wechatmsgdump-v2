@@ -13,6 +13,8 @@ Item {
     property int avatarRevision: 0
     property bool highlighted: false
 
+    signal personRequested(string userName, string fallbackName, var anchor)
+
     readonly property var content: message.content !== undefined ? message.content : ({})
     readonly property bool isSelf: message.isSelf === true
     readonly property bool isSystem: message.type === 17 || message.type === 18 || message.type === 19
@@ -191,12 +193,15 @@ Item {
             layoutDirection: root.isSelf ? Qt.RightToLeft : Qt.LeftToRight
 
             Avatar {
+                id: senderAvatar
                 diameter: 38
                 userName: root.message.senderUserName !== undefined ? root.message.senderUserName : ""
                 displayName: root.message.senderName !== undefined ? root.message.senderName : ""
                 imageSource: root.avatarSource()
                 view: root.view
                 anchors.top: parent.top
+                clickable: hasText(root.message.senderUserName)
+                onClicked: root.personRequested(senderAvatar.userName, senderAvatar.displayName, senderAvatar)
             }
 
             Column {
