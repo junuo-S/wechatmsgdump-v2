@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 
 #include "view/parser/databaseparser.h"
 
@@ -24,11 +25,13 @@ public:
 	std::uint32_t orphanMessageTables() const override;
 
 private:
+	bool loadMessageTalkers(QString *errorMessage);
 	bool loadContactsTable(QString *errorMessage);
 	void detectSelfUserName();
 	JViewMessage decodeRow(const QSqlQuery &query, const QString &talker) const;
 	QString decodePayload(const QVariant &content, const QVariant &compressed) const;
 
 	QHash<QString, JViewConversation> m_conversationMap;
+	QSet<QString> m_talkersWithMessages;
 	std::int64_t m_totalMessages = -1;
 };

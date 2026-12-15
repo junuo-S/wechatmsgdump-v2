@@ -5,6 +5,7 @@ junuo_sources(
     ../include/core_types.h
     ../include/hook_protocol.h
     ../include/view_interface.h
+    ../include/view_grouping.h
     ../include/view_types.h
     ../include/hook_ipc.cpp
     src/base/com_base.h
@@ -63,6 +64,8 @@ junuo_sources(
     src/view/codec/messagebodydecoder.h
     src/view/codec/payloaddecoder.cpp
     src/view/codec/payloaddecoder.h
+    src/view/common/contactclassifier.cpp
+    src/view/common/contactclassifier.h
     src/view/common/messageclassifier.cpp
     src/view/common/messageclassifier.h
     src/view/common/previewbuilder.cpp

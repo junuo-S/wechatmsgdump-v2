@@ -1,5 +1,7 @@
 #include "view_client.h"
 
+#include "view_grouping.h"
+
 #include "avatar_image_provider.h"
 
 #include <QDateTime>
@@ -94,7 +96,8 @@ static QVariantMap contactToVariant(const JViewContact &contact)
 	map.insert(QStringLiteral("name"), contact.name);
 	map.insert(QStringLiteral("alias"), contact.alias);
 	map.insert(QStringLiteral("remark"), contact.remark);
-	map.insert(QStringLiteral("kind"), static_cast<int>(contact.type));
+	map.insert(QStringLiteral("category"), static_cast<int>(contact.category));
+	map.insert(QStringLiteral("hasChatHistory"), contact.hasChatHistory);
 	return map;
 }
 
@@ -200,6 +203,16 @@ QVariantList JViewClient::conversations() const
 QVariantList JViewClient::contacts() const
 {
 	return m_contacts;
+}
+
+QVariantList JViewClient::contactSummary() const
+{
+	return m_contactSummary;
+}
+
+int JViewClient::contactRevision() const
+{
+	return m_contactRevision;
 }
 
 QVariantList JViewClient::members() const
@@ -369,6 +382,8 @@ bool JViewClient::openDatabase(const QString &path)
 			JUNUOLOG_ERROR("failed to open the database '{}': {}", resolved.toStdString(), errorMessage.toStdString());
 		QVariantList conversations;
 		QVariantList contacts;
+		QVariantList contactSummary;
+		QList<JViewContact> contactItems;
 		if (opened)
 		{
 			QList<JViewConversation> conversationItems;
@@ -379,10 +394,20 @@ bool JViewClient::openDatabase(const QString &path)
 				for (const JViewConversation &item : conversationItems)
 					conversations.append(conversationToVariant(item));
 			}
-			QList<JViewContact> contactItems;
 			QString contactError;
 			if (m_manager->getContacts(&contactItems, &contactError))
 			{
+				QList<JViewContactCategoryStat> stats;
+				JContactGrouping::summarize(contactItems, &stats);
+				contactSummary.reserve(stats.size());
+				for (const JViewContactCategoryStat &stat : stats)
+				{
+					QVariantMap map;
+					map.insert(QStringLiteral("category"), static_cast<int>(stat.category));
+					map.insert(QStringLiteral("total"), stat.total);
+					map.insert(QStringLiteral("withChatHistory"), stat.withChatHistory);
+					contactSummary.append(map);
+				}
 				contacts.reserve(contactItems.size());
 				for (const JViewContact &item : contactItems)
 					contacts.append(contactToVariant(item));
@@ -391,7 +416,9 @@ bool JViewClient::openDatabase(const QString &path)
 		const QString databasePath = opened ? info.databasePath : QString();
 		const QString versionLabel = opened ? info.versionLabel : QString();
 		const QString selfName = opened ? m_manager->getSelfUserName() : QString();
-		QMetaObject::invokeMethod(this, [this, opened, conversations, contacts, databasePath, versionLabel, selfName, errorMessage, generation]() {
+		QMetaObject::invokeMethod(this,
+		    [this, opened, conversations, contacts, contactSummary, contactItems, databasePath, versionLabel, selfName,
+		        errorMessage, generation]() {
 			if (generation != m_generation.load())
 				return;
 			m_loading = false;
@@ -408,6 +435,11 @@ bool JViewClient::openDatabase(const QString &path)
 			m_selfName = selfName;
 			m_conversations = conversations;
 			m_contacts = contacts;
+			m_contactSummary = contactSummary;
+			m_contactItems = contactItems;
+			m_collapsedContactGroups.clear();
+			++m_contactRevision;
+			emit contactRevisionChanged();
 			m_avatarRequested.clear();
 			JAvatarImageProvider::clear();
 			++m_avatarRevision;
@@ -443,6 +475,10 @@ void JViewClient::closeDatabase()
 	m_selfName.clear();
 	m_conversations.clear();
 	m_contacts.clear();
+	m_contactSummary.clear();
+	m_contactItems.clear();
+	m_collapsedContactGroups.clear();
+	++m_contactRevision;
 	m_avatarRequested.clear();
 	JAvatarImageProvider::clear();
 	++m_avatarRevision;
@@ -452,6 +488,7 @@ void JViewClient::closeDatabase()
 	emit databaseChanged();
 	emit conversationsChanged();
 	emit contactsChanged();
+	emit contactRevisionChanged();
 	emit searchChanged();
 	setState(QStringLiteral("idle"));
 }
@@ -699,6 +736,7 @@ void JViewClient::loadMembers(const QString &room)
 				QVariantMap map;
 				map.insert(QStringLiteral("userName"), item.userName);
 				map.insert(QStringLiteral("name"), item.name);
+				map.insert(QStringLiteral("hasChatHistory"), item.hasChatHistory);
 				list.append(map);
 			}
 		}
@@ -709,4 +747,38 @@ void JViewClient::loadMembers(const QString &room)
 			emit membersChanged();
 		}, Qt::QueuedConnection);
 	});
+}
+
+QVariantList JViewClient::contactRows(const QString &query, int categoryFilter) const
+{
+	QList<JViewContactRow> rows;
+	if (!JContactGrouping::buildRows(m_contactItems, query, categoryFilter, m_collapsedContactGroups, &rows))
+		return QVariantList();
+	QVariantList list;
+	list.reserve(rows.size());
+	for (const JViewContactRow &row : rows)
+	{
+		QVariantMap map;
+		map.insert(QStringLiteral("header"), row.header);
+		map.insert(QStringLiteral("category"), static_cast<int>(row.category));
+		map.insert(QStringLiteral("hasChatHistory"), row.hasChatHistory);
+		map.insert(QStringLiteral("count"), row.count);
+		map.insert(QStringLiteral("collapsed"), row.collapsed);
+		map.insert(QStringLiteral("groupKey"), JContactGrouping::groupKey(row.category, row.hasChatHistory));
+		map.insert(QStringLiteral("contact"), contactToVariant(row.header ? JViewContact() : row.contact));
+		list.append(map);
+	}
+	return list;
+}
+
+void JViewClient::toggleContactGroup(const QString &groupKey)
+{
+	if (groupKey.isEmpty())
+		return;
+	if (m_collapsedContactGroups.contains(groupKey))
+		m_collapsedContactGroups.remove(groupKey);
+	else
+		m_collapsedContactGroups.insert(groupKey);
+	++m_contactRevision;
+	emit contactRevisionChanged();
 }

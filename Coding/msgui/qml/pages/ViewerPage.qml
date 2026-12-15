@@ -25,11 +25,12 @@ Item {
     property bool searchScopeAll: false
     property string sortField: "time"
     property bool sortAscending: false
+    property int contactFilter: -1
     signal back()
 
     readonly property bool hasSelection: view !== null && view.currentTalker.length > 0
     readonly property var shownConversations: sortedConversations(view !== null ? view.conversations : [], filter, query, sortField, sortAscending)
-    readonly property var shownContacts: buildContacts(view !== null ? view.contacts : [], query)
+    readonly property var contactRows: refreshContactRows()
 
     function kindLabel(kind) {
         if (kind === 2)
@@ -83,20 +84,44 @@ Item {
         return result
     }
 
-    function buildContacts(source, needle) {
-        var result = []
-        var text = needle.toLowerCase()
-        for (var i = 0; i < source.length; ++i) {
-            var item = source[i]
-            if (text.length > 0) {
-                var name = (item.name || "").toLowerCase()
-                var userName = (item.userName || "").toLowerCase()
-                if (name.indexOf(text) < 0 && userName.indexOf(text) < 0)
-                    continue
-            }
-            result.push(item)
+    function refreshContactRows() {
+        if (page.view === null)
+            return []
+        page.view.contactRevision
+        return page.view.contactRows(page.query, page.contactFilter)
+    }
+
+    function contactCategoryLabel(category) {
+        if (category === 1)
+            return qsTr("Friends")
+        if (category === 2)
+            return qsTr("Group Chats")
+        if (category === 3)
+            return qsTr("Official Accounts")
+        if (category === 4)
+            return qsTr("Enterprise")
+        if (category === 5)
+            return qsTr("System")
+        if (category === 6)
+            return qsTr("Strangers")
+        return qsTr("Uncategorized")
+    }
+
+    function contactGroupTitle(category, hasHistory) {
+        return page.contactCategoryLabel(category) + " · "
+                + (hasHistory ? qsTr("With chat history") : qsTr("No chat history"))
+    }
+
+    function contactCategoryCount(category) {
+        if (page.view === null)
+            return 0
+        var stats = page.view.contactSummary
+        var total = 0
+        for (var index = 0; index < stats.length; ++index) {
+            if (category < 0 || stats[index].category === category)
+                total += stats[index].total
         }
-        return result
+        return total
     }
 
     function copyText(value) {
@@ -418,6 +443,49 @@ Item {
                     Item { Layout.fillWidth: true }
                 }
 
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.bottomMargin: 6
+                    spacing: 6
+                    visible: page.mode === "contacts"
+
+                    Repeater {
+                        model: [
+                            { key: -1, label: qsTr("All") },
+                            { key: 1, label: qsTr("Friends") },
+                            { key: 2, label: qsTr("Group Chats") },
+                            { key: 3, label: qsTr("Official Accounts") },
+                            { key: 4, label: qsTr("Enterprise") },
+                            { key: 6, label: qsTr("Strangers") },
+                            { key: 5, label: qsTr("System") }
+                        ]
+
+                        delegate: Rectangle {
+                            required property var modelData
+                            implicitWidth: contactChipText.implicitWidth + 14
+                            implicitHeight: 22
+                            radius: Theme.radiusSmall
+                            color: page.contactFilter === modelData.key ? Theme.hoverOverlay : "transparent"
+
+                            Text {
+                                id: contactChipText
+                                anchors.centerIn: parent
+                                text: modelData.label + " " + page.contactCategoryCount(modelData.key)
+                                color: page.contactFilter === modelData.key ? Theme.textPrimary : Theme.textSecondary
+                                font.pixelSize: 10
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.contactFilter = modelData.key
+                            }
+                        }
+                    }
+                }
+
                 ListView {
                     id: sidebarList
                     Layout.fillWidth: true
@@ -517,25 +585,66 @@ Item {
                     clip: true
                     spacing: 0
                     visible: page.mode === "contacts"
-                    model: page.shownContacts
+                    model: page.contactRows
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                    delegate: Rectangle {
+                    delegate: Item {
                         required property var modelData
                         width: sidebarList.width
-                        height: 54
-                        color: contactArea.containsMouse ? Theme.hoverOverlay : "transparent"
+                        height: modelData.header ? 30 : 54
+
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: modelData.header
+                            color: contactHeaderArea.containsMouse ? Theme.hoverOverlay : "transparent"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                spacing: 6
+
+                                Text {
+                                    text: modelData.collapsed ? "▸" : "▾"
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 10
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: page.contactGroupTitle(modelData.category, modelData.hasChatHistory)
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    text: modelData.count
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            MouseArea {
+                                id: contactHeaderArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.view.toggleContactGroup(modelData.groupKey)
+                            }
+                        }
 
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 12
                             anchors.rightMargin: 12
                             spacing: 10
+                            visible: !modelData.header
 
                             Avatar {
                                 diameter: 34
-                                displayName: modelData.name
-                                userName: modelData.userName
+                                displayName: modelData.contact.name
+                                userName: modelData.contact.userName
                                 view: page.view
                             }
 
@@ -545,7 +654,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.name
+                                    text: modelData.contact.name
                                     color: Theme.textPrimary
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
@@ -553,27 +662,29 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.remark.length > 0 ? qsTr("Remark: %1").arg(modelData.remark) : modelData.userName
+                                    text: {
+                                        var contact = modelData.contact
+                                        if (contact.remark.length > 0)
+                                            return qsTr("Remark: %1").arg(contact.remark)
+                                        if (contact.alias.length > 0)
+                                            return contact.alias
+                                        return contact.userName
+                                    }
                                     color: Theme.textSecondary
                                     font.pixelSize: 10
                                     elide: Text.ElideRight
                                 }
-                            }
-
-                            Text {
-                                text: page.kindLabel(modelData.kind)
-                                color: Theme.textSecondary
-                                font.pixelSize: 10
                             }
                         }
 
                         MouseArea {
                             id: contactArea
                             anchors.fill: parent
+                            enabled: !modelData.header
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                page.view.selectConversation(modelData.userName)
+                                page.view.selectConversation(modelData.contact.userName)
                                 page.mode = "conversations"
                             }
                         }

@@ -10,6 +10,7 @@
 #include "junuobase/qt.h"
 
 #include "view/codec/payloaddecoder.h"
+#include "view/common/contactclassifier.h"
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
 #include "view/parser/parserfactory.h"
@@ -42,10 +43,36 @@ WeChatVersion JParserV3::version() const
 
 bool JParserV3::initialize(QString *errorMessage)
 {
+	if (!loadMessageTalkers(errorMessage))
+		return false;
 	if (!loadContactsTable(errorMessage))
 		return false;
 	detectSelfUserName();
 	m_totalMessages = -1;
+	return true;
+}
+
+bool JParserV3::loadMessageTalkers(QString *errorMessage)
+{
+	m_talkersWithMessages.clear();
+	bool hasMessageTable = false;
+	if (!connection().hasTable(QStringLiteral("MSG"), &hasMessageTable, errorMessage))
+		return false;
+	if (!hasMessageTable)
+		return true;
+	QSqlQuery query(connection().database());
+	if (!query.exec(QStringLiteral("SELECT DISTINCT StrTalker FROM MSG")))
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("读取会话索引失败");
+		return false;
+	}
+	while (query.next())
+	{
+		const QString talker = query.value(0).toString();
+		if (!talker.isEmpty())
+			m_talkersWithMessages.insert(talker);
+	}
 	return true;
 }
 
@@ -58,7 +85,8 @@ bool JParserV3::loadContactsTable(QString *errorMessage)
 	if (hasContactTable)
 	{
 		QSqlQuery query(connection().database());
-		if (!query.exec(QStringLiteral("SELECT UserName, Alias, Remark, NickName FROM Contact")))
+		const bool classified = query.exec(QStringLiteral("SELECT UserName, Alias, Remark, NickName, Type, VerifyFlag FROM Contact"));
+		if (!classified && !query.exec(QStringLiteral("SELECT UserName, Alias, Remark, NickName FROM Contact")))
 		{
 			if (errorMessage != nullptr)
 				*errorMessage = QStringLiteral("读取联系人失败");
@@ -73,7 +101,11 @@ bool JParserV3::loadContactsTable(QString *errorMessage)
 			contact.alias = query.value(1).toString();
 			contact.remark = query.value(2).toString();
 			contact.name = query.value(3).toString();
-			contact.type = JMessageClassifier::conversationType(contact.userName);
+			const std::int32_t type = classified ? query.value(4).toInt() : 0;
+			const std::int32_t verifyFlag = classified ? query.value(5).toInt() : 0;
+			contact.category = JContactClassifier::classifyV39(contact.userName, type, verifyFlag,
+			    !contact.remark.isEmpty());
+			contact.hasChatHistory = m_talkersWithMessages.contains(contact.userName);
 			contacts.insert(contact.userName, contact);
 		}
 	}
@@ -503,6 +535,7 @@ bool JParserV3::loadGroupMembers(const QString &room, QList<JViewGroupMember> *m
 		JViewGroupMember member;
 		member.userName = userName;
 		member.name = displayName(userName, displayNames.value(index));
+		member.hasChatHistory = m_talkersWithMessages.contains(userName);
 		members->push_back(member);
 	}
 	return true;

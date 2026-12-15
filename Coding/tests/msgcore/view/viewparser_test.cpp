@@ -5,6 +5,7 @@
 #include <QTemporaryDir>
 
 #include "core_interface.h"
+#include "view_grouping.h"
 #include "view_interface.h"
 #include "view_types.h"
 #include "viewfixture.h"
@@ -58,6 +59,16 @@ static const JViewGroupMember *FindMember(const QList<JViewGroupMember> &members
 	{
 		if (member.userName == userName)
 			return &member;
+	}
+	return nullptr;
+}
+
+static const JViewContact *FindContact(const QList<JViewContact> &contacts, const QString &userName)
+{
+	for (const JViewContact &contact : contacts)
+	{
+		if (contact.userName == userName)
+			return &contact;
 	}
 	return nullptr;
 }
@@ -292,5 +303,107 @@ TEST(JViewParserTest, AlignsV39GroupDisplayNames)
 	const JViewGroupMember *zed = FindMember(members, QStringLiteral("zed"));
 	ASSERT_NE(zed, nullptr);
 	EXPECT_EQ(zed->name, QStringLiteral("Zed"));
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, ClassifiesV39Contacts)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV39Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewContact> contacts;
+	ASSERT_TRUE(manager->getContacts(&contacts, &errorMessage)) << errorMessage.toStdString();
+	const JViewContact *alice = FindContact(contacts, QStringLiteral("alice"));
+	ASSERT_NE(alice, nullptr);
+	EXPECT_EQ(alice->category, JContactCategory::Friend);
+	EXPECT_TRUE(alice->hasChatHistory);
+	const JViewContact *bob = FindContact(contacts, QStringLiteral("bob"));
+	ASSERT_NE(bob, nullptr);
+	EXPECT_EQ(bob->category, JContactCategory::Friend);
+	EXPECT_FALSE(bob->hasChatHistory);
+	const JViewContact *dave = FindContact(contacts, QStringLiteral("dave"));
+	ASSERT_NE(dave, nullptr);
+	EXPECT_TRUE(dave->hasChatHistory);
+	const JViewContact *stranger = FindContact(contacts, QStringLiteral("stranger_person"));
+	ASSERT_NE(stranger, nullptr);
+	EXPECT_EQ(stranger->category, JContactCategory::Stranger);
+	const JViewContact *numeric = FindContact(contacts, QStringLiteral("12345678901"));
+	ASSERT_NE(numeric, nullptr);
+	EXPECT_EQ(numeric->category, JContactCategory::OfficialAccount);
+	const JViewContact *official = FindContact(contacts, QStringLiteral("gh_news"));
+	ASSERT_NE(official, nullptr);
+	EXPECT_EQ(official->category, JContactCategory::OfficialAccount);
+	const JViewContact *system = FindContact(contacts, QStringLiteral("weixin"));
+	ASSERT_NE(system, nullptr);
+	EXPECT_EQ(system->category, JContactCategory::System);
+	const JViewContact *enterprise = FindContact(contacts, QStringLiteral("user@openim"));
+	ASSERT_NE(enterprise, nullptr);
+	EXPECT_EQ(enterprise->category, JContactCategory::Enterprise);
+	const JViewContact *group = FindContact(contacts, QStringLiteral("group_alt@chatroom"));
+	ASSERT_NE(group, nullptr);
+	EXPECT_EQ(group->category, JContactCategory::Group);
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, ClassifiesV4Contacts)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewContact> contacts;
+	ASSERT_TRUE(manager->getContacts(&contacts, &errorMessage)) << errorMessage.toStdString();
+	const JViewContact *alice = FindContact(contacts, QStringLiteral("alice"));
+	ASSERT_NE(alice, nullptr);
+	EXPECT_EQ(alice->category, JContactCategory::Friend);
+	EXPECT_TRUE(alice->hasChatHistory);
+	const JViewContact *bob = FindContact(contacts, QStringLiteral("bob"));
+	ASSERT_NE(bob, nullptr);
+	EXPECT_EQ(bob->category, JContactCategory::Stranger);
+	EXPECT_FALSE(bob->hasChatHistory);
+	const JViewContact *carol = FindContact(contacts, QStringLiteral("carol"));
+	ASSERT_NE(carol, nullptr);
+	EXPECT_EQ(carol->category, JContactCategory::Group);
+	const JViewContact *official = FindContact(contacts, QStringLiteral("gh_news"));
+	ASSERT_NE(official, nullptr);
+	EXPECT_EQ(official->category, JContactCategory::OfficialAccount);
+	const JViewContact *enterprise = FindContact(contacts, QStringLiteral("user@openim"));
+	ASSERT_NE(enterprise, nullptr);
+	EXPECT_EQ(enterprise->category, JContactCategory::Enterprise);
+	const JViewContact *system = FindContact(contacts, QStringLiteral("weixin"));
+	ASSERT_NE(system, nullptr);
+	EXPECT_EQ(system->category, JContactCategory::System);
+	const JViewContact *numeric = FindContact(contacts, QStringLiteral("12345678901"));
+	ASSERT_NE(numeric, nullptr);
+	EXPECT_EQ(numeric->category, JContactCategory::OfficialAccount);
+	const JViewContact *remark = FindContact(contacts, QStringLiteral("remark_only"));
+	ASSERT_NE(remark, nullptr);
+	EXPECT_EQ(remark->category, JContactCategory::Friend);
+	const JViewContact *flagFriend = FindContact(contacts, QStringLiteral("flag_friend"));
+	ASSERT_NE(flagFriend, nullptr);
+	EXPECT_EQ(flagFriend->category, JContactCategory::Friend);
+	const JViewContact *flagStranger = FindContact(contacts, QStringLiteral("flag_stranger"));
+	ASSERT_NE(flagStranger, nullptr);
+	EXPECT_EQ(flagStranger->category, JContactCategory::Stranger);
+	QList<JViewContactRow> rows;
+	ASSERT_TRUE(JContactGrouping::buildRows(contacts, QString(), JContactGrouping::allCategories, QSet<QString>(), &rows));
+	std::int32_t visible = 0;
+	for (const JViewContactRow &row : rows)
+	{
+		if (!row.header)
+			++visible;
+	}
+	EXPECT_EQ(visible, contacts.size());
 	manager->closeDatabase();
 }

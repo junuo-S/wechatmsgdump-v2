@@ -332,5 +332,21 @@
         <source>Select a conversation on the left to view its messages</source>
         <translation>从左侧选择一个会话，即可查看聊天记录</translation>
     </message>
+    <message>
+        <source>Strangers</source>
+        <translation>陌生人</translation>
+    </message>
+    <message>
+        <source>Uncategorized</source>
+        <translation>未分类</translation>
+    </message>
+    <message>
+        <source>With chat history</source>
+        <translation>有聊天记录</translation>
+    </message>
+    <message>
+        <source>No chat history</source>
+        <translation>无聊天记录</translation>
+    </message>
 </context>
 </TS>

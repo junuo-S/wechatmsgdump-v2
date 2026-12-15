@@ -28,6 +28,8 @@ class JViewClient : public QObject
 	Q_PROPERTY(QString selfName READ selfName NOTIFY databaseChanged)
 	Q_PROPERTY(QVariantList conversations READ conversations NOTIFY conversationsChanged)
 	Q_PROPERTY(QVariantList contacts READ contacts NOTIFY contactsChanged)
+	Q_PROPERTY(QVariantList contactSummary READ contactSummary NOTIFY contactsChanged)
+	Q_PROPERTY(int contactRevision READ contactRevision NOTIFY contactRevisionChanged)
 	Q_PROPERTY(QVariantList members READ members NOTIFY membersChanged)
 	Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
 	Q_PROPERTY(QString currentTalker READ currentTalker NOTIFY conversationChanged)
@@ -55,6 +57,8 @@ public:
 	QString selfName() const;
 	QVariantList conversations() const;
 	QVariantList contacts() const;
+	QVariantList contactSummary() const;
+	int contactRevision() const;
 	QVariantList members() const;
 	QVariantList messages() const;
 	QString currentTalker() const;
@@ -79,6 +83,8 @@ public:
 	Q_INVOKABLE void clearSearch();
 	Q_INVOKABLE void requestAvatar(const QString &userName);
 	Q_INVOKABLE void loadMembers(const QString &room);
+	Q_INVOKABLE QVariantList contactRows(const QString &query, int categoryFilter) const;
+	Q_INVOKABLE void toggleContactGroup(const QString &groupKey);
 
 signals:
 	void stateChanged();
@@ -86,6 +92,7 @@ signals:
 	void databaseChanged();
 	void conversationsChanged();
 	void contactsChanged();
+	void contactRevisionChanged();
 	void membersChanged();
 	void messagesChanged();
 	void messagesPrepended(int count);
@@ -115,6 +122,10 @@ private:
 	QString m_selfName;
 	QVariantList m_conversations;
 	QVariantList m_contacts;
+	QVariantList m_contactSummary;
+	QList<JViewContact> m_contactItems;
+	QSet<QString> m_collapsedContactGroups;
+	int m_contactRevision = 0;
 	QVariantList m_members;
 	QVariantList m_messages;
 	QString m_currentTalker;

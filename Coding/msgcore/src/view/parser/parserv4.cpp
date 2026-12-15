@@ -13,6 +13,7 @@
 
 #include "base/sql_identifier.h"
 #include "view/codec/payloaddecoder.h"
+#include "view/common/contactclassifier.h"
 #include "view/common/messageclassifier.h"
 #include "view/common/previewbuilder.h"
 
@@ -39,11 +40,11 @@ QString JParserV4::tableNameForTalker(const QString &talker)
 
 bool JParserV4::initialize(QString *errorMessage)
 {
-	if (!loadContactsTable(errorMessage))
-		return false;
 	if (!loadNameToId(errorMessage))
 		return false;
 	if (!buildTableMap(errorMessage))
+		return false;
+	if (!loadContactsTable(errorMessage))
 		return false;
 	detectSelfUserName();
 	if (!loadSenderNames(errorMessage))
@@ -57,7 +58,9 @@ bool JParserV4::loadContactsTable(QString *errorMessage)
 {
 	QHash<QString, JViewContact> contacts;
 	QSqlQuery query(connection().database());
-	if (!query.exec(QStringLiteral("SELECT id, username, alias, remark, nick_name FROM contact")))
+	const bool classified = query.exec(
+	    QStringLiteral("SELECT id, username, alias, remark, nick_name, local_type, flag, verify_flag FROM contact"));
+	if (!classified && !query.exec(QStringLiteral("SELECT id, username, alias, remark, nick_name FROM contact")))
 	{
 		if (errorMessage != nullptr)
 			*errorMessage = QStringLiteral("读取联系人失败");
@@ -72,7 +75,12 @@ bool JParserV4::loadContactsTable(QString *errorMessage)
 		contact.alias = query.value(2).toString();
 		contact.remark = query.value(3).toString();
 		contact.name = query.value(4).toString();
-		contact.type = JMessageClassifier::conversationType(contact.userName);
+		const std::int32_t localType = classified ? query.value(5).toInt() : 0;
+		const std::int32_t flag = classified ? query.value(6).toInt() : 0;
+		const std::int32_t verifyFlag = classified ? query.value(7).toInt() : 0;
+		contact.category = JContactClassifier::classifyV4(contact.userName, localType, flag, verifyFlag,
+		    !contact.remark.isEmpty());
+		contact.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(contact.userName));
 		contacts.insert(contact.userName, contact);
 	}
 	setContacts(contacts);
@@ -722,6 +730,7 @@ bool JParserV4::appendMembersFromRoomBuffer(const QString &room, QList<JViewGrou
 		JViewGroupMember member;
 		member.userName = entry.userName;
 		member.name = entry.nickName.isEmpty() ? displayName(entry.userName) : entry.nickName;
+		member.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(entry.userName));
 		members->push_back(member);
 	}
 	return !members->isEmpty();
@@ -748,6 +757,7 @@ bool JParserV4::appendMembersFromMemberTable(const QString &room, QList<JViewGro
 		JViewGroupMember member;
 		member.userName = userName;
 		member.name = displayName(userName);
+		member.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(userName));
 		members->push_back(member);
 	}
 	return !members->isEmpty();
@@ -790,6 +800,7 @@ bool JParserV4::appendMembersFromIdIndex(const QString &room, QList<JViewGroupMe
 		JViewGroupMember member;
 		member.userName = userName;
 		member.name = displayName(userName);
+		member.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(userName));
 		members->push_back(member);
 	}
 	return true;

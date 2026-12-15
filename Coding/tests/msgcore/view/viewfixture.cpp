@@ -147,32 +147,44 @@ QString JViewFixture:: CreateV39Database(const QString &directory)
 	Exec(database, QStringLiteral("CREATE TABLE MSG (localId INTEGER PRIMARY KEY, MsgSvrID INTEGER, CreateTime INTEGER, "
 		"Type INTEGER, SubType INTEGER, IsSender INTEGER, StrTalker TEXT, StrContent TEXT, CompressContent BLOB, "
 		"BytesExtra BLOB, DisplayContent TEXT)"));
-	Exec(database, QStringLiteral("CREATE TABLE Contact (UserName TEXT PRIMARY KEY, Alias TEXT, Remark TEXT, NickName TEXT)"));
+	Exec(database, QStringLiteral("CREATE TABLE Contact (UserName TEXT PRIMARY KEY, Alias TEXT, Remark TEXT, NickName TEXT, "
+		"Type INTEGER, VerifyFlag INTEGER)"));
 	Exec(database, QStringLiteral("CREATE TABLE Session (strUsrName TEXT PRIMARY KEY, strNickName TEXT, nUnReadCount INTEGER, "
 		"nTime INTEGER, strContent TEXT)"));
 	Exec(database, QStringLiteral("CREATE TABLE ChatRoom (ChatRoomName TEXT PRIMARY KEY, UserNameList TEXT, DisplayNameList TEXT)"));
 	QSqlQuery contact(database);
-	contact.prepare(QStringLiteral("INSERT INTO Contact (UserName, Alias, Remark, NickName) VALUES (?, ?, ?, ?)"));
-	contact.addBindValue(QStringLiteral("alice"));
-	contact.addBindValue(QStringLiteral("alice_alias"));
-	contact.addBindValue(QStringLiteral("Alice Remark"));
-	contact.addBindValue(QStringLiteral("Alice"));
-	contact.exec();
-	contact.bindValue(0, QStringLiteral("bob"));
-	contact.bindValue(1, QStringLiteral(""));
-	contact.bindValue(2, QStringLiteral(""));
-	contact.bindValue(3, QStringLiteral("Bob"));
-	contact.exec();
-	contact.bindValue(0, QStringLiteral("carol"));
-	contact.bindValue(1, QStringLiteral(""));
-	contact.bindValue(2, QStringLiteral(""));
-	contact.bindValue(3, QStringLiteral("Carol"));
-	contact.exec();
-	contact.bindValue(0, QStringLiteral("dave"));
-	contact.bindValue(1, QStringLiteral(""));
-	contact.bindValue(2, QStringLiteral(""));
-	contact.bindValue(3, QStringLiteral("Dave"));
-	contact.exec();
+	contact.prepare(QStringLiteral("INSERT INTO Contact (UserName, Alias, Remark, NickName, Type, VerifyFlag) "
+		"VALUES (?, ?, ?, ?, ?, ?)"));
+	const struct
+	{
+		const char *userName;
+		const char *alias;
+		const char *remark;
+		const char *nickName;
+		int type;
+		int verifyFlag;
+	} contactRows[] = {
+	    {"alice", "alice_alias", "Alice Remark", "Alice", 1, 0},
+	    {"bob", "", "", "Bob", 1, 0},
+	    {"carol", "", "", "Carol", 1, 0},
+	    {"dave", "", "", "Dave", 1, 0},
+	    {"stranger_person", "", "", "Stranger Person", 0, 0},
+	    {"12345678901", "", "", "Numeric Account", 0, 0},
+	    {"gh_news", "", "", "News", 0, 8},
+	    {"weixin", "", "", "WeChat Team", 1, 0},
+	    {"user@openim", "", "", "OpenIM User", 1, 0},
+	    {"group_alt@chatroom", "", "", "Alt Group", 0, 0},
+	};
+	for (const auto &row : contactRows)
+	{
+		contact.bindValue(0, QString::fromLatin1(row.userName));
+		contact.bindValue(1, QString::fromLatin1(row.alias));
+		contact.bindValue(2, QString::fromLatin1(row.remark));
+		contact.bindValue(3, QString::fromLatin1(row.nickName));
+		contact.bindValue(4, row.type);
+		contact.bindValue(5, row.verifyFlag);
+		contact.exec();
+	}
 	QSqlQuery session(database);
 	session.prepare(QStringLiteral("INSERT INTO Session (strUsrName, strNickName, nUnReadCount, nTime, strContent) "
 		"VALUES (?, ?, ?, ?, ?)"));
@@ -293,7 +305,7 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	if (!database.open())
 		return QString();
 	Exec(database, QStringLiteral("CREATE TABLE contact (id INTEGER PRIMARY KEY, username TEXT, alias TEXT, remark TEXT, "
-		"nick_name TEXT)"));
+		"nick_name TEXT, local_type INTEGER, flag INTEGER, verify_flag INTEGER)"));
 	Exec(database, QStringLiteral("CREATE TABLE name2id (username TEXT)"));
 	Exec(database, QStringLiteral("CREATE TABLE SessionTable (username TEXT, unread_count INTEGER, is_hidden INTEGER, "
 		"summary TEXT, sort_timestamp INTEGER, last_timestamp INTEGER, last_msg_type INTEGER, last_msg_sub_type INTEGER)"));
@@ -309,20 +321,38 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	Exec(database, QStringLiteral("CREATE TABLE %1 (").arg(aliceTable) + messageSchema);
 	Exec(database, QStringLiteral("CREATE TABLE %1 (").arg(teamTable) + messageSchema);
 	QSqlQuery contact(database);
-	contact.prepare(QStringLiteral("INSERT INTO contact (id, username, alias, remark, nick_name) VALUES (?, ?, ?, ?, ?)"));
+	contact.prepare(QStringLiteral("INSERT INTO contact (id, username, alias, remark, nick_name, local_type, flag, "
+		"verify_flag) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"));
 	const struct
 	{
 		int id;
 		const char *userName;
 		const char *nickName;
-	} rows[] = {{1, "alice", "Alice"}, {2, "bob", "Bob"}, {3, "carol", "Carol"}, {4, "", "Owner"}};
+		const char *remark;
+		int localType;
+		int flag;
+		int verifyFlag;
+	} rows[] = {{1, "alice", "Alice", "Alice Remark", 1, 0, 0},
+	    {2, "bob", "Bob", "", 3, 0, 0},
+	    {3, "carol", "Carol", "", 2, 0, 0},
+	    {4, "", "Owner", "", 1, 0, 0},
+	    {5, "gh_news", "News", "", 4, 0, 0},
+	    {6, "user@openim", "OpenIM User", "", 5, 0, 0},
+	    {7, "weixin", "WeChat Team", "", 7, 0, 0},
+	    {8, "12345678901", "Numeric Account", "", 0, 0, 0},
+	    {9, "remark_only", "Remark Only", "Friend By Remark", 0, 0, 0},
+	    {10, "flag_friend", "Flag Friend", "", 0, 3, 0},
+	    {11, "flag_stranger", "Flag Stranger", "", 0, 4, 0}};
 	for (const auto &row : rows)
 	{
 		contact.bindValue(0, row.id);
 		contact.bindValue(1, row.id == 4 ? self : QString::fromLatin1(row.userName));
 		contact.bindValue(2, QString());
-		contact.bindValue(3, row.id == 1 ? QStringLiteral("Alice Remark") : QString());
+		contact.bindValue(3, QString::fromLatin1(row.remark));
 		contact.bindValue(4, QString::fromLatin1(row.nickName));
+		contact.bindValue(5, row.localType);
+		contact.bindValue(6, row.flag);
+		contact.bindValue(7, row.verifyFlag);
 		contact.exec();
 	}
 	QSqlQuery name2id(database);

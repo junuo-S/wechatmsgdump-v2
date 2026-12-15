@@ -40,6 +40,17 @@ enum class JConversationType : std::uint16_t
 	System
 };
 
+enum class JContactCategory : std::uint16_t
+{
+	Unknown = 0,
+	Friend = 1,
+	Group = 2,
+	OfficialAccount = 3,
+	Enterprise = 4,
+	System = 5,
+	Stranger = 6
+};
+
 struct JViewContent
 {
 	QString text;
@@ -99,13 +110,32 @@ struct JViewContact
 	QString name;
 	QString alias;
 	QString remark;
-	JConversationType type = JConversationType::Unknown;
+	JContactCategory category = JContactCategory::Unknown;
+	bool hasChatHistory = false;
+};
+
+struct JViewContactRow
+{
+	bool header = false;
+	JContactCategory category = JContactCategory::Unknown;
+	bool hasChatHistory = false;
+	std::int32_t count = 0;
+	bool collapsed = false;
+	JViewContact contact;
+};
+
+struct JViewContactCategoryStat
+{
+	JContactCategory category = JContactCategory::Unknown;
+	std::int32_t total = 0;
+	std::int32_t withChatHistory = 0;
 };
 
 struct JViewGroupMember
 {
 	QString userName;
 	QString name;
+	bool hasChatHistory = false;
 };
 
 struct JViewDatabaseInfo
