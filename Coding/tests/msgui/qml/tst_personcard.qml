@@ -86,8 +86,8 @@ TestCase {
     function test_fieldRows_degradeForUnknownAccount() {
         var card = createTemporaryObject(cardComponent, testCase)
         card.info = makeInfo({
-            userName: "wxid_stranger",
-            displayName: "wxid_stranger",
+            userName: "wxid_anon",
+            displayName: "wxid_anon",
             nickName: "",
             remark: "",
             alias: "",

@@ -20,8 +20,8 @@ JViewContact MakeContact(const QString &userName, const QString &name, const QSt
 
 TEST(JPersonInfoBuilderTest, RemarkWinsOverEveryOtherName)
 {
-	const JViewContact contact = MakeContact(QStringLiteral("wxid_visitor"), QStringLiteral("nick"), QStringLiteral("remark"), QStringLiteral("alias_visitor"));
-	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_visitor"), contact, QStringLiteral("member"), false, false);
+	const JViewContact contact = MakeContact(QStringLiteral("wxid_guest"), QStringLiteral("nick"), QStringLiteral("remark"), QStringLiteral("alias_visitor"));
+	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_guest"), contact, QStringLiteral("member"), false, false);
 	EXPECT_EQ(info.displayName, QStringLiteral("remark"));
 	EXPECT_EQ(info.remark, QStringLiteral("remark"));
 	EXPECT_EQ(info.nickName, QStringLiteral("nick"));
@@ -32,16 +32,16 @@ TEST(JPersonInfoBuilderTest, RemarkWinsOverEveryOtherName)
 
 TEST(JPersonInfoBuilderTest, NickNameWinsOverFallbackName)
 {
-	const JViewContact contact = MakeContact(QStringLiteral("wxid_visitor"), QStringLiteral("nick"));
-	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_visitor"), contact, QStringLiteral("member"), false, false);
+	const JViewContact contact = MakeContact(QStringLiteral("wxid_guest"), QStringLiteral("nick"));
+	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_guest"), contact, QStringLiteral("member"), false, false);
 	EXPECT_EQ(info.displayName, QStringLiteral("nick"));
 }
 
 TEST(JPersonInfoBuilderTest, FallbackNameCoversAccountsMissingFromContacts)
 {
-	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_member"), JViewContact(), QStringLiteral("member"), false, true);
+	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_peer"), JViewContact(), QStringLiteral("member"), false, true);
 	EXPECT_EQ(info.displayName, QStringLiteral("member"));
-	EXPECT_EQ(info.userName, QStringLiteral("wxid_member"));
+	EXPECT_EQ(info.userName, QStringLiteral("wxid_peer"));
 	EXPECT_FALSE(info.known);
 	EXPECT_TRUE(info.hasChatHistory);
 	EXPECT_EQ(info.category, JContactCategory::Unknown);
@@ -49,23 +49,23 @@ TEST(JPersonInfoBuilderTest, FallbackNameCoversAccountsMissingFromContacts)
 
 TEST(JPersonInfoBuilderTest, AliasIsUsedWhenNoNameIsKnown)
 {
-	const JViewContact contact = MakeContact(QStringLiteral("wxid_visitor"), QString(), QString(), QStringLiteral("alias_visitor"));
-	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_visitor"), contact, QString(), false, false);
+	const JViewContact contact = MakeContact(QStringLiteral("wxid_guest"), QString(), QString(), QStringLiteral("alias_visitor"));
+	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_guest"), contact, QString(), false, false);
 	EXPECT_EQ(info.displayName, QStringLiteral("alias_visitor"));
 }
 
 TEST(JPersonInfoBuilderTest, AccountIdIsTheLastResortName)
 {
-	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_visitor"), JViewContact(), QString(), false, false);
-	EXPECT_EQ(info.displayName, QStringLiteral("wxid_visitor"));
-	EXPECT_EQ(info.userName, QStringLiteral("wxid_visitor"));
+	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_guest"), JViewContact(), QString(), false, false);
+	EXPECT_EQ(info.displayName, QStringLiteral("wxid_guest"));
+	EXPECT_EQ(info.userName, QStringLiteral("wxid_guest"));
 }
 
 TEST(JPersonInfoBuilderTest, ContactFlagKeepsChatHistoryWithoutConversation)
 {
-	JViewContact contact = MakeContact(QStringLiteral("wxid_visitor"), QStringLiteral("nick"));
+	JViewContact contact = MakeContact(QStringLiteral("wxid_guest"), QStringLiteral("nick"));
 	contact.hasChatHistory = true;
-	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_visitor"), contact, QString(), false, false);
+	const JViewPersonInfo info = JPersonInfoBuilder::build(QStringLiteral("wxid_guest"), contact, QString(), false, false);
 	EXPECT_TRUE(info.hasChatHistory);
 }
 
