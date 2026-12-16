@@ -5,6 +5,7 @@
         <file>theme/Theme.qml</file>
         <file>pages/DecryptPage.qml</file>
         <file>pages/ViewerPage.qml</file>
+        <file>pages/AnalyticsPage.qml</file>
         <file>components/ActionButton.qml</file>
         <file>components/IconButton.qml</file>
         <file>components/WindowButton.qml</file>
@@ -25,6 +26,8 @@
         <file alias="ic_chat_green.svg">icons/ic_chat_green.svg</file>
         <file alias="ic_contacts_gray.svg">icons/ic_contacts_gray.svg</file>
         <file alias="ic_contacts_green.svg">icons/ic_contacts_green.svg</file>
+        <file alias="ic_analytics_gray.svg">icons/ic_analytics_gray.svg</file>
+        <file alias="ic_analytics_green.svg">icons/ic_analytics_green.svg</file>
         <file alias="ic_search_muted.svg">icons/ic_search_muted.svg</file>
         <file alias="ic_search_regular.svg">icons/ic_search_regular.svg</file>
         <file alias="ic_plus.svg">icons/ic_plus.svg</file>

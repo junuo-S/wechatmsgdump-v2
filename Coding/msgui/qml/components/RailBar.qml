@@ -12,6 +12,7 @@ Rectangle {
     property real cornerRadius: 0
     signal conversationsRequested()
     signal contactsRequested()
+    signal analyticsRequested()
     signal backRequested()
     signal selfInfoRequested(var anchor)
 
@@ -61,6 +62,16 @@ Rectangle {
             hoverColor: Theme.hoverOverlayRail
             source: rail.mode === "contacts" ? "qrc:/icons/ic_contacts_green.svg" : "qrc:/icons/ic_contacts_gray.svg"
             onClicked: rail.contactsRequested()
+        }
+
+        // Chat statistics for the selected conversation or the whole database.
+        IconButton {
+            Layout.alignment: Qt.AlignHCenter
+            boxSize: 40
+            iconSize: 26
+            hoverColor: Theme.hoverOverlayRail
+            source: rail.mode === "analytics" ? "qrc:/icons/ic_analytics_green.svg" : "qrc:/icons/ic_analytics_gray.svg"
+            onClicked: rail.analyticsRequested()
         }
 
         Item { Layout.fillHeight: true }

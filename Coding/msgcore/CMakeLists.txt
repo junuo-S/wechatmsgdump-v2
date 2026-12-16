@@ -59,6 +59,14 @@ junuo_sources(
     src/main.cpp
     src/runtime/event_hub.cpp
     src/runtime/event_hub.h
+    src/view/analytics/analyticsbuilder.cpp
+    src/view/analytics/analyticsbuilder.h
+    src/view/analytics/analyticscollector.cpp
+    src/view/analytics/analyticscollector.h
+    src/view/analytics/analyticsschema.cpp
+    src/view/analytics/analyticsschema.h
+    src/view/analytics/keywordextractor.cpp
+    src/view/analytics/keywordextractor.h
     src/view/codec/appmessagexml.cpp
     src/view/codec/appmessagexml.h
     src/view/codec/messagebodydecoder.cpp

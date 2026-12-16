@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImage>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
 
@@ -140,6 +141,93 @@ static QVariantList convertMessages(const QList<JViewMessage> &items)
 	return list;
 }
 
+static QVariantMap analyticsReportToVariant(const JViewAnalyticsReport &report)
+{
+	QVariantMap map;
+	map.insert(QStringLiteral("conversationScope"), report.conversationScope);
+	map.insert(QStringLiteral("talker"), report.talker);
+	map.insert(QStringLiteral("fromTime"), report.fromTime);
+	map.insert(QStringLiteral("toTime"), report.toTime);
+	map.insert(QStringLiteral("total"), report.total);
+	map.insert(QStringLiteral("sent"), report.sent);
+	map.insert(QStringLiteral("received"), report.received);
+	map.insert(QStringLiteral("textCount"), report.textCount);
+	map.insert(QStringLiteral("textChars"), report.textChars);
+	map.insert(QStringLiteral("conversations"), report.conversations);
+	map.insert(QStringLiteral("activeDays"), report.activeDays);
+	map.insert(QStringLiteral("firstTime"), report.firstTime);
+	map.insert(QStringLiteral("lastTime"), report.lastTime);
+	map.insert(QStringLiteral("maxDayCount"), report.maxDayCount);
+	map.insert(QStringLiteral("peakHour"), static_cast<int>(report.peakHour));
+	map.insert(QStringLiteral("longestStreakDays"), static_cast<int>(report.longestStreakDays));
+	map.insert(QStringLiteral("longestGapDays"), static_cast<int>(report.longestGapDays));
+	map.insert(QStringLiteral("sentAvailable"), report.sentAvailable);
+	map.insert(QStringLiteral("keywordsAvailable"), report.keywordsAvailable);
+	map.insert(QStringLiteral("keywordsTruncated"), report.keywordsTruncated);
+	map.insert(QStringLiteral("scannedTables"), static_cast<int>(report.scannedTables));
+	map.insert(QStringLiteral("skippedTables"), static_cast<int>(report.skippedTables));
+	map.insert(QStringLiteral("skippedRows"), static_cast<int>(report.skippedRows));
+	QVariantList days;
+	days.reserve(report.days.size());
+	for (const JViewAnalyticsDayCount &day : report.days)
+	{
+		QVariantMap item;
+		item.insert(QStringLiteral("day"), day.day);
+		item.insert(QStringLiteral("count"), day.count);
+		item.insert(QStringLiteral("sent"), day.sent);
+		days.append(item);
+	}
+	map.insert(QStringLiteral("days"), days);
+	QVariantList hours;
+	hours.reserve(report.hours.size());
+	for (const JViewAnalyticsHourCount &hour : report.hours)
+	{
+		QVariantMap item;
+		item.insert(QStringLiteral("hour"), static_cast<int>(hour.hour));
+		item.insert(QStringLiteral("count"), hour.count);
+		item.insert(QStringLiteral("sent"), hour.sent);
+		hours.append(item);
+	}
+	map.insert(QStringLiteral("hours"), hours);
+	QVariantList types;
+	types.reserve(report.types.size());
+	for (const JViewAnalyticsTypeCount &type : report.types)
+	{
+		QVariantMap item;
+		item.insert(QStringLiteral("type"), static_cast<int>(type.type));
+		item.insert(QStringLiteral("count"), type.count);
+		types.append(item);
+	}
+	map.insert(QStringLiteral("types"), types);
+	QVariantList conversations;
+	conversations.reserve(report.topConversations.size());
+	for (const JViewAnalyticsConversation &conversation : report.topConversations)
+	{
+		QVariantMap item;
+		item.insert(QStringLiteral("talker"), conversation.talker);
+		item.insert(QStringLiteral("name"), conversation.displayName);
+		item.insert(QStringLiteral("count"), conversation.count);
+		item.insert(QStringLiteral("sent"), conversation.sent);
+		item.insert(QStringLiteral("firstTime"), conversation.firstTime);
+		item.insert(QStringLiteral("lastTime"), conversation.lastTime);
+		item.insert(QStringLiteral("activeDays"), static_cast<int>(conversation.activeDays));
+		item.insert(QStringLiteral("share"), report.total > 0 ? static_cast<double>(conversation.count) / report.total : 0.0);
+		conversations.append(item);
+	}
+	map.insert(QStringLiteral("topConversations"), conversations);
+	QVariantList keywords;
+	keywords.reserve(report.keywords.size());
+	for (const JViewAnalyticsKeyword &keyword : report.keywords)
+	{
+		QVariantMap item;
+		item.insert(QStringLiteral("word"), keyword.word);
+		item.insert(QStringLiteral("count"), keyword.count);
+		keywords.append(item);
+	}
+	map.insert(QStringLiteral("keywords"), keywords);
+	return map;
+}
+
 JViewClient::JViewClient(QObject *parent)
 	: QObject(parent)
 {
@@ -167,12 +255,22 @@ JViewClient::JViewClient(QObject *parent)
 JViewClient::~JViewClient()
 {
 	++m_generation;
-	if (m_manager != nullptr && m_taskHost != nullptr)
+	if (m_analyticsCancel != nullptr)
+		m_analyticsCancel->store(true);
+	++m_analyticsGeneration;
+	if (m_manager != nullptr)
 	{
-		QMetaObject::invokeMethod(m_taskHost, [this]() { m_manager->closeDatabase(); }, Qt::BlockingQueuedConnection);
+		m_manager->cancel();
+		if (m_taskHost != nullptr)
+			QMetaObject::invokeMethod(m_taskHost, [this]() { m_manager->closeDatabase(); }, Qt::BlockingQueuedConnection);
 	}
 	m_taskThread.quit();
-	m_taskThread.wait();
+	if (!m_taskThread.wait(20000))
+	{
+		JUNUOLOG_WARN("the database task thread did not finish within the shutdown timeout");
+		m_taskThread.terminate();
+		m_taskThread.wait(5000);
+	}
 	JAvatarImageProvider::clear();
 }
 
@@ -300,6 +398,21 @@ qint64 JViewClient::focusLocalId() const
 	return m_focusLocalId;
 }
 
+bool JViewClient::analyticsBusy() const
+{
+	return m_analyticsBusy;
+}
+
+QVariantMap JViewClient::analyticsReport() const
+{
+	return m_analyticsReport;
+}
+
+QString JViewClient::analyticsError() const
+{
+	return m_analyticsError;
+}
+
 void JViewClient::post(const std::function<void()> &task)
 {
 	QMetaObject::invokeMethod(m_taskHost, task, Qt::QueuedConnection);
@@ -382,6 +495,16 @@ bool JViewClient::openDatabase(const QString &path)
 		return false;
 	m_errorText.clear();
 	emit errorChanged();
+	if (m_analyticsCancel != nullptr)
+	{
+		m_analyticsCancel->store(true);
+		m_analyticsCancel.reset();
+	}
+	++m_analyticsGeneration;
+	m_analyticsBusy = false;
+	m_analyticsReport.clear();
+	m_analyticsError.clear();
+	emit analyticsChanged();
 	setState(QStringLiteral("opening"));
 	m_loading = true;
 	emit loadingChanged();
@@ -405,9 +528,9 @@ bool JViewClient::openDatabase(const QString &path)
 		QVariantList contacts;
 		QVariantList contactSummary;
 		QList<JViewContact> contactItems;
+		QList<JViewConversation> conversationItems;
 		if (opened)
 		{
-			QList<JViewConversation> conversationItems;
 			QString conversationError;
 			if (m_manager->getConversations(&conversationItems, &conversationError))
 			{
@@ -438,8 +561,8 @@ bool JViewClient::openDatabase(const QString &path)
 		const QString versionLabel = opened ? info.versionLabel : QString();
 		const QString selfTalker = opened ? m_manager->getSelfUserName() : QString();
 		QMetaObject::invokeMethod(this,
-		    [this, opened, conversations, contacts, contactSummary, contactItems, databasePath, versionLabel, selfTalker,
-		        errorMessage, generation]() {
+		    [this, opened, conversations, conversationItems, contacts, contactSummary, contactItems, databasePath, versionLabel,
+		        selfTalker, errorMessage, generation]() {
 			if (generation != m_generation.load())
 				return;
 			m_loading = false;
@@ -454,6 +577,7 @@ bool JViewClient::openDatabase(const QString &path)
 			m_databasePath = databasePath;
 			m_versionLabel = versionLabel;
 			m_conversations = conversations;
+			m_conversationItems = conversationItems;
 			m_contacts = contacts;
 			m_contactSummary = contactSummary;
 			m_contactItems = contactItems;
@@ -467,6 +591,9 @@ bool JViewClient::openDatabase(const QString &path)
 			m_avatarRequested.clear();
 			JAvatarImageProvider::clear();
 			++m_avatarRevision;
+			m_analyticsReport.clear();
+			m_analyticsError.clear();
+			emit analyticsChanged();
 			m_detected = true;
 			m_detectedPath = databasePath;
 			if (m_detectedSource.isEmpty())
@@ -490,6 +617,12 @@ void JViewClient::closeDatabase()
 		return;
 	JUNUOLOG_DEBUG("closing the database");
 	++m_generation;
+	if (m_analyticsCancel != nullptr)
+	{
+		m_analyticsCancel->store(true);
+		m_analyticsCancel.reset();
+	}
+	++m_analyticsGeneration;
 	post([this]() { m_manager->closeDatabase(); });
 	m_detected = false;
 	m_detectedPath.clear();
@@ -499,6 +632,7 @@ void JViewClient::closeDatabase()
 	m_selfName.clear();
 	m_selfTalker.clear();
 	m_conversations.clear();
+	m_conversationItems.clear();
 	m_contacts.clear();
 	m_contactSummary.clear();
 	m_contactItems.clear();
@@ -507,6 +641,10 @@ void JViewClient::closeDatabase()
 	m_avatarRequested.clear();
 	JAvatarImageProvider::clear();
 	++m_avatarRevision;
+	m_analyticsReport.clear();
+	m_analyticsError.clear();
+	m_analyticsBusy = false;
+	emit analyticsChanged();
 	resetConversation();
 	m_searchResults.clear();
 	emit detectedChanged();
@@ -839,4 +977,104 @@ void JViewClient::toggleContactGroup(const QString &groupKey)
 		m_collapsedContactGroups.insert(groupKey);
 	++m_contactRevision;
 	emit contactRevisionChanged();
+}
+
+void JViewClient::buildAnalytics(const QVariantMap &request)
+{
+	if (m_manager == nullptr)
+	{
+		m_analyticsError = QStringLiteral("查阅组件初始化失败");
+		emit analyticsChanged();
+		return;
+	}
+	if (m_databasePath.isEmpty())
+	{
+		m_analyticsError = QStringLiteral("请先打开数据库");
+		emit analyticsChanged();
+		return;
+	}
+	JViewAnalyticsRequest analyticsRequest;
+	analyticsRequest.fromTime = request.value(QStringLiteral("fromTime")).toLongLong();
+	analyticsRequest.toTime = request.value(QStringLiteral("toTime")).toLongLong();
+	analyticsRequest.includeKeywords = request.value(QStringLiteral("includeKeywords"), true).toBool();
+	analyticsRequest.keywordLimit = static_cast<std::uint32_t>(request.value(QStringLiteral("keywordLimit"), 50).toInt());
+	analyticsRequest.topConversationLimit = static_cast<std::uint32_t>(request.value(QStringLiteral("topLimit"), 20).toInt());
+	const int scope = request.value(QStringLiteral("scope"), 0).toInt();
+	QList<JViewConversation> items;
+	if (scope == 0)
+	{
+		if (m_currentTalker.isEmpty())
+		{
+			m_analyticsError = QStringLiteral("请先打开一个会话");
+			emit analyticsChanged();
+			return;
+		}
+		analyticsRequest.conversationScope = true;
+		analyticsRequest.talker = m_currentTalker;
+	}
+	else if (scope == 1)
+	{
+		const QVariantList values = request.value(QStringLiteral("talkers")).toList();
+		QStringList talkers;
+		talkers.reserve(values.size());
+		for (const QVariant &value : values)
+		{
+			const QString talker = value.toString();
+			if (!talker.isEmpty())
+				talkers.append(talker);
+		}
+		if (talkers.isEmpty())
+		{
+			m_analyticsError = QStringLiteral("请选择要统计的会话");
+			emit analyticsChanged();
+			return;
+		}
+		analyticsRequest.talkers = talkers;
+	}
+	else
+	{
+		items = m_conversationItems;
+	}
+
+	if (m_analyticsCancel != nullptr)
+		m_analyticsCancel->store(true);
+	auto cancelToken = std::make_shared<std::atomic<bool>>(false);
+	m_analyticsCancel = cancelToken;
+	analyticsRequest.cancelToken = cancelToken;
+	const quint64 generation = ++m_analyticsGeneration;
+	m_analyticsBusy = true;
+	m_analyticsError.clear();
+	emit analyticsChanged();
+	JUNUOLOG_INFO("analytics requested: scope={}, talkers={}, from={}, to={}, keywords={}", scope,
+		static_cast<int>(analyticsRequest.talkers.size()), analyticsRequest.fromTime, analyticsRequest.toTime,
+		analyticsRequest.includeKeywords);
+	post([this, analyticsRequest, items, generation]() {
+		JViewAnalyticsReport report;
+		QString errorMessage;
+		const bool built = m_manager->buildAnalytics(analyticsRequest, items, &report, &errorMessage);
+		const QVariantMap variant = built ? analyticsReportToVariant(report) : QVariantMap();
+		QMetaObject::invokeMethod(this, [this, built, variant, errorMessage, generation]() {
+			if (generation != m_analyticsGeneration.load())
+				return;
+			m_analyticsCancel.reset();
+			m_analyticsBusy = false;
+			if (!built)
+				m_analyticsError = errorMessage;
+			else
+				m_analyticsReport = variant;
+			JUNUOLOG_INFO("analytics finished: built={}, total={}, conversations={}, keywords={}",
+				built, variant.value(QStringLiteral("total")).toLongLong(),
+				static_cast<int>(variant.value(QStringLiteral("topConversations")).toList().size()),
+				static_cast<int>(variant.value(QStringLiteral("keywords")).toList().size()));
+			emit analyticsChanged();
+		}, Qt::QueuedConnection);
+	});
+}
+
+void JViewClient::cancelAnalytics()
+{
+	if (m_manager == nullptr || !m_analyticsBusy || m_analyticsCancel == nullptr)
+		return;
+	JUNUOLOG_DEBUG("cancelling the analytics report");
+	m_analyticsCancel->store(true);
 }

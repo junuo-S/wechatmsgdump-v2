@@ -14,6 +14,7 @@
 #include <QUuid>
 
 #include <functional>
+#include <memory>
 
 #include "decrypt/merger/wechatdbmerger.h"
 #include "view/parser/chatroomroster.h"
@@ -76,36 +77,61 @@ TEST(MergerRealTest, MergesRealStorageWithoutRenumberingAccounts)
 	ASSERT_GT(sources.size(), 0);
 	QString contactPath;
 	quint32 contactName2IdCount = 0;
+	QMap<qint64, QString> sourceAccounts;
 	for (const QString &path : sources)
 	{
 		quint32 count = 0;
+		QMap<qint64, QString> accounts;
 		WithDatabase(path,
-		             [&count](QSqlDatabase &database)
+		             [&count, &accounts](QSqlDatabase &database)
 		             {
-			             QSqlQuery probe(database);
-			             if (!probe.exec(QStringLiteral("SELECT COUNT(*) FROM name2id")) || !probe.next())
-				             return;
 			             QSqlQuery contacts(database);
 			             if (!contacts.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='contact'")) ||
 			                 !contacts.next())
 				             return;
+			             QSqlQuery probe(database);
+			             if (!probe.exec(QStringLiteral("SELECT COUNT(*) FROM name2id")) || !probe.next())
+				             return;
 			             count = probe.value(0).toUInt();
+			             QSqlQuery sample(database);
+			             if (sample.exec(QStringLiteral("SELECT rowid, username FROM name2id ORDER BY rowid LIMIT 5")))
+				             while (sample.next())
+					             accounts.insert(sample.value(0).toLongLong(), sample.value(1).toString());
 		             });
 		if (count > contactName2IdCount)
 		{
 			contactPath = path;
 			contactName2IdCount = count;
+			sourceAccounts = accounts;
 		}
 	}
 	ASSERT_FALSE(contactPath.isEmpty());
-	QTemporaryDir output(QDir::currentPath() + QStringLiteral("/msgcore-realmerge-XXXXXX"));
-	ASSERT_TRUE(output.isValid());
-	const QString mergedPath = output.filePath(QStringLiteral("merged_db.db"));
+	std::unique_ptr<QTemporaryDir> output;
+	QString mergedPath = qEnvironmentVariable("WECHATMSGDUMP_MERGE_OUTPUT");
+	if (mergedPath.isEmpty())
+	{
+		output = std::make_unique<QTemporaryDir>(QDir::currentPath() + QStringLiteral("/msgcore-realmerge-XXXXXX"));
+		ASSERT_TRUE(output->isValid());
+		mergedPath = output->filePath(QStringLiteral("merged_db.db"));
+	}
 	const JMergeReport report = JWeChatDBMerger::merge(sources, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
 	EXPECT_LE(report.mergedDatabases, static_cast<int>(sources.size()));
 	EXPECT_GT(report.mergedDatabases, 1);
 	EXPECT_EQ(CountName2Id(mergedPath), contactName2IdCount);
+	WithDatabase(mergedPath,
+	             [&sourceAccounts](QSqlDatabase &database)
+	             {
+		             for (auto it = sourceAccounts.constBegin(); it != sourceAccounts.constEnd(); ++it)
+		             {
+			             QSqlQuery query(database);
+			             ASSERT_TRUE(query.prepare(QStringLiteral("SELECT username FROM name2id WHERE rowid = ?"))) << query.lastError().text().toStdString();
+			             query.addBindValue(it.key());
+			             ASSERT_TRUE(query.exec()) << query.lastError().text().toStdString();
+			             ASSERT_TRUE(query.next()) << "missing rowid " << it.key();
+			             EXPECT_EQ(query.value(0).toString(), it.value());
+		             }
+	             });
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
 	             {

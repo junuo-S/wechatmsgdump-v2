@@ -218,6 +218,18 @@ Item {
         page.showPersonCard(userName, fallbackName === undefined ? "" : fallbackName, null)
     }
 
+    function showAnalyticsFromOutside(scope, rangeDays, talkers) {
+        var alreadyVisible = page.mode === "analytics"
+        page.detailOpen = false
+        analyticsPage.scope = Number(scope) === 1 ? 1 : 2
+        analyticsPage.rangeDays = rangeDays === undefined || rangeDays === null ? 0 : Number(rangeDays)
+        if (talkers !== undefined && talkers !== null)
+            analyticsPage.selection = Array.prototype.slice.call(talkers)
+        page.mode = "analytics"
+        if (alreadyVisible)
+            analyticsPage.requestRefresh()
+    }
+
 
 
     function globalSearch(keyword) {
@@ -326,6 +338,7 @@ Item {
             cornerRadius: page.shellRadius
             onConversationsRequested: page.mode = "conversations"
             onContactsRequested: page.mode = "contacts"
+            onAnalyticsRequested: page.mode = "analytics"
             onBackRequested: page.back()
             onSelfInfoRequested: function(anchor) {
                 page.showPersonCard(page.view !== null ? page.view.selfTalker : "", page.view !== null ? page.view.selfName : "", anchor)
@@ -333,9 +346,11 @@ Item {
         }
 
         Rectangle {
-            Layout.fillHeight: true
-            Layout.preferredWidth: Theme.listWidth
-            color: Theme.listBackground
+                Layout.fillHeight: true
+                Layout.preferredWidth: Theme.listWidth
+                color: Theme.listBackground
+                objectName: "conversationListColumn"
+                visible: page.mode !== "analytics"
 
             ColumnLayout {
                 anchors.fill: parent
@@ -765,11 +780,30 @@ Item {
             }
         }
 
+        // Chat statistics replace both the conversation list and the chat pane so
+        // the charts get the full width; conversations are picked inside the page.
+        AnalyticsPage {
+            id: analyticsPage
+            objectName: "analyticsPage"
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            visible: page.mode === "analytics"
+            view: page.view
+            shellRadius: page.shellRadius
+            onConversationRequested: function(talker) {
+                if (page.view === null)
+                    return
+                page.view.selectConversation(talker)
+                page.mode = "conversations"
+            }
+        }
+
         Rectangle {
             Layout.fillHeight: true
             Layout.fillWidth: true
             color: Theme.chatBackground
             radius: page.detailOpen ? 0 : page.shellRadius
+            visible: page.mode !== "analytics"
 
             Rectangle {
                 anchors.left: parent.left
@@ -783,7 +817,7 @@ Item {
                 anchors.fill: parent
                 anchors.topMargin: Theme.titleBarHeight
                 spacing: 0
-                visible: page.mode !== "contacts"
+                visible: page.mode !== "contacts" && page.mode !== "analytics"
 
                 Rectangle {
                     Layout.fillWidth: true

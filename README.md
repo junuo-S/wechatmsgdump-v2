@@ -11,7 +11,8 @@ C++20 + Qt 6，界面与核心通过 COM 接口解耦，同时支持微信 3.x �
 - **解密 + 合并**：逐库解密（含 `-wal` 最新页），合并为 `merged_db.db`。
 - **聊天记录查阅**：会话/联系人列表、消息分页、当前会话与全库搜索、群成员、头像、气泡详情。
 - **人员信息**：左栏展示本账号头像；点击任意头像弹出通用人员卡片，联系人页选中后右侧展示详情并可跳转会话。
-- **可自动化**：`msgui.dll` 支持 `--db`、`--open-first`、`--contacts`、`--contact-index`、`--person`、`--search`、`--screenshot`、`--self-test` 等参数。
+- **聊天统计**：独立统计页展示消息量、发送/接收、活跃天数、每日趋势、时段分布、消息类型、高频词与最活跃会话，可按全部会话/选中会话统计（会话通过可反复打开的多选浮层选择），并支持全部时间、30 天、90 天、1 年与弹出式日历的自定义时间范围。
+- **可自动化**：`msgui.dll` 支持 `--db`、`--open-first`、`--contacts`、`--contact-index`、`--person`、`--search`、`--screenshot`、`--self-test`、`--analytics`、`--analytics-scope`、`--analytics-talker`、`--analytics-days`、`--analytics-json`、`--analytics-view` 等参数。
 
 ## 微信版本支持
 

@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <functional>
+#include <memory>
 
 #include <wrl/client.h>
 
@@ -45,6 +46,9 @@ class JViewClient : public QObject
 	Q_PROPERTY(QString errorText READ errorText NOTIFY errorChanged)
 	Q_PROPERTY(int avatarRevision READ avatarRevision NOTIFY avatarRevisionChanged)
 	Q_PROPERTY(qint64 focusLocalId READ focusLocalId NOTIFY focusChanged)
+	Q_PROPERTY(bool analyticsBusy READ analyticsBusy NOTIFY analyticsChanged)
+	Q_PROPERTY(QVariantMap analyticsReport READ analyticsReport NOTIFY analyticsChanged)
+	Q_PROPERTY(QString analyticsError READ analyticsError NOTIFY analyticsChanged)
 
 public:
 	explicit JViewClient(QObject *parent = nullptr);
@@ -75,6 +79,9 @@ public:
 	QString errorText() const;
 	int avatarRevision() const;
 	qint64 focusLocalId() const;
+	bool analyticsBusy() const;
+	QVariantMap analyticsReport() const;
+	QString analyticsError() const;
 
 	Q_INVOKABLE void probeExisting(const QString &wxidHint);
 	Q_INVOKABLE bool openDatabase(const QString &path);
@@ -86,6 +93,8 @@ public:
 	Q_INVOKABLE void clearSearch();
 	Q_INVOKABLE void requestAvatar(const QString &userName);
 	Q_INVOKABLE void loadMembers(const QString &room);
+	Q_INVOKABLE void buildAnalytics(const QVariantMap &request);
+	Q_INVOKABLE void cancelAnalytics();
 	Q_INVOKABLE QVariantList contactRows(const QString &query, int categoryFilter) const;
 	Q_INVOKABLE QVariantMap personInfo(const QString &userName, const QString &fallbackName) const;
 	Q_INVOKABLE void toggleContactGroup(const QString &groupKey);
@@ -107,6 +116,7 @@ signals:
 	void avatarLoaded(const QString &userName);
 	void avatarRevisionChanged();
 	void focusChanged();
+	void analyticsChanged();
 
 private:
 	void post(const std::function<void()> &task);
@@ -128,6 +138,7 @@ private:
 	QString m_selfName;
 	QString m_selfTalker;
 	QVariantList m_conversations;
+	QList<JViewConversation> m_conversationItems;
 	QVariantList m_contacts;
 	QVariantList m_contactSummary;
 	QList<JViewContact> m_contactItems;
@@ -149,6 +160,11 @@ private:
 	QSet<QString> m_avatarRequested;
 	int m_avatarRevision = 0;
 	qint64 m_focusLocalId = 0;
+	QVariantMap m_analyticsReport;
+	QString m_analyticsError;
+	bool m_analyticsBusy = false;
+	std::atomic<quint64> m_analyticsGeneration{0};
+	std::shared_ptr<std::atomic<bool>> m_analyticsCancel;
 	QTimer *m_avatarTimer = nullptr;
 	std::atomic<quint64> m_generation{0};
 };

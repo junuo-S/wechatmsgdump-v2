@@ -75,7 +75,14 @@ static bool EnsureSenderTable(QSqlDatabase &database)
 static bool EmbedSenderNames(QSqlDatabase &database, const QStringList &tables)
 {
 	const QStringList nameColumns = ListColumns(database, QStringLiteral("src"), QStringLiteral("Name2Id"));
-	if (nameColumns.isEmpty() || !nameColumns.contains(QStringLiteral("user_name")))
+	if (nameColumns.isEmpty())
+		return true;
+	QString nameColumn;
+	if (nameColumns.contains(QStringLiteral("user_name")))
+		nameColumn = QStringLiteral("user_name");
+	else if (nameColumns.contains(QStringLiteral("username")))
+		nameColumn = QStringLiteral("username");
+	else
 		return true;
 	QString existing;
 	if (!FindTableName(database, QStringLiteral("wmd_sender"), &existing) || !EnsureSenderTable(database))
@@ -89,8 +96,8 @@ static bool EmbedSenderNames(QSqlDatabase &database, const QStringList &tables)
 			continue;
 		QSqlQuery insert(database);
 		const QString sql = QStringLiteral("INSERT INTO main.wmd_sender (table_name, local_id, user_name) "
-			"SELECT %1, m.real_sender_id, n.user_name FROM src.%2 AS m JOIN src.Name2Id AS n ON n.rowid = m.real_sender_id "
-			"GROUP BY m.real_sender_id").arg(QuoteLiteral(table), QuoteIdentifier(table));
+			"SELECT %1, m.real_sender_id, n.%3 FROM src.%2 AS m JOIN src.Name2Id AS n ON n.rowid = m.real_sender_id "
+			"GROUP BY m.real_sender_id").arg(QuoteLiteral(table), QuoteIdentifier(table), QuoteIdentifier(nameColumn));
 		if (!insert.exec(sql))
 			return false;
 	}
@@ -127,6 +134,44 @@ static bool EmbedGroupMembers(QSqlDatabase &database)
 		"WHERE n.%1 IS NOT NULL AND n.%1 <> ''")
 		.arg(QuoteIdentifier(idColumn));
 	return insert.exec(sql);
+}
+
+static QString SelfUserNameFromPaths(const QStringList &databasePaths)
+{
+	for (const QString &path : databasePaths)
+	{
+		const QStringList segments = QDir::fromNativeSeparators(path).split(QChar('/'));
+		for (qsizetype index = 1; index < segments.size(); ++index)
+		{
+			if (segments.at(index).compare(QStringLiteral("decrypted"), Qt::CaseInsensitive) == 0)
+				return segments.at(index - 1);
+		}
+	}
+	return QString();
+}
+
+static bool EmbedSelfUserName(QSqlDatabase &database, const QStringList &databasePaths)
+{
+	const QString selfUserName = SelfUserNameFromPaths(databasePaths);
+	if (selfUserName.isEmpty())
+		return true;
+	QSqlQuery create(database);
+	if (!create.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS main.wmd_self (user_name TEXT NOT NULL)")))
+		return false;
+	QSqlQuery insert(database);
+	insert.prepare(QStringLiteral("INSERT INTO main.wmd_self (user_name) VALUES (?)"));
+	insert.addBindValue(selfUserName);
+	return insert.exec();
+}
+
+static bool DedupeSenderNames(QSqlDatabase &database)
+{
+	QString existing;
+	if (!FindTableName(database, QStringLiteral("wmd_sender"), &existing))
+		return true;
+	QSqlQuery cleanup(database);
+	return cleanup.exec(QStringLiteral("DELETE FROM main.wmd_sender WHERE rowid NOT IN ("
+	                                   "SELECT MIN(rowid) FROM main.wmd_sender GROUP BY table_name, local_id, user_name)"));
 }
 
 static bool CreateTable(QSqlDatabase &database, const QString &table)
@@ -272,6 +317,10 @@ JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QStr
 				if (progress)
 					progress(static_cast<int>(index + 1), static_cast<int>(databasePaths.size()));
 			}
+			if (!EmbedSelfUserName(database, databasePaths))
+				JUNUOLOG_WARN("the self user name could not be embedded");
+			if (!DedupeSenderNames(database))
+				JUNUOLOG_WARN("the sender names could not be deduplicated");
 			JUNUOLOG_INFO("merge report: created={}, mergedDatabases={}, failedTables={}", report.created, report.mergedDatabases, report.failedTables);
 			database.close();
 		}

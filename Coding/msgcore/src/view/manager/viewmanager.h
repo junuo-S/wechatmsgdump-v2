@@ -31,6 +31,8 @@ public:
 	bool countMessages(const QString &talker, std::int32_t *count, QString *errorMessage) override;
 	bool searchMessages(const QString &keyword, const QString &talker, std::int32_t limit, QList<JViewSearchHit> *items, QString *errorMessage) override;
 	bool loadStats(JViewStats *stats, QString *errorMessage) override;
+	bool buildAnalytics(const JViewAnalyticsRequest &request, const QList<JViewConversation> &conversations,
+		JViewAnalyticsReport *report, QString *errorMessage) override;
 	bool loadAvatar(const QString &userName, QByteArray *imageBytes, QString *errorMessage) override;
 	QString getSelfUserName() override;
 	void cancel() override;

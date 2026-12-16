@@ -1,7 +1,11 @@
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
@@ -15,6 +19,7 @@
 #include <qqml.h>
 
 #include <functional>
+#include <cstdio>
 #include <string_view>
 
 #include "bridge/avatar_image_provider.h"
@@ -56,7 +61,14 @@ static int RunApplication(int argc, char **argv)
 		logOptions.level = LogLevelFromEnvironment();
 		QString logError;
 		if (!junuolog::Init(logOptions, &logError))
+		{
+			std::fprintf(stderr, "junuolog initialization failed: %s\n", qUtf8Printable(logError));
 			qWarning("junuolog initialization failed: %s", qUtf8Printable(logError));
+		}
+		else if (qEnvironmentVariableIsSet("WECHATMSGDUMP_LOG_VERBOSE"))
+		{
+			std::fprintf(stderr, "log file: %s\n", qUtf8Printable(junuolog::CurrentFile()));
+		}
 		struct JLogSessionGuard
 		{
 			~JLogSessionGuard()
@@ -106,6 +118,12 @@ static int RunApplication(int argc, char **argv)
 		bool contactsMode = false;
 		int contactIndex = -1;
 		QString personName;
+		bool analyticsEnabled = false;
+		bool analyticsView = false;
+		int analyticsScope = 2;
+		int analyticsDays = 0;
+		QStringList analyticsTalkers;
+		QString analyticsJsonPath;
 		for (int i = 1; i < argc; ++i)
 		{
 			const std::string_view argument(argv[i]);
@@ -133,6 +151,21 @@ static int RunApplication(int argc, char **argv)
 				personName = QString::fromLocal8Bit(argv[++i]);
 			else if (argument == "--self-test")
 				selfTest = true;
+			else if (argument == "--analytics")
+				analyticsEnabled = true;
+			else if (argument == "--analytics-view")
+				analyticsView = true;
+			else if (argument == "--analytics-scope" && i + 1 < argc)
+			{
+				const QString value = QString::fromLocal8Bit(argv[++i]);
+				analyticsScope = value == QStringLiteral("selected") ? 1 : 2;
+			}
+			else if (argument == "--analytics-talker" && i + 1 < argc)
+				analyticsTalkers.append(QString::fromLocal8Bit(argv[++i]));
+			else if (argument == "--analytics-days" && i + 1 < argc)
+				analyticsDays = QString::fromLocal8Bit(argv[++i]).toInt();
+			else if (argument == "--analytics-json" && i + 1 < argc)
+				analyticsJsonPath = QString::fromLocal8Bit(argv[++i]);
 		}
 		JUNUOLOG_DEBUG_M(
 		    "msgui",
@@ -166,11 +199,67 @@ static int RunApplication(int argc, char **argv)
 			pumpEvents(20000, [root]() { return root->property("viewerState").toString() == QStringLiteral("ready"); });
 		if ((openFirst || openIndex >= 0) && !databasePath.isEmpty())
 		{
+			JViewClient *viewClient = root->findChild<JViewClient *>();
+			pumpEvents(20000, [viewClient]() { return viewClient != nullptr && !viewClient->databasePath().isEmpty(); });
 			if (openIndex >= 0)
 				QMetaObject::invokeMethod(root, "openConversationAt", Q_ARG(QVariant, openIndex));
 			else
 				QMetaObject::invokeMethod(root, "openFirstConversation");
 			pumpEvents(8000, [root]() { return root->property("messageCount").toInt() > 0; });
+		}
+		if (analyticsEnabled && !databasePath.isEmpty())
+		{
+			JViewClient *client = root->findChild<JViewClient *>();
+			if (client == nullptr)
+			{
+				std::fputs("analytics failed: the view client is unavailable\n", stderr);
+				JUNUOLOG_ERROR_M("msgui", "analytics failed: the view client is unavailable");
+				return 10;
+			}
+			QVariantMap request;
+			pumpEvents(20000, [client]() { return !client->databasePath().isEmpty(); });
+			request.insert(QStringLiteral("scope"), analyticsScope);
+			if (analyticsScope == 1)
+			{
+				QVariantList talkers;
+				for (const QString &talker : analyticsTalkers)
+					talkers.append(talker);
+				request.insert(QStringLiteral("talkers"), talkers);
+			}
+			if (analyticsDays > 0)
+				request.insert(QStringLiteral("fromTime"),
+				    QDateTime::currentSecsSinceEpoch() - static_cast<qint64>(analyticsDays) * 86400);
+			client->buildAnalytics(request);
+			pumpEvents(300000, [client]() { return !client->analyticsBusy(); });
+			if (client->analyticsBusy())
+			{
+				client->cancelAnalytics();
+				pumpEvents(20000, [client]() { return !client->analyticsBusy(); });
+				std::fputs("analytics failed: the report timed out\n", stderr);
+				JUNUOLOG_ERROR_M("msgui", "analytics failed: the report timed out");
+				return 12;
+			}
+			if (!client->analyticsError().isEmpty())
+			{
+				std::fprintf(stderr, "analytics failed: %s\n", qUtf8Printable(client->analyticsError()));
+				JUNUOLOG_ERROR_M("msgui", "analytics failed: {}", client->analyticsError().toStdString());
+				return 10;
+			}
+			const QByteArray json =
+			    QJsonDocument(QJsonObject::fromVariantMap(client->analyticsReport())).toJson(QJsonDocument::Indented);
+			std::fputs(json.constData(), stdout);
+			std::fflush(stdout);
+			if (!analyticsJsonPath.isEmpty())
+			{
+				QFile file(analyticsJsonPath);
+				if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				{
+					JUNUOLOG_WARN_M("msgui", "failed to write the analytics report to '{}'", analyticsJsonPath.toStdString());
+					return 11;
+				}
+				file.write(json);
+			}
+			return 0;
 		}
 		if (!searchKeyword.isEmpty() && !databasePath.isEmpty())
 		{
@@ -194,6 +283,22 @@ static int RunApplication(int argc, char **argv)
 			QMetaObject::invokeMethod(root, "openPersonCardFromOutside", Q_ARG(QVariant, personName), Q_ARG(QVariant, QString()));
 			pumpEvents(1000, {});
 		}
+		if (analyticsView && !databasePath.isEmpty())
+		{
+			JViewClient *analyticsClient = root->findChild<JViewClient *>();
+			pumpEvents(20000, [analyticsClient]() { return analyticsClient != nullptr && !analyticsClient->databasePath().isEmpty(); });
+			QMetaObject::invokeMethod(
+			    root, "showAnalyticsFromOutside", Q_ARG(QVariant, analyticsScope), Q_ARG(QVariant, analyticsDays),
+			    Q_ARG(QVariant, QVariant(analyticsTalkers)));
+			const bool expectsReport = analyticsScope == 2 || !analyticsTalkers.isEmpty();
+			pumpEvents(expectsReport ? 180000 : 8000, [analyticsClient]() {
+				return analyticsClient != nullptr && !analyticsClient->analyticsBusy()
+				    && !analyticsClient->analyticsReport().isEmpty();
+			});
+			if (analyticsClient != nullptr && analyticsClient->analyticsBusy())
+				analyticsClient->cancelAnalytics();
+			pumpEvents(2000, {});
+		}
 		if (!screenshotPath.isEmpty())
 			pumpEvents(5000, [root]() { return root->property("viewerState").toString() != QStringLiteral("probing"); });
 		if (selfTest)
@@ -213,6 +318,7 @@ static int RunApplication(int argc, char **argv)
 		}
 		if (!screenshotPath.isEmpty() && window != nullptr)
 		{
+			window->grabWindow();
 			const bool saved = window->grabWindow().save(screenshotPath);
 			if (!saved)
 				JUNUOLOG_WARN_M("msgui", "failed to save the screenshot to '{}'", screenshotPath);

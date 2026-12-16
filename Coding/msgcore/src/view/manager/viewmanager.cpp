@@ -198,6 +198,29 @@ bool JWeChatDBViewManager::loadStats(JViewStats *stats, QString *errorMessage)
 	return true;
 }
 
+bool JWeChatDBViewManager::buildAnalytics(const JViewAnalyticsRequest &request, const QList<JViewConversation> &conversations,
+	JViewAnalyticsReport *report, QString *errorMessage)
+{
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser == nullptr)
+		return NotOpen(errorMessage);
+	if (report == nullptr)
+		return false;
+	if (conversations.isEmpty() && request.talkers.isEmpty() && !request.conversationScope)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("没有可统计的会话");
+		return false;
+	}
+	databaseParser->resetCancel();
+	const bool built = databaseParser->buildAnalytics(request, conversations, report, errorMessage);
+	JUNUOLOG_INFO("analytics finished: success={}, scope={}, total={}, conversations={}, tables={}, keywords={}", built,
+	              request.conversationScope, report->total, report->conversations, report->scannedTables, report->keywords.size());
+	if (!built && databaseParser->isCancelled())
+		return Cancelled(errorMessage);
+	return built;
+}
+
 bool JWeChatDBViewManager::loadAvatar(const QString &userName, QByteArray *imageBytes, QString *errorMessage)
 {
 	JDatabaseParser *databaseParser = parser();

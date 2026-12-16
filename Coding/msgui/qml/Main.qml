@@ -119,6 +119,13 @@ ApplicationWindow {
         viewerPage.openPersonCardFromOutside(userName, fallbackName === undefined ? "" : fallbackName)
     }
 
+    function showAnalyticsFromOutside(scope, rangeDays, talkers) {
+        if (view === null)
+            return
+        window.viewerMode = true
+        viewerPage.showAnalyticsFromOutside(scope, rangeDays, talkers)
+    }
+
     function leaveViewer() {
         window.viewerMode = false
         if (view !== null)

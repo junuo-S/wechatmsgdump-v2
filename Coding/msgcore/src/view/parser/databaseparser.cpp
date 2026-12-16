@@ -1,5 +1,6 @@
 #include "view/parser/databaseparser.h"
 
+#include "view/analytics/analyticsbuilder.h"
 #include "view/codec/messagebodydecoder.h"
 #include "view/common/messageclassifier.h"
 
@@ -38,6 +39,12 @@ void JDatabaseParser::resetCancel()
 bool JDatabaseParser::isCancelled() const
 {
 	return m_cancelled.load();
+}
+
+bool JDatabaseParser::buildAnalytics(const JViewAnalyticsRequest &request, const QList<JViewConversation> &conversations,
+	JViewAnalyticsReport *report, QString *errorMessage)
+{
+	return JAnalyticsBuilder::build(*this, request, conversations, report, errorMessage);
 }
 
 JSqliteConnection &JDatabaseParser::connection()

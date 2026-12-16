@@ -23,6 +23,7 @@ public:
 	bool loadAvatar(const QString &userName, QByteArray *image, QString *errorMessage) override;
 	bool totalMessages(std::int64_t *total, QString *errorMessage) override;
 	std::uint32_t orphanMessageTables() const override;
+	JAnalyticsSource analyticsSource(const QString &talker) const override;
 
 private:
 	bool loadMessageTalkers(QString *errorMessage);

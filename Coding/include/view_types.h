@@ -1,8 +1,12 @@
 #pragma once
 
+#include <QList>
 #include <QString>
+#include <QStringList>
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
 
 #include "core_types.h"
 
@@ -202,4 +206,88 @@ struct JViewLocation
 {
 	QString path;
 	QString sourceLabel;
+};
+
+struct JViewAnalyticsRequest
+{
+	bool conversationScope = false;
+	QString talker;
+	QStringList talkers;
+	std::int64_t fromTime = 0;
+	std::int64_t toTime = 0;
+	bool includeKeywords = false;
+	std::uint32_t keywordLimit = 0;
+	std::uint32_t topConversationLimit = 0;
+	// Optional cancellation marker used by long-running analytics requests.
+	// Null means the caller only uses the parser's generic cancellation flag.
+	std::shared_ptr<std::atomic<bool>> cancelToken;
+};
+
+struct JViewAnalyticsDayCount
+{
+	QString day;
+	std::int64_t count = 0;
+	std::int64_t sent = 0;
+};
+
+struct JViewAnalyticsHourCount
+{
+	std::uint32_t hour = 0;
+	std::int64_t count = 0;
+	std::int64_t sent = 0;
+};
+
+struct JViewAnalyticsTypeCount
+{
+	JMessageType type = JMessageType::Unknown;
+	std::int64_t count = 0;
+};
+
+struct JViewAnalyticsConversation
+{
+	QString talker;
+	QString displayName;
+	std::int64_t count = 0;
+	std::int64_t sent = 0;
+	std::int64_t firstTime = 0;
+	std::int64_t lastTime = 0;
+	std::uint32_t activeDays = 0;
+};
+
+struct JViewAnalyticsKeyword
+{
+	QString word;
+	std::int64_t count = 0;
+};
+
+struct JViewAnalyticsReport
+{
+	bool conversationScope = false;
+	QString talker;
+	std::int64_t fromTime = 0;
+	std::int64_t toTime = 0;
+	std::int64_t total = 0;
+	std::int64_t sent = 0;
+	std::int64_t received = 0;
+	std::int64_t textCount = 0;
+	std::int64_t textChars = 0;
+	std::int64_t conversations = 0;
+	std::int64_t activeDays = 0;
+	std::int64_t firstTime = 0;
+	std::int64_t lastTime = 0;
+	std::int64_t maxDayCount = 0;
+	std::uint32_t peakHour = 0;
+	std::uint32_t longestStreakDays = 0;
+	std::uint32_t longestGapDays = 0;
+	bool sentAvailable = true;
+	bool keywordsAvailable = false;
+	bool keywordsTruncated = false;
+	std::uint32_t scannedTables = 0;
+	std::uint32_t skippedTables = 0;
+	std::uint32_t skippedRows = 0;
+	QList<JViewAnalyticsDayCount> days;
+	QList<JViewAnalyticsHourCount> hours;
+	QList<JViewAnalyticsTypeCount> types;
+	QList<JViewAnalyticsConversation> topConversations;
+	QList<JViewAnalyticsKeyword> keywords;
 };

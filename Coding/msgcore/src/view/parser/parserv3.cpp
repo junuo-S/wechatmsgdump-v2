@@ -576,4 +576,13 @@ std::uint32_t JParserV3::orphanMessageTables() const
 	return 0;
 }
 
+JAnalyticsSource JParserV3::analyticsSource(const QString &talker) const
+{
+	Q_UNUSED(talker);
+	JAnalyticsSource source;
+	source.table = QStringLiteral("MSG");
+	source.filterByTalker = true;
+	return source;
+}
+
 static JParserFactoryItem<JParserV3> gs_parserV3Item(WeChatVersion::V39Version);

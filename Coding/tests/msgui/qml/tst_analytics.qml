@@ -1,0 +1,521 @@
+import QtQuick
+import QtTest
+import "../../../msgui/qml/pages"
+
+TestCase {
+    id: testCase
+    name: "AnalyticsPage"
+    when: windowShown
+    visible: true
+    width: 900
+    height: 720
+
+    QtObject {
+        id: stub
+        property string currentTalker: "wxid_alice"
+        property var analyticsReport: ({})
+        property bool analyticsBusy: false
+        property string analyticsError: ""
+        property var conversations: [
+            { talker: "team@chatroom", name: "Team", hidden: false, messageCount: 42 },
+            { talker: "wxid_alice", name: "Alice", hidden: false, messageCount: 900 },
+            { talker: "gh_hidden", name: "Hidden Service", hidden: true, messageCount: 5 }
+        ]
+        property var requests: []
+
+        function buildAnalytics(request) {
+            requests = requests.concat([request])
+        }
+
+        function cancelAnalytics() {
+        }
+    }
+
+    AnalyticsPage {
+        id: page
+        anchors.fill: parent
+        view: stub
+    }
+
+    function reportWithDays() {
+        return ({
+            talker: "wxid_alice",
+            total: 120,
+            activeDays: 4,
+            conversations: 2,
+            sent: 70,
+            received: 50,
+            sentAvailable: true,
+            maxDayCount: 40,
+            peakHour: 9,
+            hours: [
+                { hour: 0, count: 1 }, { hour: 1, count: 2 }, { hour: 2, count: 3 }, { hour: 3, count: 4 },
+                { hour: 4, count: 5 }, { hour: 5, count: 6 }, { hour: 6, count: 7 }, { hour: 7, count: 8 },
+                { hour: 8, count: 9 }, { hour: 9, count: 40 }, { hour: 10, count: 11 }, { hour: 11, count: 12 },
+                { hour: 12, count: 13 }, { hour: 13, count: 14 }, { hour: 14, count: 15 }, { hour: 15, count: 16 },
+                { hour: 16, count: 17 }, { hour: 17, count: 18 }, { hour: 18, count: 19 }, { hour: 19, count: 20 },
+                { hour: 20, count: 21 }, { hour: 21, count: 22 }, { hour: 22, count: 23 }, { hour: 23, count: 24 }
+            ],
+            days: [
+                { day: 20240101, count: 6 }, { day: 20240102, count: 9 },
+                { day: 20240103, count: 24 }, { day: 20240104, count: 10 }
+            ],
+            types: [{ type: 1, count: 100 }, { type: 2, count: 20 }],
+            keywords: [{ word: "hello", count: 50 }, { word: "world", count: 12 }],
+            keywordsAvailable: true,
+            keywordsTruncated: false,
+            topConversations: [{ talker: "wxid_alice", name: "Alice", count: 70, share: 0.58 }]
+        })
+    }
+
+    function byName(parentItem, name) {
+        if (parentItem === null || parentItem === undefined)
+            return null
+        for (var i = 0; i < parentItem.children.length; ++i) {
+            var child = parentItem.children[i]
+            if (child.objectName === name)
+                return child
+            var found = byName(child, name)
+            if (found !== null)
+                return found
+        }
+        return null
+    }
+
+    function init() {
+        stub.currentTalker = "wxid_alice"
+        stub.analyticsReport = ({})
+        stub.analyticsBusy = false
+        stub.analyticsError = ""
+        stub.requests = []
+        page.closePicker()
+        page.closeCustomRange()
+        page.selection = []
+        page.scope = 2
+        page.rangeDays = 0
+        page.includeKeywords = true
+        page.customFrom = ""
+        page.customTo = ""
+        page.customOpen = false
+        page.pickerOpen = false
+        page.customError = ""
+        page.draftFrom = ""
+        page.draftTo = ""
+        page.pickTarget = "from"
+        page.pickYear = 2024
+        page.pickMonth = 1
+        page.dailyHoverIndex = -1
+        page.hourHoverIndex = -1
+    }
+
+    function test_formatCount() {
+        compare(page.formatCount(0), "0")
+        compare(page.formatCount(999), "999")
+        compare(page.formatCount(1000), "1,000")
+        compare(page.formatCount(1234567), "1,234,567")
+        compare(page.formatCount(42.7), "43")
+    }
+
+    function test_formatDay() {
+        compare(page.formatDay(20240105), "2024-01-05")
+        compare(page.formatDay(0), "")
+        compare(page.formatDay(99991231), "9999-12-31")
+        compare(page.formatDay("2025-09-09"), "2025-09-09")
+        compare(page.formatDay(""), "")
+    }
+
+    function test_axisDayLabel() {
+        compare(page.axisDayLabel("2024-01-05", false), "01-05")
+        compare(page.axisDayLabel("2024-01-05", true), "2024-01")
+        compare(page.axisDayLabel(20240105, false), "01-05")
+        compare(page.axisDayLabel(0, true), "")
+    }
+
+    function test_parseDay() {
+        var stamp = page.parseDay("2024-01-05")
+        verify(stamp > 0)
+        compare(page.parseDay("2024/1/5"), stamp)
+        compare(page.parseDay("2024-02-30"), -1)
+        compare(page.parseDay("2024-13-01"), -1)
+        compare(page.parseDay("garbage"), -1)
+        compare(page.parseDay(""), -1)
+        compare(page.endOfDay("2024-01-05"), stamp + 86399)
+        compare(page.endOfDay("nope"), -1)
+    }
+
+    function test_customRangeValidation() {
+        verify(!page.applyCustomRange("", "2024-01-05"))
+        compare(page.customError.length > 0, true)
+        verify(!page.applyCustomRange("2024-01-05", "2024-01-04"))
+        compare(page.customError.length > 0, true)
+        verify(page.applyCustomRange("2024-01-05", "2024-01-09"))
+        compare(page.customFrom, "2024-01-05")
+        compare(page.customTo, "2024-01-09")
+        compare(page.rangeDays, -1)
+        compare(page.customError, "")
+        compare(page.rangeSummary(), "2024-01-05 — 2024-01-09")
+    }
+
+    function test_maxValue() {
+        compare(page.maxValue([]), 1)
+        compare(page.maxValue([3, 9, 2]), 9)
+        compare(page.maxValue(null), 1)
+    }
+
+    function test_bucketDays() {
+        var days = [
+            { day: 20240101, count: 6 }, { day: 20240102, count: 9 },
+            { day: 20240103, count: 24 }, { day: 20240104, count: 10 }
+        ]
+        var buckets = page.bucketDays(days, 4)
+        compare(buckets.length, 4)
+        compare(buckets[0].count, 6)
+        compare(buckets[1].count, 9)
+        compare(buckets[2].count, 24)
+        compare(buckets[3].count, 10)
+        compare(buckets[0].days, 1)
+        compare(buckets[0].endDay, 20240101)
+    }
+
+    function test_bucketDaysGroupsLargeSeries() {
+        var days = []
+        for (var i = 0; i < 400; ++i)
+            days.push({ day: 20240101 + 0, count: 1 })
+        var buckets = page.bucketDays(days, 160)
+        compare(buckets.length <= 160, true)
+        var total = 0
+        for (var j = 0; j < buckets.length; ++j)
+            total += buckets[j].count
+        compare(total, 400)
+    }
+
+    function test_seriesIndexAt() {
+        compare(page.seriesIndexAt(0, 100, 4), 0)
+        compare(page.seriesIndexAt(99, 100, 4), 3)
+        compare(page.seriesIndexAt(50, 100, 1), 0)
+        compare(page.seriesIndexAt(-20, 100, 4), 0)
+        compare(page.seriesIndexAt(400, 100, 4), 3)
+    }
+
+    function test_typeName() {
+        compare(page.typeName(1), "Text")
+        compare(page.typeName(2), "Images")
+        compare(page.typeName(18), "System Notices")
+        compare(page.typeName(200), "Other")
+    }
+
+    function test_pickerItems() {
+        var all = page.pickerItems("")
+        compare(all.length, 2)
+        var filtered = page.pickerItems("ali")
+        compare(filtered.length, 1)
+        compare(filtered[0].talker, "wxid_alice")
+        var byTalker = page.pickerItems("team@")
+        compare(byTalker.length, 1)
+    }
+
+    function test_scopeLabelReflectsSelection() {
+        stub.requests = []
+        page.scope = 1
+        page.selection = ["wxid_alice", "team@chatroom"]
+        compare(page.scopeLabel(1), "Selected (2)")
+        page.toggleSelection("wxid_alice")
+        compare(page.selection.length, 1)
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].talkers.length, 1)
+        compare(stub.requests[0].scope, 1)
+    }
+
+    function test_requestRefreshAllScopeHasNoTimeWindow() {
+        stub.requests = []
+        page.scope = 2
+        page.rangeDays = 0
+        page.requestRefresh()
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].scope, 2)
+        compare(stub.requests[0].includeKeywords, true)
+        compare(stub.requests[0].keywordLimit, 60)
+        compare(stub.requests[0].hasOwnProperty("fromTime"), false)
+        compare(stub.requests[0].hasOwnProperty("toTime"), false)
+    }
+
+    function test_requestRefreshPresetRangeSetsFromTime() {
+        stub.requests = []
+        page.scope = 2
+        page.selectPresetRange(30)
+        compare(stub.requests.length, 1)
+        var from = Number(stub.requests[0].fromTime)
+        verify(from > 0)
+        var expected = Math.round(Date.now() / 1000) - 30 * 86400
+        verify(Math.abs(from - expected) < 120)
+        compare(stub.requests[0].hasOwnProperty("toTime"), false)
+    }
+
+    function test_requestRefreshCustomRangeSetsBothBounds() {
+        stub.requests = []
+        page.scope = 2
+        page.customFrom = "2024-01-05"
+        page.customTo = "2024-01-09"
+        page.rangeDays = -1
+        page.requestRefresh()
+        compare(stub.requests.length, 1)
+        compare(Number(stub.requests[0].fromTime), page.parseDay("2024-01-05"))
+        compare(Number(stub.requests[0].toTime), page.endOfDay("2024-01-09"))
+    }
+
+    function test_requestRefreshSelectedScopeRequiresSelection() {
+        stub.requests = []
+        page.scope = 1
+        page.selection = []
+        page.requestRefresh()
+        compare(stub.requests.length, 0)
+        page.selection = ["wxid_alice", "team@chatroom"]
+        page.requestRefresh()
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].scope, 1)
+        compare(stub.requests[0].talkers.length, 2)
+    }
+
+    function test_bodyAreaEndsWithScroller() {
+        var body = byName(page, "analyticsBody")
+        verify(body !== null)
+        var last = body.children[body.children.length - 1]
+        compare(last.objectName, "analyticsScroller")
+        var scroller = byName(page, "analyticsScroller")
+        verify(scroller !== null)
+        compare(scroller.parent.objectName, "analyticsBody")
+    }
+
+    function test_controlsNoLongerHostInlinePanels() {
+        var controls = byName(page, "analyticsControls")
+        verify(controls !== null)
+        compare(byName(page, "customRangePanel"), null)
+        compare(byName(page, "pickerPanel"), null)
+    }
+
+    function test_pickerPopupOpensClosesAndKeepsSelection() {
+        stub.requests = []
+        page.scope = 1
+        page.selection = []
+        page.openPicker(null)
+        wait(0)
+        compare(page.pickerOpen, true)
+        page.toggleSelection("wxid_alice")
+        compare(page.selection.length, 1)
+        compare(stub.requests.length, 1)
+        page.closePicker()
+        wait(0)
+        compare(page.pickerOpen, false)
+        page.openPicker(null)
+        wait(0)
+        compare(page.pickerOpen, true)
+        page.toggleSelection("team@chatroom")
+        compare(page.selection.length, 2)
+        compare(stub.requests.length, 2)
+        compare(stub.requests[1].talkers.length, 2)
+        page.closePicker()
+        wait(0)
+        compare(page.pickerOpen, false)
+    }
+
+    function test_scopeSwitchOpensAndClosesPicker() {
+        stub.requests = []
+        page.scope = 2
+        page.selection = ["wxid_alice"]
+        page.selectScope(1, null)
+        wait(0)
+        compare(page.scope, 1)
+        compare(page.pickerOpen, true)
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].scope, 1)
+        page.selectScope(2, null)
+        wait(0)
+        compare(page.scope, 2)
+        compare(page.pickerOpen, false)
+        compare(stub.requests.length, 2)
+        compare(stub.requests[1].scope, 2)
+    }
+
+    function test_monthCellsBuildsFortyTwoCellGrid() {
+        var leap = page.monthCells(2024, 2)
+        compare(leap.length, 42)
+        compare(leap[0].day, 0)
+        compare(leap[4].day, 1)
+        compare(leap[4].date, "2024-02-01")
+        compare(leap[32].date, "2024-02-29")
+        var normal = page.monthCells(2023, 2)
+        compare(normal.length, 42)
+        var has29 = false
+        for (var i = 0; i < normal.length; ++i) {
+            if (normal[i].date === "2023-02-29")
+                has29 = true
+        }
+        compare(has29, false)
+    }
+
+    function test_customDatePickerDefaultsAndApplies() {
+        stub.requests = []
+        page.customFrom = ""
+        page.customTo = ""
+        page.rangeDays = 0
+        page.openCustomRange("from", null)
+        wait(0)
+        compare(page.customOpen, true)
+        compare(page.draftTo, page.todayString())
+        compare(page.draftFrom, page.shiftDayString(page.todayString(), -30))
+        page.pickCustomDate("2024-01-05")
+        compare(page.draftFrom, "2024-01-05")
+        compare(page.pickTarget, "to")
+        page.pickCustomDate("2024-01-09")
+        compare(page.draftTo, "2024-01-09")
+        compare(page.isDraftDay("2024-01-05"), true)
+        compare(page.isDraftInRange("2024-01-07"), true)
+        page.applyCustomRange(page.draftFrom, page.draftTo)
+        wait(0)
+        compare(page.customOpen, false)
+        compare(page.customFrom, "2024-01-05")
+        compare(page.customTo, "2024-01-09")
+        compare(page.rangeDays, -1)
+        compare(stub.requests.length, 1)
+        compare(Number(stub.requests[0].fromTime), page.parseDay("2024-01-05"))
+        compare(Number(stub.requests[0].toTime), page.endOfDay("2024-01-09"))
+    }
+
+    function test_customRangeChipOpensDatePicker() {
+        var chip = byName(page, "customRangeChip")
+        verify(chip !== null)
+        page.rangeDays = 0
+        mouseClick(chip)
+        wait(0)
+        compare(page.customOpen, true)
+        page.closeCustomRange()
+        wait(0)
+        compare(page.customOpen, false)
+    }
+
+    function test_customDatePickerClampsReverseRangeAndCancelKeepsApplied() {
+        page.customFrom = "2024-02-10"
+        page.customTo = "2024-02-20"
+        page.openCustomRange("from", null)
+        wait(0)
+        page.pickCustomDate("2024-02-25")
+        compare(page.draftFrom, "2024-02-25")
+        compare(page.draftTo, "2024-02-25")
+        compare(page.pickTarget, "to")
+        page.pickCustomDate("2024-02-10")
+        compare(page.draftFrom, "2024-02-10")
+        compare(page.draftTo, "2024-02-10")
+        page.closeCustomRange()
+        wait(0)
+        compare(page.customOpen, false)
+        compare(page.customFrom, "2024-02-10")
+        compare(page.customTo, "2024-02-20")
+        compare(page.rangeDays, 0)
+    }
+
+    function test_selectionReadyHidesStaleReportWhenScopeSelected() {
+        stub.analyticsReport = reportWithDays()
+        page.scope = 1
+        page.selection = []
+        wait(0)
+        compare(page.hasReport, true)
+        compare(page.selectionReady, false)
+        compare(page.reportHasData, false)
+        compare(page.emptyStateVisible, true)
+        compare(byName(page, "analyticsScroller").visible, false)
+        page.selection = ["wxid_alice"]
+        compare(page.selectionReady, true)
+        compare(page.reportHasData, true)
+        compare(page.emptyStateVisible, false)
+    }
+    function test_hoverStateDefaultsAndReset() {
+        compare(page.dailyHoverIndex, -1)
+        compare(page.hourHoverIndex, -1)
+        page.dailyHoverIndex = 2
+        page.hourHoverIndex = 9
+        compare(page.dailyHoverIndex, 2)
+        compare(page.hourHoverIndex, 9)
+        page.dailyHoverIndex = -1
+        page.hourHoverIndex = -1
+    }
+
+    function test_reportDrivesCards() {
+        stub.analyticsReport = reportWithDays()
+        wait(0)
+        compare(page.hasReport, true)
+        compare(page.keywordItems.length, 2)
+        compare(page.hourItems.length, 24)
+        compare(page.dailySeries.length, 4)
+        compare(byName(page, "emptyCard") !== null, true)
+        compare(byName(page, "dailyCard") !== null, true)
+        compare(byName(page, "hourlyCard") !== null, true)
+        compare(byName(page, "typesCard") !== null, true)
+        compare(byName(page, "keywordsCard") !== null, true)
+        compare(byName(page, "topCard") !== null, true)
+        compare(byName(page, "wordCloud") !== null, true)
+        compare(page.report.keywordsTruncated, false)
+    }
+
+    function test_emptyReportShowsEmptyState() {
+        stub.analyticsReport = ({
+            talker: "wxid_alice",
+            total: 0,
+            activeDays: 0,
+            hours: [],
+            days: [],
+            types: [],
+            keywords: [],
+            keywordsAvailable: false,
+            keywordsTruncated: false,
+            topConversations: []
+        })
+        wait(0)
+        compare(page.hasReport, true)
+        compare(page.reportHasData, false)
+        compare(page.emptyStateVisible, true)
+        var empty = byName(page, "emptyCard")
+        verify(empty !== null)
+        compare(empty.visible, true)
+        var scroller = byName(page, "analyticsScroller")
+        verify(scroller !== null)
+        compare(scroller.visible, false)
+    }
+
+    function test_currentTalkerChangesDoNotRefreshAnalytics() {
+        stub.analyticsReport = reportWithDays()
+        page.scope = 2
+        page.visible = true
+        wait(0)
+        stub.requests = []
+        stub.currentTalker = "team@chatroom"
+        wait(0)
+        compare(stub.requests.length, 0)
+    }
+
+    function test_visibleWithNoReportRequestsAllScope() {
+        stub.analyticsReport = ({})
+        page.scope = 2
+        page.rangeDays = 0
+        page.visible = false
+        wait(0)
+        stub.requests = []
+        page.visible = true
+        wait(0)
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].scope, 2)
+        compare(stub.requests[0].hasOwnProperty("talkers"), false)
+    }
+
+    function test_visibleWithExistingReportDoesNotAutoRefresh() {
+        stub.analyticsReport = reportWithDays()
+        page.scope = 2
+        page.visible = true
+        wait(0)
+        stub.requests = []
+        page.visible = false
+        wait(0)
+        page.visible = true
+        wait(0)
+        compare(stub.requests.length, 0)
+    }
+}

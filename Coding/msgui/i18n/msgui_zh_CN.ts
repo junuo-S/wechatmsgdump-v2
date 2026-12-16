@@ -2,6 +2,325 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN">
 <context>
+    <name>AnalyticsPage</name>
+    <message>
+        <source>Text</source>
+        <translation>文本</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>图片</translation>
+    </message>
+    <message>
+        <source>Voice</source>
+        <translation>语音</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>Stickers</source>
+        <translation>表情</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>链接</translation>
+    </message>
+    <message>
+        <source>Mini Programs</source>
+        <translation>小程序</translation>
+    </message>
+    <message>
+        <source>Merged Forwards</source>
+        <translation>合并转发</translation>
+    </message>
+    <message>
+        <source>Quotes</source>
+        <translation>引用</translation>
+    </message>
+    <message>
+        <source>Transfers</source>
+        <translation>转账</translation>
+    </message>
+    <message>
+        <source>Red Packets</source>
+        <translation>红包</translation>
+    </message>
+    <message>
+        <source>Locations</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Contact Cards</source>
+        <translation>名片</translation>
+    </message>
+    <message>
+        <source>Group Notices</source>
+        <translation>群公告</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>视频号</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>通话</translation>
+    </message>
+    <message>
+        <source>System Notices</source>
+        <translation>系统通知</translation>
+    </message>
+    <message>
+        <source>Pats</source>
+        <translation>拍一拍</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>其他</translation>
+    </message>
+    <message>
+        <source>All conversations</source>
+        <translation>全部会话</translation>
+    </message>
+    <message>
+        <source>Selected conversations</source>
+        <translation>选定会话</translation>
+    </message>
+    <message>
+        <source>Selected (%1)</source>
+        <translation>已选（%1）</translation>
+    </message>
+    <message>
+        <source>Last 30 days</source>
+        <translation>最近 30 天</translation>
+    </message>
+    <message>
+        <source>Custom range</source>
+        <translation>自定义时间段</translation>
+    </message>
+    <message>
+        <source>Last 90 days</source>
+        <translation>最近 90 天</translation>
+    </message>
+    <message>
+        <source>Last year</source>
+        <translation>最近一年</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>全部时间</translation>
+    </message>
+    <message>
+        <source>Enter both dates as yyyy-MM-dd.</source>
+        <translation>请按 yyyy-MM-dd 格式填写两个日期。</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date.</source>
+        <translation>起始日期不能晚于结束日期。</translation>
+    </message>
+    <message>
+        <source>Chat Analytics</source>
+        <translation>聊天统计</translation>
+    </message>
+    <message>
+        <source>%1 messages</source>
+        <translation>%1 条消息</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>统计范围</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation>时间段</translation>
+    </message>
+    <message>
+        <source>30 days</source>
+        <translation>30 天</translation>
+    </message>
+    <message>
+        <source>90 days</source>
+        <translation>90 天</translation>
+    </message>
+    <message>
+        <source>1 year</source>
+        <translation>1 年</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>自定义</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>从</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>至</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>完成</translation>
+    </message>
+    <message>
+        <source>Choose dates</source>
+        <translation>选择日期</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>至</translation>
+    </message>
+    <message>
+        <source>yyyy-MM-dd</source>
+        <translation>yyyy-MM-dd</translation>
+    </message>
+    <message>
+        <source>Su</source>
+        <translation>日</translation>
+    </message>
+    <message>
+        <source>Mo</source>
+        <translation>一</translation>
+    </message>
+    <message>
+        <source>Tu</source>
+        <translation>二</translation>
+    </message>
+    <message>
+        <source>We</source>
+        <translation>三</translation>
+    </message>
+    <message>
+        <source>Th</source>
+        <translation>四</translation>
+    </message>
+    <message>
+        <source>Fr</source>
+        <translation>五</translation>
+    </message>
+    <message>
+        <source>Sa</source>
+        <translation>六</translation>
+    </message>
+    <message>
+        <source>Pick conversations</source>
+        <translation>选择会话</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>已选 %1 项</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>搜索</translation>
+    </message>
+    <message>
+        <source>No statistics yet</source>
+        <translation>暂无统计数据</translation>
+    </message>
+    <message>
+        <source>Open the conversation picker and tick the conversations to include.</source>
+        <translation>打开会话选择器并勾选要统计的会话。</translation>
+    </message>
+    <message>
+        <source>No messages were found in the selected range.</source>
+        <translation>所选时间段内没有消息。</translation>
+    </message>
+    <message>
+        <source>Scanning messages…</source>
+        <translation>正在扫描消息…</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>消息数</translation>
+    </message>
+    <message>
+        <source>Active days</source>
+        <translation>活跃天数</translation>
+    </message>
+    <message>
+        <source>Conversations</source>
+        <translation>会话数</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>发送</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>接收</translation>
+    </message>
+    <message>
+        <source>Busiest day</source>
+        <translation>最忙一天</translation>
+    </message>
+    <message>
+        <source>The sent and received split needs a sender map that only databases merged by this version contain. Merge the database again from the decrypt page to see it.</source>
+        <translation>发送/接收拆分需要本版本合并数据库时写入的发送者信息，请在解密页重新合并后再查看。</translation>
+    </message>
+    <message>
+        <source>Daily activity</source>
+        <translation>每日活跃</translation>
+    </message>
+    <message>
+        <source>peak %1 / day</source>
+        <translation>峰值 %1 / 天</translation>
+    </message>
+    <message>
+        <source> · %1 days</source>
+        <translation> · %1 天</translation>
+    </message>
+    <message>
+        <source>Hourly distribution</source>
+        <translation>时段分布</translation>
+    </message>
+    <message>
+        <source>peak %1:00</source>
+        <translation>峰值 %1:00</translation>
+    </message>
+    <message>
+        <source>%1:00 - %2:00</source>
+        <translation>%1:00 - %2:00</translation>
+    </message>
+    <message>
+        <source>Message types</source>
+        <translation>消息类型</translation>
+    </message>
+    <message>
+        <source>High-frequency words</source>
+        <translation>高频词</translation>
+    </message>
+    <message>
+        <source>partial scan</source>
+        <translation>部分扫描</translation>
+    </message>
+    <message>
+        <source>%1 occurrences</source>
+        <translation>%1 次</translation>
+    </message>
+    <message>
+        <source>Word cloud</source>
+        <translation>词云</translation>
+    </message>
+    <message>
+        <source>Busiest conversations</source>
+        <translation>最忙会话</translation>
+    </message>
+</context>
+<context>
     <name>ContactProfile</name>
     <message>
         <source>Nickname</source>

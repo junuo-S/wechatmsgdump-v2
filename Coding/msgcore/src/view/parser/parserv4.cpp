@@ -302,6 +302,12 @@ void JParserV4::detectSelfUserName()
 			setSelfUserName(candidate);
 		return;
 	}
+	QSqlQuery marker(connection().database());
+	if (!marker.exec(QStringLiteral("SELECT user_name FROM wmd_self LIMIT 1")) || !marker.next())
+		return;
+	const QString candidate = marker.value(0).toString();
+	if (!candidate.isEmpty())
+		setSelfUserName(candidate);
 }
 
 void JParserV4::detectSelfBySenders()
@@ -325,6 +331,8 @@ void JParserV4::detectSelfBySenders()
 			const std::int64_t id = query.value(0).toLongLong();
 			const QString userName = m_idToUserName.value(id);
 			if (userName.isEmpty() || userName == talker)
+				continue;
+			if (!userName.startsWith(QStringLiteral("wxid_")))
 				continue;
 			votes[userName] += 1;
 		}
@@ -859,6 +867,14 @@ bool JParserV4::totalMessages(std::int64_t *total, QString *errorMessage)
 std::uint32_t JParserV4::orphanMessageTables() const
 {
 	return m_orphanTables;
+}
+
+JAnalyticsSource JParserV4::analyticsSource(const QString &talker) const
+{
+	JAnalyticsSource source;
+	source.table = tableForTalker(talker);
+	source.filterByTalker = false;
+	return source;
 }
 
 static JParserFactoryItem<JParserV4> gs_parserV4Item(WeChatVersion::V4Version);

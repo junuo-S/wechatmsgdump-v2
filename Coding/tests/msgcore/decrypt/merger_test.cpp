@@ -305,3 +305,59 @@ TEST(MergerTest, KeepsContactIdIndexAndResolvesGroupMembers)
 		             EXPECT_EQ(indexed.value(0).toString(), QStringLiteral("wxid_alpha"));
 	             });
 }
+
+TEST(MergerTest, EmbedsSenderNamesFromTheSourceNameIndex)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("msg.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	WithDatabase(sourcePath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE Name2Id (user_name TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE Msg_deadbeef (real_sender_id INTEGER, content TEXT)")));
+		             QSqlQuery insert(database);
+		             ASSERT_TRUE(insert.exec(QStringLiteral(
+		                 "INSERT INTO Name2Id (rowid, user_name) VALUES (2, 'wxid_self'), (4, 'wxid_peer')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral(
+		                 "INSERT INTO Msg_deadbeef (real_sender_id, content) VALUES (2, 'a'), (4, 'b'), (2, 'c')")));
+	             });
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{sourcePath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery query(database);
+		             ASSERT_TRUE(query.exec(QStringLiteral(
+		                 "SELECT table_name, local_id, user_name FROM main.wmd_sender ORDER BY local_id")));
+		             QStringList rows;
+		             while (query.next())
+			             rows.append(QStringLiteral("%1:%2:%3").arg(query.value(0).toString(),
+			                 QString::number(query.value(1).toInt()), query.value(2).toString()));
+		             ASSERT_EQ(rows.size(), 2);
+		             EXPECT_TRUE(rows.at(0).endsWith(QStringLiteral("wxid_self")));
+		             EXPECT_TRUE(rows.at(1).endsWith(QStringLiteral("wxid_peer")));
+	             });
+}
+
+TEST(MergerTest, EmbedsTheSelfUserNameFromTheAccountFolder)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	ASSERT_TRUE(QDir(directory.path()).mkpath(QStringLiteral("wxid_owner/decrypted")));
+	const QString sourcePath = directory.filePath(QStringLiteral("wxid_owner/decrypted/message.db"));
+	CreateSourceDatabase(sourcePath, {{1, QStringLiteral("wxid_owner")}});
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{sourcePath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery query(database);
+		             ASSERT_TRUE(query.exec(QStringLiteral("SELECT user_name FROM main.wmd_self")));
+		             ASSERT_TRUE(query.next());
+		             EXPECT_EQ(query.value(0).toString(), QStringLiteral("wxid_owner"));
+	             });
+}
