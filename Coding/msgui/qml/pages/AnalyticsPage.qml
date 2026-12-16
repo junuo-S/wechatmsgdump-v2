@@ -16,6 +16,7 @@ Rectangle {
     property string customTo: ""
     property bool customOpen: false
     property bool pickerOpen: false
+    property bool pickerDirty: false
     property string customError: ""
     property string draftFrom: ""
     property string draftTo: ""
@@ -233,12 +234,15 @@ Rectangle {
         else
             next.push(talker)
         page.selection = next
-        if (page.scope === 1 && page.selection.length > 0)
+        if (page.pickerOpen)
+            page.pickerDirty = true
+        else if (page.scope === 1 && page.selection.length > 0)
             page.requestRefresh()
     }
 
     function openPicker(anchor) {
         page.pickerOpen = true
+        page.pickerDirty = false
         pickerFilter.text = ""
         pickerPopup.open()
         Qt.callLater(function() {
@@ -246,9 +250,21 @@ Rectangle {
         })
     }
 
-    function closePicker() {
+    function commitPicker() {
+        if (!page.pickerDirty)
+            return
+        page.pickerDirty = false
+        if (page.scope === 1 && page.selection.length > 0)
+            page.requestRefresh()
+    }
+
+    function closePicker(commit) {
         page.pickerOpen = false
+        if (commit === false)
+            page.pickerDirty = false
         pickerPopup.close()
+        if (commit !== false)
+            page.commitPicker()
     }
 
     function pickerItems(query) {
@@ -326,11 +342,6 @@ Rectangle {
             payload.talkers = page.selection.slice()
         }
         view.buildAnalytics(payload)
-    }
-
-    function cancelRequest() {
-        if (view !== null)
-            view.cancelAnalytics()
     }
 
     function applyCustomRange(fromText, toText) {
@@ -467,13 +478,14 @@ Rectangle {
         page.scope = next
         if (next === 1) {
             if (page.pickerOpen)
-                page.closePicker()
-            else
+                page.closePicker(true)
+            else {
                 page.openPicker(anchor)
-            if (changed && page.selection.length > 0)
-                page.requestRefresh()
+                if (changed && page.selection.length > 0)
+                    page.pickerDirty = true
+            }
         } else {
-            page.closePicker()
+            page.closePicker(false)
             if (changed)
                 page.requestRefresh()
         }
@@ -482,7 +494,7 @@ Rectangle {
     onVisibleChanged: {
         if (!visible) {
             if (page.pickerOpen)
-                page.closePicker()
+                page.closePicker(false)
             if (page.customOpen)
                 page.closeCustomRange()
             return
@@ -530,13 +542,6 @@ Rectangle {
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
-            }
-
-            ActionButton {
-                visible: page.busy
-                primary: false
-                label: qsTr("Cancel")
-                onClicked: page.cancelRequest()
             }
 
             IconButton {
@@ -707,7 +712,10 @@ Rectangle {
             page.pickerOpen = true
             pickerFilter.forceActiveFocus()
         }
-        onAboutToHide: page.pickerOpen = false
+        onAboutToHide: {
+            page.pickerOpen = false
+            page.commitPicker()
+        }
 
         contentItem: Rectangle {
             radius: Theme.radiusCard
@@ -737,14 +745,6 @@ Rectangle {
                         font.pixelSize: Theme.fontTiny
                     }
 
-                    Item { Layout.fillWidth: true }
-
-                    ActionButton {
-                        primary: false
-                        objectName: "pickerDoneButton"
-                        label: qsTr("Done")
-                        onClicked: page.closePicker()
-                    }
                 }
 
                 Rectangle {
@@ -1218,26 +1218,6 @@ Rectangle {
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.WordWrap
                 }
-            }
-        }
-
-        RowLayout {
-            anchors.top: parent.top
-            anchors.topMargin: 28
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 10
-            visible: page.busy
-
-            BusyIndicator {
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
-                running: page.busy
-            }
-
-            Text {
-                text: qsTr("Scanning messages…")
-                color: Theme.textSecondary
-                font.pixelSize: Theme.fontSmall
             }
         }
 
@@ -1995,6 +1975,56 @@ Rectangle {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: loadingOverlay
+        objectName: "analyticsLoadingOverlay"
+        anchors.fill: parent
+        z: 200
+        visible: page.busy
+        radius: page.shellRadius
+        color: Qt.rgba(0, 0, 0, 0.24)
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 280
+            height: loadingColumn.implicitHeight + 44
+            radius: Theme.radiusCard
+            color: Theme.cardBackground
+            border.width: 1
+            border.color: Theme.inputBorder
+
+            ColumnLayout {
+                id: loadingColumn
+                anchors.centerIn: parent
+                width: parent.width - 40
+                spacing: 12
+
+                BusyIndicator {
+                    objectName: "analyticsLoadingIndicator"
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 36
+                    Layout.preferredHeight: 36
+                    running: loadingOverlay.visible
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Scanning messages…")
+                    color: Theme.textPrimary
+                    font.pixelSize: Theme.fontBody
+                    font.bold: true
                 }
             }
         }

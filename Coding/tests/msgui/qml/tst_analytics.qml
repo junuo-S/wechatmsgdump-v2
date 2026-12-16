@@ -88,7 +88,7 @@ TestCase {
         stub.analyticsBusy = false
         stub.analyticsError = ""
         stub.requests = []
-        page.closePicker()
+        page.closePicker(false)
         page.closeCustomRange()
         page.selection = []
         page.scope = 2
@@ -98,6 +98,7 @@ TestCase {
         page.customTo = ""
         page.customOpen = false
         page.pickerOpen = false
+        page.pickerDirty = false
         page.customError = ""
         page.draftFrom = ""
         page.draftTo = ""
@@ -300,22 +301,41 @@ TestCase {
         page.openPicker(null)
         wait(0)
         compare(page.pickerOpen, true)
+        compare(byName(page, "pickerDoneButton"), null)
         page.toggleSelection("wxid_alice")
         compare(page.selection.length, 1)
-        compare(stub.requests.length, 1)
-        page.closePicker()
+        compare(stub.requests.length, 0)
+        page.closePicker(true)
         wait(0)
         compare(page.pickerOpen, false)
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].talkers.length, 1)
         page.openPicker(null)
         wait(0)
         compare(page.pickerOpen, true)
         page.toggleSelection("team@chatroom")
         compare(page.selection.length, 2)
-        compare(stub.requests.length, 2)
-        compare(stub.requests[1].talkers.length, 2)
-        page.closePicker()
+        compare(stub.requests.length, 1)
+        page.closePicker(true)
         wait(0)
         compare(page.pickerOpen, false)
+        compare(stub.requests.length, 2)
+        compare(stub.requests[1].talkers.length, 2)
+    }
+
+    function test_pickerOutsideClickAppliesSelection() {
+        stub.requests = []
+        page.scope = 1
+        page.selection = []
+        page.openPicker(null)
+        wait(0)
+        page.toggleSelection("wxid_alice")
+        compare(stub.requests.length, 0)
+        mouseClick(page, page.width - 10, page.height - 10)
+        wait(0)
+        compare(page.pickerOpen, false)
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].talkers.length, 1)
     }
 
     function test_scopeSwitchOpensAndClosesPicker() {
@@ -326,6 +346,10 @@ TestCase {
         wait(0)
         compare(page.scope, 1)
         compare(page.pickerOpen, true)
+        compare(stub.requests.length, 0)
+        page.closePicker(true)
+        wait(0)
+        compare(page.pickerOpen, false)
         compare(stub.requests.length, 1)
         compare(stub.requests[0].scope, 1)
         page.selectScope(2, null)
@@ -334,6 +358,23 @@ TestCase {
         compare(page.pickerOpen, false)
         compare(stub.requests.length, 2)
         compare(stub.requests[1].scope, 2)
+    }
+
+    function test_busyShowsGlobalLoadingOverlay() {
+        var overlay = byName(page, "analyticsLoadingOverlay")
+        verify(overlay !== null)
+        compare(overlay.visible, false)
+        stub.analyticsBusy = true
+        wait(0)
+        compare(overlay.visible, true)
+        compare(overlay.width, page.width)
+        compare(overlay.height, page.height)
+        var indicator = byName(page, "analyticsLoadingIndicator")
+        verify(indicator !== null)
+        compare(indicator.running, true)
+        stub.analyticsBusy = false
+        wait(0)
+        compare(overlay.visible, false)
     }
 
     function test_monthCellsBuildsFortyTwoCellGrid() {

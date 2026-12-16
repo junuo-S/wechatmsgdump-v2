@@ -22,9 +22,12 @@ public:
 	bool truncated() const;
 
 private:
-	void addToken(const QString &token);
+	void addToken(const QString &token, bool cjk);
 
-	QHash<QString, std::int64_t> m_counts;
+	QHash<QString, std::int64_t> m_asciiCounts;
+	QHash<QString, std::int64_t> m_cjkCounts2;
+	QHash<QString, std::int64_t> m_cjkCounts3;
+	QHash<QString, std::int64_t> m_cjkCounts4;
 	std::size_t m_maxKeys = 20000;
 	std::int64_t m_chars = 0;
 	bool m_truncated = false;

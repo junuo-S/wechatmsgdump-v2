@@ -14,6 +14,7 @@
 #include "view_interface.h"
 #include "view_types.h"
 #include "viewfixture.h"
+#include "view/analytics/keywordextractor.h"
 
 static IJWeChatDBViewManager *ViewManager()
 {
@@ -52,6 +53,52 @@ static std::int64_t HourTotal(const JViewAnalyticsReport &report)
 	for (const JViewAnalyticsHourCount &hour : report.hours)
 		total += hour.count;
 	return total;
+}
+
+TEST(ViewAnalytics, KeywordExtractorKeepsVariableCjkLengths)
+{
+	JKeywordExtractor extractor;
+	for (int index = 0; index < 5; ++index)
+		extractor.feed(QStringLiteral("今天天气很好，生日快乐！生日快乐！"));
+
+	const QList<JViewAnalyticsKeyword> keywords = extractor.top(30);
+	ASSERT_FALSE(keywords.isEmpty());
+	bool hasFourCharacterWord = false;
+	bool allTwoCharacters = true;
+	for (const JViewAnalyticsKeyword &keyword : keywords)
+	{
+		if (keyword.word == QStringLiteral("生日快乐") && keyword.count >= 10)
+			hasFourCharacterWord = true;
+		if (keyword.word.size() != 2)
+			allTwoCharacters = false;
+	}
+	EXPECT_TRUE(hasFourCharacterWord);
+	EXPECT_FALSE(allTwoCharacters);
+}
+
+TEST(ViewAnalytics, KeywordExtractorDropsFillerAndBoundaryFragments)
+{
+	JKeywordExtractor extractor;
+	for (int index = 0; index < 5; ++index)
+		extractor.feed(QStringLiteral("我们一起去吃饭吧，我也不知道怎么办，哈哈哈哈，天气不错，生日快乐！"));
+
+	const QList<JViewAnalyticsKeyword> keywords = extractor.top(50);
+	const auto has = [&keywords](const QString &word) {
+		for (const JViewAnalyticsKeyword &keyword : keywords)
+		{
+			if (keyword.word == word)
+				return true;
+		}
+		return false;
+	};
+	EXPECT_TRUE(has(QStringLiteral("吃饭")));
+	EXPECT_TRUE(has(QStringLiteral("天气")));
+	EXPECT_TRUE(has(QStringLiteral("生日快乐")));
+	EXPECT_FALSE(has(QStringLiteral("起去吃饭")));
+	EXPECT_FALSE(has(QStringLiteral("不知道")));
+	EXPECT_FALSE(has(QStringLiteral("怎么办")));
+	EXPECT_FALSE(has(QStringLiteral("我们")));
+	EXPECT_FALSE(has(QStringLiteral("哈哈")));
 }
 
 TEST(ViewAnalytics, ConversationScopeV39)
