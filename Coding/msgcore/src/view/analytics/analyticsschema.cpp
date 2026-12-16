@@ -70,14 +70,12 @@ JAnalyticsSchema JAnalyticsSchema::probe(const JSqliteConnection &connection, We
 		schema.valid = true;
 		return schema;
 	}
-
 	if (version != WeChatVersion::V4Version)
 	{
 		if (errorMessage != nullptr)
 			*errorMessage = QStringLiteral("数据库版本未知，无法统计");
 		return schema;
 	}
-
 	const QString sampleTable = FirstMessageTable(connection, errorMessage);
 	if (sampleTable.isEmpty() || !HasColumns(connection, sampleTable,
 			{QStringLiteral("create_time"), QStringLiteral("local_type"), QStringLiteral("real_sender_id"), QStringLiteral("message_content")},
@@ -87,7 +85,6 @@ JAnalyticsSchema JAnalyticsSchema::probe(const JSqliteConnection &connection, We
 			*errorMessage = QStringLiteral("未找到消息表，无法统计");
 		return schema;
 	}
-
 	schema.singleTable = false;
 	schema.timeColumn = QStringLiteral("create_time");
 	schema.typeExpression = QStringLiteral("((local_type & 0x7FFFFFFF) | ((local_type >> 31) << 32))");
@@ -95,7 +92,6 @@ JAnalyticsSchema JAnalyticsSchema::probe(const JSqliteConnection &connection, We
 	schema.textColumn = QStringLiteral("message_content");
 	schema.compressedColumn = QStringLiteral("compress_content");
 	schema.compressionTypeColumn = QStringLiteral("WCDB_CT_message_content");
-
 	if (TableExists(connection, QStringLiteral("wmd_sender"), errorMessage) && HasColumns(connection, QStringLiteral("wmd_sender"),
 			{QStringLiteral("table_name"), QStringLiteral("local_id"), QStringLiteral("user_name")}, errorMessage))
 	{

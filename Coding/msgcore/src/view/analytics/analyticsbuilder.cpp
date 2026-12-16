@@ -98,11 +98,9 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	};
 	if (failIfCancelled())
 		return false;
-
 	const JAnalyticsSchema schema = JAnalyticsSchema::probe(databaseParser.connection(), databaseParser.version(), errorOut);
 	if (!schema.valid)
 		return false;
-
 	QList<QPair<QString, QString>> wanted;
 	if (request.conversationScope)
 	{
@@ -136,7 +134,6 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 			return false;
 		}
 	}
-
 	JViewAnalyticsReport result;
 	result.conversationScope = request.conversationScope;
 	result.talker = request.talker;
@@ -144,7 +141,6 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	result.toTime = request.toTime;
 	result.sentAvailable = schema.sentAvailable;
 	result.keywordsAvailable = request.includeKeywords;
-
 	QList<JAnalyticsTarget> targets;
 	QSet<QString> seenTargets;
 	for (const QPair<QString, QString> &item : wanted)
@@ -171,13 +167,11 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 		*errorOut = QStringLiteral("没有可统计的消息数据");
 		return false;
 	}
-
 	const bool singleTarget = targets.size() == 1;
 	const QSqlDatabase database = databaseParser.connection().database();
 	const QString selfUserName = databaseParser.selfUserName();
 	JAnalyticsCollector collector(request);
 	QHash<QString, QString> selfExpressions;
-
 	bool allSelfKnown = true;
 	for (const JAnalyticsTarget &target : targets)
 	{
@@ -193,7 +187,6 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 			allSelfKnown = false;
 	}
 	result.sentAvailable = schema.sentAvailable && allSelfKnown;
-
 	for (const JAnalyticsTarget &target : targets)
 	{
 		if (failIfCancelled())
@@ -342,7 +335,6 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 			}
 		}
 	}
-
 	const std::uint32_t scannedTables = result.scannedTables;
 	const std::uint32_t skippedTables = result.skippedTables;
 	const std::uint32_t skippedRows = result.skippedRows;

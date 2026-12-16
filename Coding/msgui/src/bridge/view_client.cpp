@@ -1035,7 +1035,6 @@ void JViewClient::buildAnalytics(const QVariantMap &request)
 	{
 		items = m_conversationItems;
 	}
-
 	if (m_analyticsCancel != nullptr)
 		m_analyticsCancel->store(true);
 	auto cancelToken = std::make_shared<std::atomic<bool>>(false);

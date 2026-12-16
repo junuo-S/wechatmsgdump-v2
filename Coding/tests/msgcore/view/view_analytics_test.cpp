@@ -60,7 +60,6 @@ TEST(ViewAnalytics, KeywordExtractorKeepsVariableCjkLengths)
 	JKeywordExtractor extractor;
 	for (int index = 0; index < 5; ++index)
 		extractor.feed(QStringLiteral("今天天气很好，生日快乐！生日快乐！"));
-
 	const QList<JViewAnalyticsKeyword> keywords = extractor.top(30);
 	ASSERT_FALSE(keywords.isEmpty());
 	bool hasFourCharacterWord = false;
@@ -81,7 +80,6 @@ TEST(ViewAnalytics, KeywordExtractorDropsFillerAndBoundaryFragments)
 	JKeywordExtractor extractor;
 	for (int index = 0; index < 5; ++index)
 		extractor.feed(QStringLiteral("我们一起去吃饭吧，我也不知道怎么办，哈哈哈哈，天气不错，生日快乐！"));
-
 	const QList<JViewAnalyticsKeyword> keywords = extractor.top(50);
 	const auto has = [&keywords](const QString &word) {
 		for (const JViewAnalyticsKeyword &keyword : keywords)
@@ -107,19 +105,16 @@ TEST(ViewAnalytics, ConversationScopeV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.conversationScope = true;
 	request.talker = QStringLiteral("alice");
 	JViewAnalyticsReport report;
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
-
 	EXPECT_TRUE(report.conversationScope);
 	EXPECT_EQ(report.talker, QStringLiteral("alice"));
 	EXPECT_EQ(report.total, 6);
@@ -147,13 +142,11 @@ TEST(ViewAnalytics, GlobalScopeV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.topConversationLimit = 5;
 	QList<JViewConversation> conversations;
@@ -169,7 +162,6 @@ TEST(ViewAnalytics, GlobalScopeV39)
 	dave.talker = QStringLiteral("dave");
 	dave.name = QStringLiteral("Dave");
 	conversations.append(dave);
-
 	JViewAnalyticsReport report;
 	ASSERT_TRUE(manager->buildAnalytics(request, conversations, &report, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(report.total, 10);
@@ -192,13 +184,11 @@ TEST(ViewAnalytics, SelectedTalkersV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.talkers = {QStringLiteral("alice"), JViewFixture::GroupTalker()};
 	JViewAnalyticsReport report;
@@ -217,13 +207,11 @@ TEST(ViewAnalytics, KeywordsV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.conversationScope = true;
 	request.talker = QStringLiteral("alice");
@@ -247,13 +235,11 @@ TEST(ViewAnalytics, ConversationScopeV4)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.conversationScope = true;
 	request.talker = QStringLiteral("alice");
@@ -267,7 +253,6 @@ TEST(ViewAnalytics, ConversationScopeV4)
 	EXPECT_EQ(TypeCount(report, JMessageType::Image), 1);
 	EXPECT_EQ(TypeCount(report, JMessageType::Unknown), 2);
 	EXPECT_TRUE(HasKeyword(report, QStringLiteral("hello")));
-
 	const QString groupTalker = JViewFixture::GroupTalker();
 	request.talker = groupTalker;
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
@@ -312,26 +297,25 @@ bool AttachSenderMap(const QString &path, const QList<QPair<int, QString>> &rows
 	QSqlDatabase::removeDatabase(connectionName);
 	return ok;
 }
-} // namespace
+}
 
 TEST(ViewAnalytics, MissingSenderMapMarksSentUnavailable)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/wmd-analytics-v4map-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QDir base(directory.path());
-	ASSERT_TRUE(base.mkpath(QStringLiteral("wxid_fixtureowner/decrypted")));
-	const QString path = JViewFixture::CreateV4Database(base.filePath(QStringLiteral("wxid_fixtureowner/decrypted")));
+	const QString accountDirectory = JViewFixture::SelfUserName() + QStringLiteral("/decrypted");
+	ASSERT_TRUE(base.mkpath(accountDirectory));
+	const QString path = JViewFixture::CreateV4Database(base.filePath(accountDirectory));
 	ASSERT_FALSE(path.isEmpty());
 	ASSERT_TRUE(AttachSenderMap(path,
 		{{1, QStringLiteral("alice")}, {4, JViewFixture::SelfUserName()}},
 		FixtureMessageTable(QStringLiteral("alice"))));
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.conversationScope = true;
 	request.talker = QStringLiteral("alice");
@@ -339,7 +323,6 @@ TEST(ViewAnalytics, MissingSenderMapMarksSentUnavailable)
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(report.sent, 2);
 	EXPECT_TRUE(report.sentAvailable);
-
 	request.talker = JViewFixture::GroupTalker();
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(report.total, 2);
@@ -353,17 +336,14 @@ TEST(ViewAnalytics, GlobalScopeV4SkipsMissingTables)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	QList<JViewConversation> conversations;
 	ASSERT_TRUE(manager->getConversations(&conversations, &errorMessage)) << errorMessage.toStdString();
 	ASSERT_FALSE(conversations.isEmpty());
-
 	JViewAnalyticsRequest request;
 	JViewAnalyticsReport report;
 	ASSERT_TRUE(manager->buildAnalytics(request, conversations, &report, &errorMessage)) << errorMessage.toStdString();
@@ -384,13 +364,11 @@ TEST(ViewAnalytics, TimeRangeFilterV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.conversationScope = true;
 	request.talker = QStringLiteral("alice");
@@ -399,7 +377,6 @@ TEST(ViewAnalytics, TimeRangeFilterV39)
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(report.total, 3);
 	EXPECT_EQ(report.fromTime, 1700000300);
-
 	request.fromTime = 0;
 	request.toTime = 1700000300;
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
@@ -414,23 +391,19 @@ TEST(ViewAnalytics, InvalidRequests)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest emptyTalker;
 	emptyTalker.conversationScope = true;
 	JViewAnalyticsReport report;
 	EXPECT_FALSE(manager->buildAnalytics(emptyTalker, {}, &report, &errorMessage));
-
 	JViewAnalyticsRequest missingTable;
 	missingTable.conversationScope = true;
 	missingTable.talker = QStringLiteral("ghost");
 	EXPECT_FALSE(manager->buildAnalytics(missingTable, {}, &report, &errorMessage));
-
 	JViewAnalyticsRequest noConversations;
 	EXPECT_FALSE(manager->buildAnalytics(noConversations, {}, &report, &errorMessage));
 	manager->closeDatabase();
@@ -442,13 +415,11 @@ TEST(ViewAnalytics, PreCancelledRequestFails)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-
 	IJWeChatDBViewManager *manager = ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
 	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
-
 	JViewAnalyticsRequest request;
 	request.conversationScope = true;
 	request.talker = QStringLiteral("alice");

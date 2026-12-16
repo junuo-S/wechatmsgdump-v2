@@ -95,7 +95,6 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 	result.talker = m_request.talker;
 	result.fromTime = m_request.fromTime;
 	result.toTime = m_request.toTime;
-
 	QMap<QString, QPair<std::int64_t, std::int64_t>> orderedDays;
 	for (auto iterator = m_days.constBegin(); iterator != m_days.constEnd(); ++iterator)
 		orderedDays.insert(iterator.key(), iterator.value());
@@ -117,7 +116,6 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 		result.firstTime = DayStartEpoch(result.days.first().day);
 		result.lastTime = DayStartEpoch(result.days.last().day);
 	}
-
 	std::uint32_t streak = 0;
 	std::uint32_t longestStreak = 0;
 	std::uint32_t longestGap = 0;
@@ -150,7 +148,6 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 	}
 	result.longestStreakDays = longestStreak;
 	result.longestGapDays = longestGap;
-
 	std::uint32_t peakHour = 0;
 	std::int64_t peakCount = -1;
 	for (std::uint32_t hour = 0; hour < m_hours.size(); ++hour)
@@ -167,7 +164,6 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 		}
 	}
 	result.peakHour = peakHour;
-
 	QHash<int, std::int64_t> typeTotals;
 	for (auto iterator = m_types.constBegin(); iterator != m_types.constEnd(); ++iterator)
 	{
@@ -193,7 +189,6 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 		if (bucket.type == JMessageType::Text)
 			result.textCount += row.second;
 	}
-
 	result.conversations = m_conversations.size();
 	if (!m_request.conversationScope)
 	{
@@ -224,7 +219,6 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 			result.topConversations.append(row);
 		}
 	}
-
 	const std::uint32_t keywordLimit = m_request.keywordLimit == 0 ? gs_defaultKeywordLimit : m_request.keywordLimit;
 	result.keywords = m_keywords.top(keywordLimit);
 	result.keywordsTruncated = m_keywords.truncated();

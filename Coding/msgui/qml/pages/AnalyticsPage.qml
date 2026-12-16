@@ -12,11 +12,14 @@ Rectangle {
     property int rangeDays: 0
     property bool includeKeywords: true
     property var selection: []
+    property var draftSelection: []
     property string customFrom: ""
     property string customTo: ""
     property bool customOpen: false
     property bool pickerOpen: false
     property bool pickerDirty: false
+    property bool scopeChangePending: false
+    property bool analysisStarted: false
     property string customError: ""
     property string draftFrom: ""
     property string draftTo: ""
@@ -223,10 +226,21 @@ Rectangle {
     }
 
     function isSelected(talker) {
-        return page.selection.indexOf(talker) >= 0
+        return page.draftSelection.indexOf(talker) >= 0
     }
 
     function toggleSelection(talker) {
+        if (page.pickerOpen) {
+            var draft = page.draftSelection.slice()
+            var draftIndex = draft.indexOf(talker)
+            if (draftIndex >= 0)
+                draft.splice(draftIndex, 1)
+            else
+                draft.push(talker)
+            page.draftSelection = draft
+            page.pickerDirty = true
+            return
+        }
         var next = page.selection.slice()
         var index = next.indexOf(talker)
         if (index >= 0)
@@ -234,15 +248,15 @@ Rectangle {
         else
             next.push(talker)
         page.selection = next
-        if (page.pickerOpen)
-            page.pickerDirty = true
-        else if (page.scope === 1 && page.selection.length > 0)
-            page.requestRefresh()
+        if (page.scope === 1 && page.selection.length > 0)
+            page.refreshAfterOptionChange()
     }
 
-    function openPicker(anchor) {
+    function openPicker(anchor, scopeChange) {
+        page.draftSelection = page.selection.slice()
         page.pickerOpen = true
         page.pickerDirty = false
+        page.scopeChangePending = scopeChange === true
         pickerFilter.text = ""
         pickerPopup.open()
         Qt.callLater(function() {
@@ -251,17 +265,25 @@ Rectangle {
     }
 
     function commitPicker() {
-        if (!page.pickerDirty)
+        var dirty = page.pickerDirty
+        var scopeChanged = page.scopeChangePending
+        if (!dirty && !scopeChanged)
             return
         page.pickerDirty = false
-        if (page.scope === 1 && page.selection.length > 0)
-            page.requestRefresh()
+        page.scopeChangePending = false
+        page.selection = page.draftSelection.slice()
+        if (scopeChanged)
+            page.scope = 1
+        if ((dirty || scopeChanged) && page.scope === 1 && page.selection.length > 0)
+            page.refreshAfterOptionChange()
     }
 
     function closePicker(commit) {
         page.pickerOpen = false
-        if (commit === false)
+        if (commit === false) {
             page.pickerDirty = false
+            page.scopeChangePending = false
+        }
         pickerPopup.close()
         if (commit !== false)
             page.commitPicker()
@@ -344,6 +366,18 @@ Rectangle {
         view.buildAnalytics(payload)
     }
 
+    function startAnalysis() {
+        if (view === null || (page.scope === 1 && page.selection.length === 0))
+            return
+        page.analysisStarted = true
+        page.requestRefresh()
+    }
+
+    function refreshAfterOptionChange() {
+        if (page.analysisStarted)
+            page.requestRefresh()
+    }
+
     function applyCustomRange(fromText, toText) {
         var from = page.parseDay(fromText)
         var to = page.parseDay(toText)
@@ -359,7 +393,7 @@ Rectangle {
         page.customTo = page.formatDay(toText)
         page.closeCustomRange()
         page.rangeDays = -1
-        page.requestRefresh()
+        page.refreshAfterOptionChange()
         return true
     }
 
@@ -469,25 +503,26 @@ Rectangle {
     function selectPresetRange(days) {
         page.rangeDays = days
         page.closeCustomRange()
-        page.requestRefresh()
+        page.refreshAfterOptionChange()
     }
 
     function selectScope(value, anchor) {
         var next = Number(value) === 1 ? 1 : 2
         var changed = page.scope !== next
-        page.scope = next
         if (next === 1) {
             if (page.pickerOpen)
                 page.closePicker(true)
             else {
-                page.openPicker(anchor)
+                page.openPicker(anchor, changed)
                 if (changed && page.selection.length > 0)
                     page.pickerDirty = true
             }
         } else {
             page.closePicker(false)
-            if (changed)
-                page.requestRefresh()
+            if (changed) {
+                page.scope = 2
+                page.refreshAfterOptionChange()
+            }
         }
     }
 
@@ -499,8 +534,6 @@ Rectangle {
                 page.closeCustomRange()
             return
         }
-        if (!page.busy && (!page.hasReport || page.errorText.length > 0))
-            page.requestRefresh()
     }
 
     Item {
@@ -550,7 +583,7 @@ Rectangle {
                 boxSize: 32
                 enabled: !page.busy
                 opacity: page.busy ? 0.4 : 1.0
-                onClicked: page.requestRefresh()
+                onClicked: page.startAnalysis()
             }
         }
     }
@@ -740,7 +773,7 @@ Rectangle {
                     }
 
                     Text {
-                        text: qsTr("%1 selected").arg(page.selection.length)
+                        text: qsTr("%1 selected").arg(page.draftSelection.length)
                         color: Theme.textSecondary
                         font.pixelSize: Theme.fontTiny
                     }
@@ -1212,11 +1245,23 @@ Rectangle {
                     text: {
                         if (page.scope === 1 && page.selection.length === 0)
                             return qsTr("Open the conversation picker and tick the conversations to include.")
+                        if (!page.hasReport)
+                            return qsTr("Choose the scope and time range, then start the analysis.")
                         return qsTr("No messages were found in the selected range.")
                     }
                     color: Theme.textSecondary
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.WordWrap
+                }
+
+                ActionButton {
+                    objectName: "startAnalysisButton"
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 8
+                    primary: true
+                    visible: !page.hasReport && page.selectionReady
+                    label: qsTr("Start analysis")
+                    onClicked: page.startAnalysis()
                 }
             }
         }

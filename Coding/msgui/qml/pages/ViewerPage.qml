@@ -219,15 +219,13 @@ Item {
     }
 
     function showAnalyticsFromOutside(scope, rangeDays, talkers) {
-        var alreadyVisible = page.mode === "analytics"
         page.detailOpen = false
         analyticsPage.scope = Number(scope) === 1 ? 1 : 2
         analyticsPage.rangeDays = rangeDays === undefined || rangeDays === null ? 0 : Number(rangeDays)
         if (talkers !== undefined && talkers !== null)
             analyticsPage.selection = Array.prototype.slice.call(talkers)
         page.mode = "analytics"
-        if (alreadyVisible)
-            analyticsPage.requestRefresh()
+        analyticsPage.startAnalysis()
     }
 
 

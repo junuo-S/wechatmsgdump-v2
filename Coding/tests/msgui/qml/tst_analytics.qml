@@ -91,6 +91,7 @@ TestCase {
         page.closePicker(false)
         page.closeCustomRange()
         page.selection = []
+        page.draftSelection = []
         page.scope = 2
         page.rangeDays = 0
         page.includeKeywords = true
@@ -99,6 +100,8 @@ TestCase {
         page.customOpen = false
         page.pickerOpen = false
         page.pickerDirty = false
+        page.scopeChangePending = false
+        page.analysisStarted = true
         page.customError = ""
         page.draftFrom = ""
         page.draftTo = ""
@@ -303,22 +306,26 @@ TestCase {
         compare(page.pickerOpen, true)
         compare(byName(page, "pickerDoneButton"), null)
         page.toggleSelection("wxid_alice")
-        compare(page.selection.length, 1)
+        compare(page.draftSelection.length, 1)
+        compare(page.selection.length, 0)
         compare(stub.requests.length, 0)
         page.closePicker(true)
         wait(0)
         compare(page.pickerOpen, false)
+        compare(page.selection.length, 1)
         compare(stub.requests.length, 1)
         compare(stub.requests[0].talkers.length, 1)
         page.openPicker(null)
         wait(0)
         compare(page.pickerOpen, true)
         page.toggleSelection("team@chatroom")
-        compare(page.selection.length, 2)
+        compare(page.draftSelection.length, 2)
+        compare(page.selection.length, 1)
         compare(stub.requests.length, 1)
         page.closePicker(true)
         wait(0)
         compare(page.pickerOpen, false)
+        compare(page.selection.length, 2)
         compare(stub.requests.length, 2)
         compare(stub.requests[1].talkers.length, 2)
     }
@@ -330,6 +337,7 @@ TestCase {
         page.openPicker(null)
         wait(0)
         page.toggleSelection("wxid_alice")
+        compare(page.selection.length, 0)
         compare(stub.requests.length, 0)
         mouseClick(page, page.width - 10, page.height - 10)
         wait(0)
@@ -344,12 +352,13 @@ TestCase {
         page.selection = ["wxid_alice"]
         page.selectScope(1, null)
         wait(0)
-        compare(page.scope, 1)
+        compare(page.scope, 2)
         compare(page.pickerOpen, true)
         compare(stub.requests.length, 0)
         page.closePicker(true)
         wait(0)
         compare(page.pickerOpen, false)
+        compare(page.scope, 1)
         compare(stub.requests.length, 1)
         compare(stub.requests[0].scope, 1)
         page.selectScope(2, null)
@@ -358,6 +367,30 @@ TestCase {
         compare(page.pickerOpen, false)
         compare(stub.requests.length, 2)
         compare(stub.requests[1].scope, 2)
+    }
+
+    function test_pickerDraftDoesNotHideDisplayedReport() {
+        stub.analyticsReport = reportWithDays()
+        page.scope = 1
+        page.selection = ["wxid_alice"]
+        wait(0)
+        compare(page.reportHasData, true)
+        compare(page.emptyStateVisible, false)
+        page.openPicker(null)
+        wait(0)
+        page.toggleSelection("wxid_alice")
+        compare(page.draftSelection.length, 0)
+        compare(page.selection.length, 1)
+        compare(page.selectionReady, true)
+        compare(page.reportHasData, true)
+        compare(page.emptyStateVisible, false)
+        compare(byName(page, "analyticsScroller").visible, true)
+        page.closePicker(true)
+        wait(0)
+        compare(page.selection.length, 0)
+        compare(page.selectionReady, false)
+        compare(page.emptyStateVisible, true)
+        compare(stub.requests.length, 0)
     }
 
     function test_busyShowsGlobalLoadingOverlay() {
@@ -533,8 +566,9 @@ TestCase {
         compare(stub.requests.length, 0)
     }
 
-    function test_visibleWithNoReportRequestsAllScope() {
+    function test_visibleWithNoReportWaitsForStartButton() {
         stub.analyticsReport = ({})
+        page.analysisStarted = false
         page.scope = 2
         page.rangeDays = 0
         page.visible = false
@@ -542,9 +576,69 @@ TestCase {
         stub.requests = []
         page.visible = true
         wait(0)
+        compare(stub.requests.length, 0)
+        compare(page.emptyStateVisible, true)
+        var startButton = byName(page, "startAnalysisButton")
+        verify(startButton !== null)
+        compare(startButton.visible, true)
+        mouseClick(startButton)
+        wait(0)
         compare(stub.requests.length, 1)
         compare(stub.requests[0].scope, 2)
         compare(stub.requests[0].hasOwnProperty("talkers"), false)
+    }
+
+    function test_firstAnalysisWaitsForStartThenOptionsAutoRefresh() {
+        stub.analyticsReport = ({})
+        page.analysisStarted = false
+        page.scope = 2
+        page.rangeDays = 0
+        page.visible = true
+        wait(0)
+        stub.requests = []
+
+        page.selectPresetRange(30)
+        wait(0)
+        compare(page.rangeDays, 30)
+        compare(stub.requests.length, 0)
+
+        page.applyCustomRange("2024-01-05", "2024-01-09")
+        wait(0)
+        compare(page.rangeDays, -1)
+        compare(stub.requests.length, 0)
+
+        page.scope = 1
+        page.selection = ["wxid_alice"]
+        page.openPicker(null)
+        wait(0)
+        page.toggleSelection("team@chatroom")
+        page.closePicker(true)
+        wait(0)
+        compare(page.selection.length, 2)
+        compare(stub.requests.length, 0)
+
+        var startButton = byName(page, "startAnalysisButton")
+        verify(startButton !== null)
+        compare(startButton.visible, true)
+        mouseClick(startButton)
+        wait(0)
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].scope, 1)
+        compare(stub.requests[0].talkers.length, 2)
+        compare(Number(stub.requests[0].fromTime), page.parseDay("2024-01-05"))
+        compare(Number(stub.requests[0].toTime), page.endOfDay("2024-01-09"))
+
+        page.selectPresetRange(90)
+        wait(0)
+        compare(stub.requests.length, 2)
+        compare(stub.requests[1].scope, 1)
+        compare(stub.requests[1].talkers.length, 2)
+        compare(stub.requests[1].hasOwnProperty("toTime"), false)
+
+        page.selectScope(2, null)
+        wait(0)
+        compare(stub.requests.length, 3)
+        compare(stub.requests[2].scope, 2)
     }
 
     function test_visibleWithExistingReportDoesNotAutoRefresh() {

@@ -232,6 +232,14 @@
         <translation>暂无统计数据</translation>
     </message>
     <message>
+        <source>Start analysis</source>
+        <translation>开始分析</translation>
+    </message>
+    <message>
+        <source>Choose the scope and time range, then start the analysis.</source>
+        <translation>选择统计范围和时间段后，点击“开始分析”。</translation>
+    </message>
+    <message>
         <source>Open the conversation picker and tick the conversations to include.</source>
         <translation>打开会话选择器并勾选要统计的会话。</translation>
     </message>

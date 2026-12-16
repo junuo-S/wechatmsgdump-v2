@@ -35,9 +35,7 @@ public:
 	virtual bool loadAvatar(const QString &userName, QByteArray *image, QString *errorMessage) = 0;
 	virtual bool totalMessages(std::int64_t *total, QString *errorMessage) = 0;
 	virtual std::uint32_t orphanMessageTables() const = 0;
-	/// 会话对应的消息来源：3.9 全部落在 MSG 表并需按 StrTalker 过滤，4.x 每会话一张 Msg_ 表。
 	virtual JAnalyticsSource analyticsSource(const QString &talker) const = 0;
-	/// 聚合统计：遍历消息来源并把结果交给 JAnalyticsBuilder。
 	bool buildAnalytics(const JViewAnalyticsRequest &request, const QList<JViewConversation> &conversations,
 		JViewAnalyticsReport *report, QString *errorMessage);
 

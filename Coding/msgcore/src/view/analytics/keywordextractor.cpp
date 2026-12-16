@@ -38,9 +38,6 @@ static const QSet<QString> &StopWords()
 	    QStringLiteral("app"), QStringLiteral("amp"), QStringLiteral("nbsp"), QStringLiteral("span"), QStringLiteral("div"),
 	    QStringLiteral("img"), QStringLiteral("src"), QStringLiteral("href"), QStringLiteral("xml"), QStringLiteral("msg"),
 	    QStringLiteral("url"), QStringLiteral("id"), QStringLiteral("ok"), QStringLiteral("yeah"),
-	    // Pronouns, conjunctions and conversational fillers. Most of these are
-	    // split out by SeparatorChars before n-grams are counted; the rest are
-	    // filtered here after extraction.
 	    QStringLiteral("我们"), QStringLiteral("你们"), QStringLiteral("他们"), QStringLiteral("她们"), QStringLiteral("它们"),
 	    QStringLiteral("咱们"), QStringLiteral("大家"), QStringLiteral("自己"), QStringLiteral("别人"), QStringLiteral("人家"),
 	    QStringLiteral("这个"), QStringLiteral("那个"), QStringLiteral("这些"), QStringLiteral("那些"), QStringLiteral("这样"),
@@ -117,10 +114,6 @@ static const QSet<QChar> &FunctionChars()
 	return chars;
 }
 
-// Characters that almost always separate content phrases in chat messages.
-// Splitting on them prevents fragments such as "起去吃饭" from being counted
-// as one longer keyword. The wider FunctionChars set above is still used to
-// reject tokens made mostly of grammatical characters.
 static const QSet<QChar> &SeparatorChars()
 {
 	static const QSet<QChar> chars = [] {
@@ -134,9 +127,6 @@ static const QSet<QChar> &SeparatorChars()
 	return chars;
 }
 
-// Conversational openers like "今天" or "感觉" often sit next to a real topic.
-// Strip them from the front of a run when at least two content characters
-// remain, so "今天天气" contributes "天气" instead of a date phrase.
 static const QStringList &LeadingNoiseWords()
 {
 	static const QStringList words = {
@@ -288,9 +278,6 @@ void JKeywordExtractor::addToken(const QString &token, bool cjk)
 		++iterator.value();
 		return;
 	}
-	// Keep separate quotas for every token length. A single shared table fills
-	// up with short n-grams first, which made every keyword look like a
-	// two-character fragment.
 	const std::size_t bucketLimit = std::max<std::size_t>(1, m_maxKeys / 4);
 	if (static_cast<std::size_t>(bucket->size()) >= bucketLimit)
 	{
@@ -305,7 +292,6 @@ QList<JViewAnalyticsKeyword> JKeywordExtractor::top(std::uint32_t limit) const
 	QList<JViewAnalyticsKeyword> result;
 	if (limit == 0)
 		return result;
-
 	QHash<QString, std::int64_t> counts;
 	const auto mergeCounts = [&counts](const QHash<QString, std::int64_t> &source) {
 		for (auto iterator = source.constBegin(); iterator != source.constEnd(); ++iterator)
@@ -317,10 +303,6 @@ QList<JViewAnalyticsKeyword> JKeywordExtractor::top(std::uint32_t limit) const
 	mergeCounts(m_cjkCounts4);
 	if (counts.isEmpty())
 		return result;
-
-	// A short CJK fragment is dropped when a longer token containing it occurs
-	// almost as often. This keeps "生日快乐" instead of its two-character
-	// pieces, while a genuine short word that also appears on its own remains.
 	QHash<QString, std::int64_t> coveredByLonger;
 	for (auto iterator = counts.constBegin(); iterator != counts.constEnd(); ++iterator)
 	{
@@ -337,7 +319,6 @@ QList<JViewAnalyticsKeyword> JKeywordExtractor::top(std::uint32_t limit) const
 			}
 		}
 	}
-
 	QVector<QPair<QString, std::int64_t>> entries;
 	entries.reserve(counts.size());
 	for (auto iterator = counts.constBegin(); iterator != counts.constEnd(); ++iterator)

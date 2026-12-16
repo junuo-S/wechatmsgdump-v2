@@ -218,8 +218,6 @@ struct JViewAnalyticsRequest
 	bool includeKeywords = false;
 	std::uint32_t keywordLimit = 0;
 	std::uint32_t topConversationLimit = 0;
-	// Optional cancellation marker used by long-running analytics requests.
-	// Null means the caller only uses the parser's generic cancellation flag.
 	std::shared_ptr<std::atomic<bool>> cancelToken;
 };
 
