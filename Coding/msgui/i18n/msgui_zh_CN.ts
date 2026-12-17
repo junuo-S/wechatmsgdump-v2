@@ -228,6 +228,18 @@
         <translation>搜索</translation>
     </message>
     <message>
+        <source>Select all</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Invert</source>
+        <translation>反选</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清空</translation>
+    </message>
+    <message>
         <source>No statistics yet</source>
         <translation>暂无统计数据</translation>
     </message>

@@ -16,6 +16,8 @@ TestCase {
         property var analyticsReport: ({})
         property bool analyticsBusy: false
         property string analyticsError: ""
+        property int avatarRevision: 0
+        property var requestedAvatars: []
         property var conversations: [
             { talker: "team@chatroom", name: "Team", hidden: false, messageCount: 42 },
             { talker: "wxid_alice", name: "Alice", hidden: false, messageCount: 900 },
@@ -28,6 +30,10 @@ TestCase {
         }
 
         function cancelAnalytics() {
+        }
+
+        function requestAvatar(userName) {
+            requestedAvatars = requestedAvatars.concat([userName])
         }
     }
 
@@ -88,6 +94,7 @@ TestCase {
         stub.analyticsBusy = false
         stub.analyticsError = ""
         stub.requests = []
+        stub.requestedAvatars = []
         page.closePicker(false)
         page.closeCustomRange()
         page.selection = []
@@ -102,6 +109,8 @@ TestCase {
         page.pickerDirty = false
         page.scopeChangePending = false
         page.analysisStarted = true
+        page.pickerQuery = ""
+        page.pickerScrollY = 0
         page.customError = ""
         page.draftFrom = ""
         page.draftTo = ""
@@ -344,6 +353,107 @@ TestCase {
         compare(page.pickerOpen, false)
         compare(stub.requests.length, 1)
         compare(stub.requests[0].talkers.length, 1)
+    }
+
+    function test_pickerKeepsQuerySelectionWhenReopened() {
+        stub.requests = []
+        page.scope = 2
+        page.openPicker(null)
+        wait(0)
+        var filter = findChild(page, "pickerFilter")
+        verify(filter !== null)
+        verify(findChild(page, "pickerSelectAll") !== null)
+        verify(findChild(page, "pickerInvertButton") !== null)
+        verify(findChild(page, "pickerClearButton") !== null)
+        filter.text = "ali"
+        wait(0)
+        compare(page.pickerQuery, "ali")
+        compare(page.pickerVisibleCount, 1)
+        compare(page.pickerAllChecked, false)
+        page.togglePickerSelectAll()
+        compare(page.draftSelection.length, 1)
+        compare(page.draftSelection[0], "wxid_alice")
+        compare(page.pickerAllChecked, true)
+        page.closePicker(true)
+        wait(0)
+        compare(page.selection.length, 1)
+
+        page.openPicker(null)
+        wait(0)
+        compare(page.pickerQuery, "ali")
+        filter = findChild(page, "pickerFilter")
+        verify(filter !== null)
+        compare(filter.text, "ali")
+        compare(page.draftSelection.length, 1)
+        compare(page.draftSelection[0], "wxid_alice")
+        page.closePicker(false)
+        wait(0)
+    }
+
+    function test_pickerSelectAllInvertAndClear() {
+        stub.requests = []
+        page.scope = 2
+        page.openPicker(null)
+        wait(0)
+        compare(page.pickerVisibleCount, 2)
+        page.togglePickerSelectAll()
+        compare(page.draftSelection.length, 2)
+        verify(page.draftSelection.indexOf("team@chatroom") >= 0)
+        verify(page.draftSelection.indexOf("wxid_alice") >= 0)
+        verify(page.draftSelection.indexOf("gh_hidden") < 0)
+        compare(page.pickerAllChecked, true)
+        page.togglePickerSelectAll()
+        compare(page.draftSelection.length, 0)
+        compare(page.pickerAllChecked, false)
+
+        page.toggleSelection("team@chatroom")
+        page.invertPickerSelection()
+        compare(page.draftSelection.length, 1)
+        compare(page.draftSelection[0], "wxid_alice")
+        page.clearPickerSelection()
+        compare(page.draftSelection.length, 0)
+
+        page.draftSelection = ["team@chatroom"]
+        page.pickerQuery = "ali"
+        wait(0)
+        compare(page.pickerVisibleCount, 1)
+        page.togglePickerSelectAll()
+        compare(page.draftSelection.length, 2)
+        verify(page.draftSelection.indexOf("team@chatroom") >= 0)
+        verify(page.draftSelection.indexOf("wxid_alice") >= 0)
+        page.invertPickerSelection()
+        compare(page.draftSelection.length, 1)
+        compare(page.draftSelection[0], "team@chatroom")
+        page.clearPickerSelection()
+        compare(page.draftSelection.length, 0)
+        page.closePicker(false)
+        wait(0)
+    }
+
+    function test_pickerAndTopConversationsShowAvatars() {
+        stub.analyticsReport = reportWithDays()
+        page.scope = 2
+        wait(0)
+        var topAvatar = byName(page, "topConversationAvatar")
+        verify(topAvatar !== null)
+        compare(topAvatar.userName, "wxid_alice")
+        compare(topAvatar.view, stub)
+        page.pickerQuery = "team"
+        page.openPicker(null)
+        wait(0)
+        var pickerList = findChild(page, "pickerList")
+        verify(pickerList !== null)
+        compare(pickerList.count, 1)
+        var pickerRow = pickerList.itemAtIndex(0)
+        verify(pickerRow !== null)
+        var pickerAvatar = findChild(pickerRow, "pickerAvatar")
+        verify(pickerAvatar !== null)
+        compare(pickerAvatar.userName, "team@chatroom")
+        compare(pickerAvatar.view, stub)
+        verify(stub.requestedAvatars.indexOf("team@chatroom") >= 0)
+        verify(stub.requestedAvatars.indexOf("wxid_alice") >= 0)
+        page.closePicker(false)
+        wait(0)
     }
 
     function test_scopeSwitchOpensAndClosesPicker() {

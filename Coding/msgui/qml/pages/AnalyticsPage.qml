@@ -20,6 +20,8 @@ Rectangle {
     property bool pickerDirty: false
     property bool scopeChangePending: false
     property bool analysisStarted: false
+    property string pickerQuery: ""
+    property real pickerScrollY: 0
     property string customError: ""
     property string draftFrom: ""
     property string draftTo: ""
@@ -40,6 +42,17 @@ Rectangle {
     readonly property var keywordItems: page.hasReport && page.report.keywords !== undefined && page.report.keywords !== null ? page.report.keywords : []
     readonly property var dailySeries: page.hasReport && page.report.days !== undefined ? page.bucketDays(page.report.days, 160) : []
     readonly property var hourItems: page.hasReport && page.report.hours !== undefined && page.report.hours.length === 24 ? page.report.hours : []
+    readonly property int pickerVisibleCount: page.pickerItems(page.pickerQuery).length
+    readonly property bool pickerAllChecked: {
+        var items = page.pickerItems(page.pickerQuery)
+        if (items.length === 0)
+            return false
+        for (var i = 0; i < items.length; ++i) {
+            if (page.draftSelection.indexOf(items[i].talker) < 0)
+                return false
+        }
+        return true
+    }
 
     signal conversationRequested(string talker)
 
@@ -257,10 +270,11 @@ Rectangle {
         page.pickerOpen = true
         page.pickerDirty = false
         page.scopeChangePending = scopeChange === true
-        pickerFilter.text = ""
+        pickerFilter.text = page.pickerQuery
         pickerPopup.open()
         Qt.callLater(function() {
             page.positionPopup(pickerPopup, anchor)
+            pickerList.contentY = page.pickerScrollY
         })
     }
 
@@ -306,6 +320,57 @@ Rectangle {
             items.push(item)
         }
         return items
+    }
+
+    function togglePickerSelectAll() {
+        var items = page.pickerItems(page.pickerQuery)
+        if (items.length === 0)
+            return
+        var next = page.draftSelection.slice()
+        var allSelected = true
+        for (var i = 0; i < items.length; ++i) {
+            if (next.indexOf(items[i].talker) < 0) {
+                allSelected = false
+                break
+            }
+        }
+        if (allSelected) {
+            for (var j = 0; j < items.length; ++j) {
+                var index = next.indexOf(items[j].talker)
+                if (index >= 0)
+                    next.splice(index, 1)
+            }
+        } else {
+            for (var k = 0; k < items.length; ++k) {
+                if (next.indexOf(items[k].talker) < 0)
+                    next.push(items[k].talker)
+            }
+        }
+        page.draftSelection = next
+        page.pickerDirty = true
+    }
+
+    function clearPickerSelection() {
+        if (page.draftSelection.length === 0)
+            return
+        page.draftSelection = []
+        page.pickerDirty = true
+    }
+
+    function invertPickerSelection() {
+        var items = page.pickerItems(page.pickerQuery)
+        if (items.length === 0)
+            return
+        var next = page.draftSelection.slice()
+        for (var i = 0; i < items.length; ++i) {
+            var index = next.indexOf(items[i].talker)
+            if (index >= 0)
+                next.splice(index, 1)
+            else
+                next.push(items[i].talker)
+        }
+        page.draftSelection = next
+        page.pickerDirty = true
     }
 
     function maxValue(values) {
@@ -577,14 +642,6 @@ Rectangle {
                 }
             }
 
-            IconButton {
-                source: "qrc:/icons/ic_refresh.svg"
-                iconSize: 20
-                boxSize: 32
-                enabled: !page.busy
-                opacity: page.busy ? 0.4 : 1.0
-                onClicked: page.startAnalysis()
-            }
         }
     }
 
@@ -734,7 +791,7 @@ Rectangle {
         objectName: "pickerPopup"
         parent: page
         width: Math.min(360, page.width - 32)
-        height: 360
+        height: 392
         padding: 0
         modal: false
         focus: true
@@ -798,6 +855,10 @@ Rectangle {
                         color: Theme.textPrimary
                         font.pixelSize: Theme.fontSmall
                         selectByMouse: true
+                        onTextChanged: {
+                            if (text !== page.pickerQuery)
+                                page.pickerQuery = text
+                        }
                     }
 
                     Text {
@@ -811,6 +872,105 @@ Rectangle {
                     }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Item {
+                        objectName: "pickerSelectAll"
+                        Layout.preferredWidth: pickerSelectAllRow.implicitWidth
+                        Layout.preferredHeight: 20
+
+                        RowLayout {
+                            id: pickerSelectAllRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+
+                            Rectangle {
+                                Layout.preferredWidth: 14
+                                Layout.preferredHeight: 14
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: 3
+                                opacity: page.pickerVisibleCount > 0 ? 1 : 0.4
+                                color: page.pickerAllChecked ? Theme.accent : "transparent"
+                                border.width: page.pickerAllChecked ? 0 : 1
+                                border.color: Theme.inputBorder
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: page.pickerAllChecked
+                                    text: "✓"
+                                    color: Theme.textOnAccent
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            Text {
+                                Layout.alignment: Qt.AlignVCenter
+                                text: qsTr("Select all")
+                                color: page.pickerVisibleCount > 0 ? Theme.textRegular : Theme.textTertiary
+                                font.pixelSize: Theme.fontTiny
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.togglePickerSelectAll()
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        objectName: "pickerInvertButton"
+                        Layout.preferredHeight: 20
+                        implicitWidth: invertLabel.implicitWidth + 10
+                        radius: 4
+                        color: invertArea.containsMouse ? Theme.hoverOverlay : "transparent"
+
+                        Text {
+                            id: invertLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Invert")
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontTiny
+                        }
+
+                        MouseArea {
+                            id: invertArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.invertPickerSelection()
+                        }
+                    }
+
+                    Rectangle {
+                        objectName: "pickerClearButton"
+                        Layout.preferredHeight: 20
+                        implicitWidth: clearLabel.implicitWidth + 10
+                        radius: 4
+                        color: clearArea.containsMouse ? Theme.hoverOverlay : "transparent"
+
+                        Text {
+                            id: clearLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Clear")
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontTiny
+                        }
+
+                        MouseArea {
+                            id: clearArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.clearPickerSelection()
+                        }
+                    }
+                }
+
                 ListView {
                     id: pickerList
                     objectName: "pickerList"
@@ -818,13 +978,17 @@ Rectangle {
                     Layout.fillHeight: true
                     clip: true
                     spacing: 2
-                    model: page.pickerItems(pickerFilter.text)
+                    model: page.pickerItems(page.pickerQuery)
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    onContentYChanged: {
+                        if (page.pickerOpen)
+                            page.pickerScrollY = contentY
+                    }
 
                     delegate: Rectangle {
                         required property var modelData
                         width: pickerList.width
-                        height: 30
+                        height: 34
                         radius: Theme.radiusSmall
                         color: pickerArea.containsMouse ? Theme.hoverOverlay : "transparent"
 
@@ -849,6 +1013,14 @@ Rectangle {
                                     color: Theme.textOnAccent
                                     font.pixelSize: 10
                                 }
+                            }
+
+                            Avatar {
+                                objectName: "pickerAvatar"
+                                diameter: 24
+                                userName: modelData.talker
+                                displayName: modelData.name.length > 0 ? modelData.name : modelData.talker
+                                view: page.view
                             }
 
                             Text {
@@ -1978,6 +2150,14 @@ Rectangle {
                                     anchors.leftMargin: 6
                                     anchors.rightMargin: 6
                                     spacing: 10
+
+                                    Avatar {
+                                        objectName: "topConversationAvatar"
+                                        diameter: 24
+                                        userName: modelData.talker
+                                        displayName: modelData.name.length > 0 ? modelData.name : modelData.talker
+                                        view: page.view
+                                    }
 
                                     Text {
                                         Layout.preferredWidth: 168
