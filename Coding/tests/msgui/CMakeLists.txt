@@ -18,3 +18,20 @@ junuo_depends_on(msgui)
 add_test(NAME msgui_qml_tests
          COMMAND msgui_qml_tests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml)
 junuo_test_environment(msgui_qml_tests OFFSCREEN)
+
+# Real window-manager coverage for the window-state round trip (maximize ->
+# minimize -> taskbar restore). It runs on the Windows platform plugin instead
+# of offscreen, since the regression lives in the native window state.
+if (WIN32)
+    junuo_package(msgui_window_tests CONSOLE)
+    junuo_sources(
+        window/window_controller_test.cpp
+        ../../msgui/src/window/window_controller.cpp
+        ../../msgui/src/window/window_controller.h
+    )
+    junuo_include_directories(../../msgui/src)
+    junuo_use_packages(Qt6Core Qt6Gui Qt6Test)
+    junuo_target_warnings()
+    add_test(NAME msgui_window_tests COMMAND msgui_window_tests)
+    junuo_test_environment(msgui_window_tests)
+endif()

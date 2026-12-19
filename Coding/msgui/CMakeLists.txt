@@ -10,6 +10,8 @@ junuo_sources(
     src/bridge/view_client.cpp
     src/bridge/view_client.h
     src/main.cpp
+    src/window/window_controller.cpp
+    src/window/window_controller.h
 )
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6QuickControls2)

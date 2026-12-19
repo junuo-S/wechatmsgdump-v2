@@ -1,14 +1,16 @@
 # msgui 界面测试
 
-分两层，互不依赖：
+分三层，互不依赖：
 
 1. `smoke.cpp` —— 极薄的启动器：加载 `msgui.dll` 并调用导出的 `MsgMainExec`，
    参数由 `Coding/msgui/src/main.cpp` 解析；CTest 里以 `--self-test` 离屏渲染。
 2. `qml/` —— Qt Quick Test 用例，直接 import 生产 QML（`../../../msgui/qml/...`），
    验证通用人员卡片与联系人详情面板的字段拼装、按钮门控和对外信号。
+3. `window/` —— Windows 平台的真实窗口测试（非离屏），覆盖最大化 → 最小化 →
+   任务栏恢复的窗口状态往返，以及 `JWindowController` 的空窗口、窗口替换与销毁隔离。
 
 ```powershell
-# CTest：冒烟 + QML 组件测试（均离屏）
+# CTest：冒烟 + QML 组件测试（离屏）+ 窗口状态测试（真实 Windows 平台）
 ctest --test-dir build-debug -R msgui --output-on-failure
 
 # 单独跑 QML 用例（可加 -functions 只列用例名）

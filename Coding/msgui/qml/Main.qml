@@ -132,13 +132,6 @@ ApplicationWindow {
             view.closeDatabase()
     }
 
-    function toggleMaximize() {
-        if (window.visibility === Window.Maximized)
-            window.showNormal()
-        else
-            window.showMaximized()
-    }
-
     onViewerModeChanged: window.applyModeSize(viewerMode)
 
     onClosing: function(close) {
@@ -269,7 +262,7 @@ ApplicationWindow {
             MouseArea {
                 anchors.fill: parent
                 onPressed: window.startSystemMove()
-                onDoubleClicked: window.toggleMaximize()
+                onDoubleClicked: windowController.toggleMaximize()
             }
 
             // Caption title for the decrypt page: the product logo and name sit
@@ -325,12 +318,12 @@ ApplicationWindow {
 
                 WindowButton {
                     kind: "min"
-                    onClicked: window.showMinimized()
+                    onClicked: windowController.minimize()
                 }
 
                 WindowButton {
                     kind: window.maximized ? "restore" : "max"
-                    onClicked: window.toggleMaximize()
+                    onClicked: windowController.toggleMaximize()
                 }
 
                 WindowButton {
@@ -362,6 +355,11 @@ ApplicationWindow {
 
     ViewClient {
         id: view
+    }
+
+    WindowController {
+        id: windowController
+        window: window
     }
 
     Component.onCompleted: {
