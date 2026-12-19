@@ -25,6 +25,7 @@
 #include "bridge/avatar_image_provider.h"
 #include "bridge/core_client.h"
 #include "bridge/view_client.h"
+#include "export/reportimageexporter.h"
 #include "window/window_controller.h"
 #include "junuolog/junuolog.h"
 
@@ -106,6 +107,7 @@ static int RunApplication(int argc, char **argv)
 		qmlRegisterType<JCoreClient>("WeChatMsgDump", 1, 0, "CoreClient");
 		qmlRegisterType<JViewClient>("WeChatMsgDump", 1, 0, "ViewClient");
 		qmlRegisterType<JWindowController>("WeChatMsgDump", 1, 0, "WindowController");
+		qmlRegisterType<JReportImageExporter>("WeChatMsgDump", 1, 0, "ReportImageExporter");
 		QQmlApplicationEngine engine;
 		engine.addImageProvider(QStringLiteral("wmdavatar"), new JAvatarImageProvider());
 		QString databasePath;

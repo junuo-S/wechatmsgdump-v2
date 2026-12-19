@@ -4,86 +4,6 @@
 <context>
     <name>AnalyticsPage</name>
     <message>
-        <source>Text</source>
-        <translation>文本</translation>
-    </message>
-    <message>
-        <source>Images</source>
-        <translation>图片</translation>
-    </message>
-    <message>
-        <source>Voice</source>
-        <translation>语音</translation>
-    </message>
-    <message>
-        <source>Video</source>
-        <translation>视频</translation>
-    </message>
-    <message>
-        <source>Stickers</source>
-        <translation>表情</translation>
-    </message>
-    <message>
-        <source>Files</source>
-        <translation>文件</translation>
-    </message>
-    <message>
-        <source>Links</source>
-        <translation>链接</translation>
-    </message>
-    <message>
-        <source>Mini Programs</source>
-        <translation>小程序</translation>
-    </message>
-    <message>
-        <source>Merged Forwards</source>
-        <translation>合并转发</translation>
-    </message>
-    <message>
-        <source>Quotes</source>
-        <translation>引用</translation>
-    </message>
-    <message>
-        <source>Transfers</source>
-        <translation>转账</translation>
-    </message>
-    <message>
-        <source>Red Packets</source>
-        <translation>红包</translation>
-    </message>
-    <message>
-        <source>Locations</source>
-        <translation>位置</translation>
-    </message>
-    <message>
-        <source>Contact Cards</source>
-        <translation>名片</translation>
-    </message>
-    <message>
-        <source>Group Notices</source>
-        <translation>群公告</translation>
-    </message>
-    <message>
-        <source>Channels</source>
-        <translation>视频号</translation>
-    </message>
-    <message>
-        <source>Calls</source>
-        <translation>通话</translation>
-    </message>
-    <message>
-        <source>System Notices</source>
-        <translation>系统通知</translation>
-    </message>
-    <message>
-        <source>Pats</source>
-        <translation>拍一拍</translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation>其他</translation>
-    </message>
-    <message>
         <source>All conversations</source>
         <translation>全部会话</translation>
     </message>
@@ -114,6 +34,42 @@
     <message>
         <source>All time</source>
         <translation>全部时间</translation>
+    </message>
+    <message>
+        <source>No image available</source>
+        <translation>暂无图片</translation>
+    </message>
+    <message>
+        <source>Failed to generate image</source>
+        <translation>生成图片失败</translation>
+    </message>
+    <message>
+        <source>Image is too large</source>
+        <translation>图片过大</translation>
+    </message>
+    <message>
+        <source>Clipboard is unavailable</source>
+        <translation>剪贴板不可用</translation>
+    </message>
+    <message>
+        <source>Invalid save location</source>
+        <translation>保存位置无效</translation>
+    </message>
+    <message>
+        <source>Only PNG images are supported</source>
+        <translation>仅支持 PNG 图片</translation>
+    </message>
+    <message>
+        <source>Failed to save image</source>
+        <translation>保存图片失败</translation>
+    </message>
+    <message>
+        <source>Image copied to clipboard</source>
+        <translation>图片已复制到剪贴板</translation>
+    </message>
+    <message>
+        <source>Image saved</source>
+        <translation>图片已保存</translation>
     </message>
     <message>
         <source>Enter both dates as yyyy-MM-dd.</source>
@@ -164,16 +120,8 @@
         <translation>从</translation>
     </message>
     <message>
-        <source>to</source>
-        <translation>至</translation>
-    </message>
-    <message>
         <source>Apply</source>
         <translation>应用</translation>
-    </message>
-    <message>
-        <source>Done</source>
-        <translation>完成</translation>
     </message>
     <message>
         <source>Choose dates</source>
@@ -263,9 +211,92 @@
         <source>Scanning messages…</source>
         <translation>正在扫描消息…</translation>
     </message>
+</context>
+<context>
+    <name>AnalyticsReportContent</name>
+    <message>
+        <source>Text</source>
+        <translation>文本</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>图片</translation>
+    </message>
+    <message>
+        <source>Voice</source>
+        <translation>语音</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>Stickers</source>
+        <translation>表情</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>链接</translation>
+    </message>
+    <message>
+        <source>Mini Programs</source>
+        <translation>小程序</translation>
+    </message>
+    <message>
+        <source>Merged Forwards</source>
+        <translation>合并转发</translation>
+    </message>
+    <message>
+        <source>Quotes</source>
+        <translation>引用</translation>
+    </message>
+    <message>
+        <source>Transfers</source>
+        <translation>转账</translation>
+    </message>
+    <message>
+        <source>Red Packets</source>
+        <translation>红包</translation>
+    </message>
+    <message>
+        <source>Locations</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Contact Cards</source>
+        <translation>名片</translation>
+    </message>
+    <message>
+        <source>Group Notices</source>
+        <translation>群公告</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>视频号</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>通话</translation>
+    </message>
+    <message>
+        <source>System Notices</source>
+        <translation>系统通知</translation>
+    </message>
+    <message>
+        <source>Pats</source>
+        <translation>拍一拍</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>其他</translation>
+    </message>
     <message>
         <source>Messages</source>
-        <translation>消息数</translation>
+        <translation>消息</translation>
     </message>
     <message>
         <source>Active days</source>
@@ -273,7 +304,7 @@
     </message>
     <message>
         <source>Conversations</source>
-        <translation>会话数</translation>
+        <translation>会话</translation>
     </message>
     <message>
         <source>Sent</source>
@@ -298,6 +329,10 @@
     <message>
         <source>peak %1 / day</source>
         <translation>峰值 %1 / 天</translation>
+    </message>
+    <message>
+        <source>%1 messages</source>
+        <translation>%1 条</translation>
     </message>
     <message>
         <source> · %1 days</source>
@@ -338,6 +373,40 @@
     <message>
         <source>Busiest conversations</source>
         <translation>最忙会话</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyticsShareCard</name>
+    <message>
+        <source>Chat Analytics</source>
+        <translation>聊天统计</translation>
+    </message>
+    <message>
+        <source>Generated %1</source>
+        <translation>生成于 %1</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyticsShareDialog</name>
+    <message>
+        <source>Share analytics image</source>
+        <translation>分享统计长图</translation>
+    </message>
+    <message>
+        <source>Generating preview...</source>
+        <translation>正在生成预览...</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>复制图片</translation>
+    </message>
+    <message>
+        <source>Save image</source>
+        <translation>保存图片</translation>
+    </message>
+    <message>
+        <source>PNG images (*.png)</source>
+        <translation>PNG 图片 (*.png)</translation>
     </message>
 </context>
 <context>
@@ -523,6 +592,17 @@
     <message>
         <source>Members (%1)</source>
         <translation>群成员（%1）</translation>
+    </message>
+</context>
+<context>
+    <name>ImageViewer</name>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>适合宽度</translation>
     </message>
 </context>
 <context>

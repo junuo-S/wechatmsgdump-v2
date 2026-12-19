@@ -9,6 +9,15 @@ junuo_sources(
     src/bridge/core_client.h
     src/bridge/view_client.cpp
     src/bridge/view_client.h
+    src/export/imageclipboard.cpp
+    src/export/imageclipboard.h
+    src/export/imageexport.cpp
+    src/export/imageexport.h
+    src/export/imageexporterror.h
+    src/export/imagefilewriter.cpp
+    src/export/imagefilewriter.h
+    src/export/reportimageexporter.cpp
+    src/export/reportimageexporter.h
     src/main.cpp
     src/window/window_controller.cpp
     src/window/window_controller.h

@@ -19,6 +19,12 @@
         <file>components/PersonCard.qml</file>
         <file>components/ContactProfile.qml</file>
         <file>components/PersonInfoFields.qml</file>
+        <file>components/AnalyticsReportContent.qml</file>
+        <file>components/AnalyticsShareCard.qml</file>
+        <file>components/AnalyticsShareDialog.qml</file>
+        <file>components/ImageViewer.qml</file>
+        <file>js/analyticsformat.js</file>
+        <file>js/imageviewermath.js</file>
     </qresource>
     <qresource prefix="/icons">
         <file>wechat.png</file>
@@ -36,5 +42,8 @@
         <file alias="ic_folder.svg">icons/ic_folder.svg</file>
         <file alias="ic_close.svg">icons/ic_close.svg</file>
         <file alias="ic_logo.svg">icons/ic_logo.svg</file>
+        <file alias="ic_share.svg">icons/ic_share.svg</file>
+        <file alias="ic_maximize.svg">icons/ic_maximize.svg</file>
+        <file alias="ic_restore.svg">icons/ic_restore.svg</file>
     </qresource>
 </RCC>

@@ -19,6 +19,42 @@ add_test(NAME msgui_qml_tests
          COMMAND msgui_qml_tests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml)
 junuo_test_environment(msgui_qml_tests OFFSCREEN)
 
+junuo_package(msgui_image_tests CONSOLE)
+junuo_sources(
+    image/imageexport_test.cpp
+    ../../msgui/src/export/imageclipboard.cpp
+    ../../msgui/src/export/imageclipboard.h
+    ../../msgui/src/export/imageexport.cpp
+    ../../msgui/src/export/imageexport.h
+    ../../msgui/src/export/imageexporterror.h
+    ../../msgui/src/export/imagefilewriter.cpp
+    ../../msgui/src/export/imagefilewriter.h
+)
+junuo_include_directories(../../msgui/src)
+junuo_use_packages(Qt6Core Qt6Gui Qt6Test)
+junuo_target_warnings()
+add_test(NAME msgui_image_tests COMMAND msgui_image_tests)
+junuo_test_environment(msgui_image_tests OFFSCREEN)
+
+junuo_package(msgui_report_image_tests CONSOLE)
+junuo_sources(
+    image/reportimageexporter_test.cpp
+    ../../msgui/src/export/imageclipboard.cpp
+    ../../msgui/src/export/imageclipboard.h
+    ../../msgui/src/export/imageexport.cpp
+    ../../msgui/src/export/imageexport.h
+    ../../msgui/src/export/imageexporterror.h
+    ../../msgui/src/export/imagefilewriter.cpp
+    ../../msgui/src/export/imagefilewriter.h
+    ../../msgui/src/export/reportimageexporter.cpp
+    ../../msgui/src/export/reportimageexporter.h
+)
+junuo_include_directories(../../msgui/src)
+junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6Test)
+junuo_target_warnings()
+add_test(NAME msgui_report_image_tests COMMAND msgui_report_image_tests)
+junuo_test_environment(msgui_report_image_tests OFFSCREEN)
+
 # Real window-manager coverage for the window-state round trip (maximize ->
 # minimize -> taskbar restore). It runs on the Windows platform plugin instead
 # of offscreen, since the regression lives in the native window state.

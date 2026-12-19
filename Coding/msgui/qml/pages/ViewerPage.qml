@@ -11,6 +11,7 @@ import "../theme"
 Item {
     id: page
     property var view
+    property var imageExporter: null
     // Outer window corner radius; 0 while maximized. Rectangle clip is square,
     // so each surface that paints a window corner rounds that corner itself;
     // same-colour edge strips keep the interior seams square.
@@ -787,6 +788,7 @@ Item {
             Layout.fillWidth: true
             visible: page.mode === "analytics"
             view: page.view
+            imageExporter: page.imageExporter
             shellRadius: page.shellRadius
             onConversationRequested: function(talker) {
                 if (page.view === null)

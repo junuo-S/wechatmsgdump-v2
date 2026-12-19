@@ -101,7 +101,7 @@ def main():
             expected = placeholders(source)
             for text in texts:
                 if placeholders(text) != expected:
-                    fail(problems, "placeholder mismatch ({%s} vs {%s}): {}".format(
+                    fail(problems, "placeholder mismatch ({} vs {}): {}".format(
                         " ".join(expected), " ".join(placeholders(text)), location))
 
     if root.findall("context") and not contexts:

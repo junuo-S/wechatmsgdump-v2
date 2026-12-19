@@ -37,10 +37,80 @@ TestCase {
         }
     }
 
+    QtObject {
+        id: exporterStub
+        property bool busy: false
+        property bool hasImage: false
+        property url imageUrl: ""
+        property string errorKey: "none"
+        property int captureCount: 0
+        property int copyCount: 0
+        property string savedUrl: ""
+        property bool captureSucceeds: true
+        property bool copySucceeds: true
+        property bool saveSucceeds: true
+        property string sampleImageUrl: "qrc:/icons/wechat.png"
+        signal captureFinished(bool success)
+
+        function capture(item, targetSize) {
+            captureCount += 1
+            busy = true
+            if (captureSucceeds) {
+                hasImage = true
+                imageUrl = sampleImageUrl
+                errorKey = "none"
+            } else {
+                hasImage = false
+                errorKey = "captureFailed"
+            }
+            busy = false
+            captureFinished(captureSucceeds)
+            return captureSucceeds
+        }
+
+        function copyToClipboard() {
+            copyCount += 1
+            if (!copySucceeds) {
+                errorKey = "clipboardUnavailable"
+                return false
+            }
+            errorKey = "none"
+            return true
+        }
+
+        function saveToFile(fileUrl) {
+            savedUrl = String(fileUrl)
+            if (!saveSucceeds) {
+                errorKey = "writeFailed"
+                return false
+            }
+            errorKey = "none"
+            return true
+        }
+
+        function clear() {
+            busy = false
+            hasImage = false
+            imageUrl = ""
+            errorKey = "none"
+        }
+
+        function reset() {
+            captureCount = 0
+            copyCount = 0
+            savedUrl = ""
+            captureSucceeds = true
+            copySucceeds = true
+            saveSucceeds = true
+            clear()
+        }
+    }
+
     AnalyticsPage {
         id: page
         anchors.fill: parent
         view: stub
+        imageExporter: exporterStub
     }
 
     function reportWithDays() {
@@ -77,8 +147,11 @@ TestCase {
     function byName(parentItem, name) {
         if (parentItem === null || parentItem === undefined)
             return null
-        for (var i = 0; i < parentItem.children.length; ++i) {
-            var child = parentItem.children[i]
+        var entries = parentItem.children ? parentItem.children : []
+        if (parentItem.resources)
+            entries = entries.concat(parentItem.resources)
+        for (var i = 0; i < entries.length; ++i) {
+            var child = entries[i]
             if (child.objectName === name)
                 return child
             var found = byName(child, name)
@@ -117,8 +190,13 @@ TestCase {
         page.pickTarget = "from"
         page.pickYear = 2024
         page.pickMonth = 1
-        page.dailyHoverIndex = -1
-        page.hourHoverIndex = -1
+        exporterStub.reset()
+        page.shareMessage = ""
+        page.shareMessageIsError = false
+        var shareDialog = byName(page, "shareDialog")
+        if (shareDialog !== null)
+            shareDialog.close()
+        page.shareDialogOpen = false
     }
 
     function test_formatCount() {
@@ -138,10 +216,12 @@ TestCase {
     }
 
     function test_axisDayLabel() {
-        compare(page.axisDayLabel("2024-01-05", false), "01-05")
-        compare(page.axisDayLabel("2024-01-05", true), "2024-01")
-        compare(page.axisDayLabel(20240105, false), "01-05")
-        compare(page.axisDayLabel(0, true), "")
+        var content = byName(page, "analyticsReportContent")
+        verify(content !== null)
+        compare(content.axisDayLabel("2024-01-05", false), "01-05")
+        compare(content.axisDayLabel("2024-01-05", true), "2024-01")
+        compare(content.axisDayLabel(20240105, false), "01-05")
+        compare(content.axisDayLabel(0, true), "")
     }
 
     function test_parseDay() {
@@ -170,9 +250,11 @@ TestCase {
     }
 
     function test_maxValue() {
-        compare(page.maxValue([]), 1)
-        compare(page.maxValue([3, 9, 2]), 9)
-        compare(page.maxValue(null), 1)
+        var content = byName(page, "analyticsReportContent")
+        verify(content !== null)
+        compare(content.maxValue([]), 1)
+        compare(content.maxValue([3, 9, 2]), 9)
+        compare(content.maxValue(null), 1)
     }
 
     function test_bucketDays() {
@@ -203,18 +285,22 @@ TestCase {
     }
 
     function test_seriesIndexAt() {
-        compare(page.seriesIndexAt(0, 100, 4), 0)
-        compare(page.seriesIndexAt(99, 100, 4), 3)
-        compare(page.seriesIndexAt(50, 100, 1), 0)
-        compare(page.seriesIndexAt(-20, 100, 4), 0)
-        compare(page.seriesIndexAt(400, 100, 4), 3)
+        var content = byName(page, "analyticsReportContent")
+        verify(content !== null)
+        compare(content.seriesIndexAt(0, 100, 4), 0)
+        compare(content.seriesIndexAt(99, 100, 4), 3)
+        compare(content.seriesIndexAt(50, 100, 1), 0)
+        compare(content.seriesIndexAt(-20, 100, 4), 0)
+        compare(content.seriesIndexAt(400, 100, 4), 3)
     }
 
     function test_typeName() {
-        compare(page.typeName(1), "Text")
-        compare(page.typeName(2), "Images")
-        compare(page.typeName(18), "System Notices")
-        compare(page.typeName(200), "Other")
+        var content = byName(page, "analyticsReportContent")
+        verify(content !== null)
+        compare(content.typeName(1), "Text")
+        compare(content.typeName(2), "Images")
+        compare(content.typeName(18), "System Notices")
+        compare(content.typeName(200), "Other")
     }
 
     function test_pickerItems() {
@@ -613,14 +699,16 @@ TestCase {
         compare(page.emptyStateVisible, false)
     }
     function test_hoverStateDefaultsAndReset() {
-        compare(page.dailyHoverIndex, -1)
-        compare(page.hourHoverIndex, -1)
-        page.dailyHoverIndex = 2
-        page.hourHoverIndex = 9
-        compare(page.dailyHoverIndex, 2)
-        compare(page.hourHoverIndex, 9)
-        page.dailyHoverIndex = -1
-        page.hourHoverIndex = -1
+        var content = byName(page, "analyticsReportContent")
+        verify(content !== null)
+        compare(content.dailyHoverIndex, -1)
+        compare(content.hourHoverIndex, -1)
+        content.dailyHoverIndex = 2
+        content.hourHoverIndex = 9
+        compare(content.dailyHoverIndex, 2)
+        compare(content.hourHoverIndex, 9)
+        content.dailyHoverIndex = -1
+        content.hourHoverIndex = -1
     }
 
     function test_reportDrivesCards() {
@@ -762,5 +850,117 @@ TestCase {
         page.visible = true
         wait(0)
         compare(stub.requests.length, 0)
+    }
+
+    function test_shareButtonRequiresReportData() {
+        var button = byName(page, "shareButton")
+        verify(button !== null)
+        compare(button.enabled, false)
+        page.openSharePreview()
+        compare(page.shareDialogOpen, false)
+        compare(exporterStub.captureCount, 0)
+
+        stub.analyticsReport = reportWithDays()
+        wait(0)
+        compare(button.enabled, true)
+    }
+
+    function test_sharePreviewCapturesAndSupportsViewerActions() {
+        stub.analyticsReport = reportWithDays()
+        page.scope = 2
+        page.rangeDays = 30
+        wait(0)
+        var button = byName(page, "shareButton")
+        verify(button !== null)
+        mouseClick(button)
+        tryCompare(exporterStub, "captureCount", 1)
+        wait(0)
+
+        compare(page.shareDialogOpen, true)
+        compare(exporterStub.captureCount, 1)
+        var dialog = byName(page, "shareDialog")
+        verify(dialog !== null)
+        compare(dialog.opened, true)
+        compare(dialog.maximized, false)
+        var dialogContent = dialog.contentItem
+        verify(dialogContent !== null)
+        var viewer = byName(dialogContent, "imageViewer")
+        verify(viewer !== null)
+        tryCompare(viewer, "imageReady", true)
+        wait(0)
+        compare(page.shareHasImage, true)
+
+        viewer.resetView()
+        wait(0)
+        var initialScale = viewer.scale
+        verify(initialScale > 0)
+        viewer.zoomIn()
+        wait(0)
+        verify(viewer.scale > initialScale)
+        viewer.zoomOut()
+        wait(0)
+        verify(Math.abs(viewer.scale - initialScale) < 0.001)
+        viewer.zoomOut()
+        wait(0)
+        verify(viewer.scale < initialScale)
+        viewer.resetView()
+        wait(0)
+        compare(viewer.scale, initialScale)
+
+        var maximizeButton = byName(dialogContent, "viewerMaximizeButton")
+        verify(maximizeButton !== null)
+        mouseClick(maximizeButton)
+        wait(0)
+        compare(dialog.maximized, true)
+        mouseClick(maximizeButton)
+        wait(0)
+        compare(dialog.maximized, false)
+
+        var copyButton = byName(dialogContent, "shareCopyButton")
+        verify(copyButton !== null)
+        compare(copyButton.enabled, true)
+        mouseClick(copyButton)
+        wait(0)
+        compare(exporterStub.copyCount, 1)
+        verify(page.shareMessage.length > 0)
+        compare(page.shareMessageIsError, false)
+
+        page.saveShareImage("file:///tmp/analytics.png")
+        verify(exporterStub.savedUrl.length > 0)
+        compare(page.shareMessageIsError, false)
+
+        dialog.close()
+        wait(0)
+        compare(page.shareDialogOpen, false)
+        compare(exporterStub.hasImage, false)
+    }
+
+    function test_shareCaptureAndOutputFailuresAreReported() {
+        stub.analyticsReport = reportWithDays()
+        wait(0)
+        exporterStub.captureSucceeds = false
+        page.openSharePreview()
+        tryCompare(exporterStub, "captureCount", 1)
+        wait(0)
+        compare(page.shareDialogOpen, true)
+        compare(page.shareHasImage, false)
+        verify(page.shareErrorText.length > 0)
+        var dialog = byName(page, "shareDialog")
+        verify(dialog !== null)
+        var copyButton = byName(dialog.contentItem, "shareCopyButton")
+        verify(copyButton !== null)
+        compare(copyButton.enabled, false)
+
+        exporterStub.captureSucceeds = true
+        page.openSharePreview()
+        tryCompare(exporterStub, "captureCount", 2)
+        wait(0)
+        exporterStub.copySucceeds = false
+        page.copyShareImage()
+        compare(page.shareMessageIsError, true)
+        verify(page.shareMessage.length > 0)
+        exporterStub.saveSucceeds = false
+        page.saveShareImage("file:///tmp/analytics.png")
+        compare(page.shareMessageIsError, true)
     }
 }

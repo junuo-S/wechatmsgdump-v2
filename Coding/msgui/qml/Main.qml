@@ -234,6 +234,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 visible: window.viewerMode
                 view: view
+                imageExporter: reportImageExporter
                 shellRadius: window.maximized ? 0 : Theme.radiusWindow
                 onBack: window.leaveViewer()
             }
@@ -355,6 +356,10 @@ ApplicationWindow {
 
     ViewClient {
         id: view
+    }
+
+    ReportImageExporter {
+        id: reportImageExporter
     }
 
     WindowController {
