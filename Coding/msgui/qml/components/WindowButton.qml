@@ -7,6 +7,7 @@ Rectangle {
     id: windowButton
     property string kind: "close"
     property bool danger: false
+    property string accessibleName: kind === "min" ? qsTr("Minimize") : kind === "max" ? qsTr("Maximize") : kind === "restore" ? qsTr("Restore") : qsTr("Close")
     signal clicked()
     width: 40
     height: 32
@@ -81,8 +82,10 @@ Rectangle {
         }
     }
 
-    MouseArea {
+    ClickArea {
         id: area
+        accessibleName: windowButton.accessibleName
+        focusRingColor: windowButton.danger ? Theme.textOnAccent : Theme.accent
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor

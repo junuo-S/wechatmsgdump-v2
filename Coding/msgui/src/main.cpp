@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QSaveFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -255,13 +256,18 @@ static int RunApplication(int argc, char **argv)
 			std::fflush(stdout);
 			if (!analyticsJsonPath.isEmpty())
 			{
-				QFile file(analyticsJsonPath);
-				if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				QSaveFile file(analyticsJsonPath);
+				if (!file.open(QIODevice::WriteOnly))
 				{
 					JUNUOLOG_WARN_M("msgui", "failed to write the analytics report to '{}'", analyticsJsonPath.toStdString());
 					return 11;
 				}
-				file.write(json);
+				if (file.write(json) != json.size() || !file.commit())
+				{
+					file.cancelWriting();
+					JUNUOLOG_WARN_M("msgui", "failed to commit the analytics report to '{}'", analyticsJsonPath.toStdString());
+					return 11;
+				}
 			}
 			return 0;
 		}

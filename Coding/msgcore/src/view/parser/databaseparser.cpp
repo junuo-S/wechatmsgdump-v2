@@ -38,7 +38,12 @@ void JDatabaseParser::resetCancel()
 
 bool JDatabaseParser::isCancelled() const
 {
-	return m_cancelled.load();
+	return m_cancelled.load() || m_shutdown.load();
+}
+
+void JDatabaseParser::shutdown()
+{
+	m_shutdown.store(true);
 }
 
 bool JDatabaseParser::buildAnalytics(const JViewAnalyticsRequest &request, const QList<JViewConversation> &conversations,

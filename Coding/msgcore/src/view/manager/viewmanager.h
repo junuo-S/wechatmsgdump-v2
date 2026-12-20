@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -36,11 +37,14 @@ public:
 	bool loadAvatar(const QString &userName, QByteArray *imageBytes, QString *errorMessage) override;
 	QString getSelfUserName() override;
 	void cancel() override;
+	void shutdown() override;
 
 private:
 	JDatabaseParser *parser() const;
+	bool conversationsCached(JDatabaseParser *databaseParser, QList<JViewConversation> *items, QString *errorMessage);
 
 	std::mutex m_mutex;
+	std::atomic<bool> m_shutdownRequested{false};
 	std::unique_ptr<JViewDataset> m_dataset;
 	QList<JViewConversation> m_conversations;
 	bool m_conversationsLoaded = false;

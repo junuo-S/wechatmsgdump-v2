@@ -14,7 +14,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 	if (reason == DLL_PROCESS_ATTACH)
 	{
 		DisableThreadLibraryCalls(module);
-		const HANDLE thread = CreateThread(nullptr, 0, ServiceThread, module, 0, nullptr);
+		const HANDLE thread = CreateThread(nullptr, 0, ServiceThread, static_cast<LPVOID>(module), 0, nullptr);
 		if (thread != nullptr)
 			CloseHandle(thread);
 	}

@@ -84,11 +84,12 @@ Item {
         }
     }
 
-    MouseArea {
+    ClickArea {
         anchors.fill: parent
         enabled: root.clickable
         hoverEnabled: root.clickable
         cursorShape: Qt.PointingHandCursor
+        accessibleName: root.displayName.length > 0 ? root.displayName : root.userName
         onClicked: root.clicked()
     }
 }

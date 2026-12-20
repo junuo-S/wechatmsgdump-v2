@@ -5,11 +5,9 @@
 #include "aeshook.h"
 
 static constexpr std::chrono::milliseconds gs_captureTimeout{180000};
-static constexpr std::chrono::milliseconds gs_drainTimeout{2000};
 static constexpr DWORD gs_pipeRetryMs = 500;
 static constexpr DWORD gs_unloadGraceMs = 500;
 static constexpr DWORD gs_restoreRetryMs = 100;
-static constexpr int gs_restoreAttempts = 3;
 static constexpr DWORD gs_connectDeadlineMs = 30000;
 
 static std::wstring Utf8ToWide(const std::string &text)
@@ -35,27 +33,37 @@ JHookService::~JHookService()
 {
 	stopWatchdog();
 	stopCapture();
-	detachJournal(!m_restorePending.load(std::memory_order_acquire));
 }
 
 void JHookService::run()
 {
 	const std::wstring pipeName = hookipc::PipeName(GetCurrentProcessId());
 	const ULONGLONG deadline = GetTickCount64() + gs_connectDeadlineMs;
+	bool connected = false;
 	for (;;)
 	{
 		HANDLE pipe = CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
 		if (pipe != INVALID_HANDLE_VALUE)
 		{
+			connected = true;
 			serve(pipe);
 			CloseHandle(pipe);
+			if (stopCapture())
+				break;
+			Sleep(gs_restoreRetryMs);
+			continue;
+		}
+		if (connected)
+		{
+			if (stopCapture())
+				break;
+		}
+		else if (GetTickCount64() >= deadline)
+		{
 			break;
 		}
-		if (GetTickCount64() >= deadline)
-			unload();
 		Sleep(gs_pipeRetryMs);
 	}
-	stopCapture();
 	unload();
 }
 
@@ -99,6 +107,7 @@ void JHookService::serve(HANDLE pipe)
 bool JHookService::startCapture(const hookipc::StartRequest &request, std::string &error)
 {
 	std::lock_guard<std::mutex> lock(m_captureMutex);
+	++m_captureGeneration;
 	disarmWatchdog();
 	if (m_capturing)
 		stopCaptureLocked();
@@ -110,6 +119,8 @@ bool JHookService::startCapture(const hookipc::StartRequest &request, std::strin
 			return false;
 		}
 		m_restorePending.store(false, std::memory_order_release);
+		wipeJournal();
+		detachJournal();
 	}
 	const std::wstring journalName = Utf8ToWide(request.journalName);
 	const std::wstring eventName = Utf8ToWide(request.eventName);
@@ -127,31 +138,41 @@ bool JHookService::startCapture(const hookipc::StartRequest &request, std::strin
 	}
 	m_hook.setCapturing(true);
 	m_capturing = true;
-	armWatchdog(gs_captureTimeout);
+	armWatchdog(gs_captureTimeout, m_captureGeneration);
 	return true;
 }
 
 bool JHookService::stopCapture()
 {
 	std::lock_guard<std::mutex> lock(m_captureMutex);
+	++m_captureGeneration;
 	disarmWatchdog();
 	return stopCaptureLocked();
 }
 
 bool JHookService::stopCaptureLocked()
 {
+	if (!m_capturing && !m_restorePending.load(std::memory_order_acquire))
+		return true;
 	m_hook.setCapturing(false);
-	const bool idle = m_hook.waitForIdle(gs_drainTimeout);
 	const bool restored = m_hook.restore();
-	m_restorePending.store(!restored, std::memory_order_release);
-	if (!m_capturing)
-		return restored;
-	const bool quiet = idle || restored;
-	if (quiet)
-		wipeJournal();
-	detachJournal(quiet);
 	m_capturing = false;
-	return restored;
+	m_restorePending.store(!restored, std::memory_order_release);
+	if (!restored)
+		return false;
+	wipeJournal();
+	detachJournal();
+	return true;
+}
+
+bool JHookService::stopCaptureIfGeneration(std::uint64_t generation)
+{
+	std::lock_guard<std::mutex> lock(m_captureMutex);
+	if (!m_capturing || m_captureGeneration != generation)
+		return false;
+	++m_captureGeneration;
+	disarmWatchdog();
+	return stopCaptureLocked();
 }
 
 void __cdecl JHookService::appendKey(void *context, const std::uint8_t *key)
@@ -167,7 +188,11 @@ void __cdecl JHookService::appendKey(void *context, const std::uint8_t *key)
 
 bool JHookService::attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error)
 {
-	detachJournal();
+	if (m_journal.load(std::memory_order_acquire) != nullptr || m_event.load(std::memory_order_acquire) != nullptr)
+	{
+		error = "a key journal is still attached";
+		return false;
+	}
 	HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE | FILE_MAP_READ, FALSE, journalName.c_str());
 	if (mapping == nullptr)
 	{
@@ -205,25 +230,28 @@ void JHookService::wipeJournal()
 	hookipc::KeyJournal *journal = m_journal.load(std::memory_order_acquire);
 	if (journal != nullptr)
 	{
+		const LONG64 dropped = hookipc::JournalDropped(journal);
 		SecureZeroMemory(journal, sizeof(hookipc::KeyJournal));
 		hookipc::JournalInitialize(journal);
+		InterlockedExchange64(&journal->dropped, dropped);
 	}
 }
 
-void JHookService::detachJournal(bool releaseMappings)
+void JHookService::detachJournal()
 {
 	hookipc::KeyJournal *journal = m_journal.exchange(nullptr, std::memory_order_acq_rel);
-	if (journal != nullptr && releaseMappings)
+	if (journal != nullptr)
 		UnmapViewOfFile(journal);
 	HANDLE event = m_event.exchange(nullptr, std::memory_order_acq_rel);
-	if (event != nullptr && releaseMappings)
+	if (event != nullptr)
 		CloseHandle(event);
 }
 
-void JHookService::armWatchdog(std::chrono::milliseconds timeout)
+void JHookService::armWatchdog(std::chrono::milliseconds timeout, std::uint64_t generation)
 {
 	std::lock_guard<std::mutex> lock(m_watchdogMutex);
 	m_watchdogArmed = true;
+	m_watchdogGeneration = generation;
 	m_watchdogDeadline = std::chrono::steady_clock::now() + timeout;
 	m_watchdogCondition.notify_all();
 }
@@ -274,9 +302,10 @@ void JHookService::watchdogLoop()
 		const std::chrono::steady_clock::time_point deadline = m_watchdogDeadline;
 		if (m_watchdogCondition.wait_until(lock, deadline, [this, deadline]() { return m_watchdogQuit || !m_watchdogArmed || m_watchdogDeadline != deadline; }))
 			continue;
+		const std::uint64_t generation = m_watchdogGeneration;
 		m_watchdogArmed = false;
 		lock.unlock();
-		stopCapture();
+		stopCaptureIfGeneration(generation);
 		lock.lock();
 	}
 }
@@ -284,14 +313,6 @@ void JHookService::watchdogLoop()
 void JHookService::unload()
 {
 	stopWatchdog();
-	for (int attempt = 0; attempt < gs_restoreAttempts && m_restorePending.load(std::memory_order_acquire); ++attempt)
-	{
-		m_restorePending.store(!m_hook.restore(), std::memory_order_release);
-		if (m_restorePending.load(std::memory_order_acquire))
-			Sleep(gs_restoreRetryMs);
-	}
-	if (m_restorePending.load(std::memory_order_acquire))
-		return;
 	detachJournal();
 	Sleep(gs_unloadGraceMs);
 	FreeLibraryAndExitThread(m_module, 0);

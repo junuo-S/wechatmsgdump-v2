@@ -140,7 +140,7 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	result.fromTime = request.fromTime;
 	result.toTime = request.toTime;
 	result.sentAvailable = schema.sentAvailable;
-	result.keywordsAvailable = request.includeKeywords;
+	result.keywordsAvailable = request.includeKeywords && !schema.textColumn.isEmpty();
 	QList<JAnalyticsTarget> targets;
 	QSet<QString> seenTargets;
 	for (const QPair<QString, QString> &item : wanted)
@@ -175,14 +175,13 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	bool allSelfKnown = true;
 	for (const JAnalyticsTarget &target : targets)
 	{
-		if (selfExpressions.contains(target.table))
+		const QString key = target.table + QLatin1Char('\x1f') + target.talker;
+		if (selfExpressions.contains(key))
 			continue;
-		const QSet<std::int64_t> selfIds =
-			schema.selfIdsFor(databaseParser.connection(), target.table, target.talker, selfUserName);
-		selfExpressions.insert(target.table, schema.selfExpression(selfIds));
-
-		const bool selfKnown = schema.version != WeChatVersion::V4Version || !selfIds.isEmpty() ||
-			(!selfUserName.isEmpty() && JAnalyticsSchema::senderMapAvailable(databaseParser.connection(), target.table));
+		bool selfKnown = false;
+		const QString selfExpression = schema.selfExpressionFor(databaseParser.connection(), target.table, target.talker,
+			selfUserName, &selfKnown);
+		selfExpressions.insert(key, selfExpression);
 		if (!selfKnown)
 			allSelfKnown = false;
 	}
@@ -206,8 +205,9 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 		}
 		++result.scannedTables;
 		const QString whereClause = BuildWhereClause(schema, request, target.filterByTalker);
+		bool targetFailed = false;
 
-		const QString selfExpression = selfExpressions.value(target.table, QStringLiteral("0"));
+		const QString selfExpression = selfExpressions.value(target.table + QLatin1Char('\x1f') + target.talker, QStringLiteral("0"));
 		const QString tableName = QuoteIdentifier(target.table);
 		QString queryError;
 
@@ -223,7 +223,8 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 				*errorOut = queryError;
 				return false;
 			}
-			++result.skippedTables;
+			++result.failedTables;
+			result.partial = true;
 			continue;
 		}
 		if (failIfCancelled())
@@ -255,6 +256,7 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 		else
 		{
 			JUNUOLOG_WARN("analytics hour query failed on {}: {}", target.table.toStdString(), queryError.toStdString());
+			targetFailed = true;
 		}
 		if (failIfCancelled())
 			return false;
@@ -276,6 +278,7 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 		else
 		{
 			JUNUOLOG_WARN("analytics type query failed on {}: {}", target.table.toStdString(), queryError.toStdString());
+			targetFailed = true;
 		}
 		if (failIfCancelled())
 			return false;
@@ -291,6 +294,7 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 			{
 				JUNUOLOG_WARN("analytics keyword query failed on {}: {}", target.table.toStdString(), queryError.toStdString());
 				result.keywordsAvailable = false;
+				targetFailed = true;
 			}
 			else
 			{
@@ -334,6 +338,11 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 				}
 			}
 		}
+		if (targetFailed)
+		{
+			++result.failedTables;
+			result.partial = true;
+		}
 	}
 	const std::uint32_t scannedTables = result.scannedTables;
 	const std::uint32_t skippedTables = result.skippedTables;
@@ -341,6 +350,8 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	const bool sentAvailable = result.sentAvailable;
 	const bool keywordsAvailable = result.keywordsAvailable;
 	const bool keywordsTruncated = result.keywordsTruncated;
+	const bool partial = result.partial;
+	const std::uint32_t failedTables = result.failedTables;
 	collector.finish(&result);
 	result.scannedTables = scannedTables;
 	result.skippedTables = skippedTables;
@@ -348,6 +359,8 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	result.sentAvailable = sentAvailable;
 	result.keywordsAvailable = keywordsAvailable;
 	result.keywordsTruncated = result.keywordsTruncated || keywordsTruncated;
+	result.partial = partial;
+	result.failedTables = failedTables;
 	*report = result;
 	return true;
 }

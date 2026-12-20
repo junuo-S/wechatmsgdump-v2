@@ -141,7 +141,8 @@ void AbstractWeChatDBDecryptor::setCallbacks(DatabaseProgressCallback progress, 
 	m_finished = std::move(finished);
 }
 
-bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider, DatabaseCancelledCallback cancelled)
+bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider,
+                                      DatabaseCancelledCallback cancelled)
 {
 	JUNUOLOG_INFO("scanning '{}' for databases, output '{}'", dataRoot.toStdString(), outputRoot.toStdString());
 	QSharedPointer<Context> context = QSharedPointer<Context>::create();

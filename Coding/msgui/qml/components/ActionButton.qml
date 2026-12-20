@@ -36,8 +36,10 @@ Item {
         color: !control.enabled ? Theme.disabledText : (control.primary ? Theme.textOnAccent : Theme.textRegular)
     }
 
-    MouseArea {
+    ClickArea {
         id: area
+        accessibleName: control.label
+        focusRingColor: control.primary ? Theme.textOnAccent : Theme.accent
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor

@@ -45,6 +45,8 @@ struct JAnalyticsSchema
 	static bool senderMapAvailable(const JSqliteConnection &connection, const QString &table);
 
 	QString selfExpression(const QSet<std::int64_t> &selfIds) const;
+	QString selfExpressionFor(const JSqliteConnection &connection, const QString &table, const QString &talker,
+		const QString &selfUserName, bool *selfKnown) const;
 
 	QString textExpression() const;
 };

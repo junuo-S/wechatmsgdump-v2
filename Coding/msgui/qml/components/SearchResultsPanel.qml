@@ -33,6 +33,8 @@ Rectangle {
             }
 
             IconButton {
+                objectName: "searchResultsCloseButton"
+                accessibleName: qsTr("Close search results")
                 boxSize: 28
                 iconSize: 16
                 source: "qrc:/icons/ic_close.svg"
@@ -88,6 +90,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         text: modelData.conversationName + " · " + modelData.fullTime
+                        textFormat: Text.PlainText
                         color: Theme.textSecondary
                         font.pixelSize: 10
                         elide: Text.ElideRight
@@ -96,17 +99,20 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         text: modelData.preview
+                        textFormat: Text.PlainText
                         color: Theme.textRegular
                         font.pixelSize: 12
                         elide: Text.ElideRight
                     }
                 }
 
-                MouseArea {
+                ClickArea {
                     id: resultArea
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    accessibleName: qsTr("%1, %2, %3").arg(modelData.conversationName).arg(modelData.fullTime).arg(modelData.preview)
+                    accessibleDescription: qsTr("Open this message")
                     onClicked: panel.resultActivated(modelData.talker, modelData.createTime, modelData.localId)
                 }
             }

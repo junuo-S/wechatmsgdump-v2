@@ -174,6 +174,68 @@ static bool DedupeSenderNames(QSqlDatabase &database)
 	                                   "SELECT MIN(rowid) FROM main.wmd_sender GROUP BY table_name, local_id, user_name)"));
 }
 
+static bool HasColumns(QSqlDatabase &database, const QString &table, const QStringList &required)
+{
+	const QStringList columns = ListColumns(database, QStringLiteral("main"), table);
+	for (const QString &column : required)
+	{
+		if (!columns.contains(column, Qt::CaseInsensitive))
+			return false;
+	}
+	return true;
+}
+
+static bool EnsureIndex(QSqlDatabase &database, const QString &name, const QString &table, const QString &columns)
+{
+	QSqlQuery create(database);
+	const QString sql = QStringLiteral("CREATE INDEX IF NOT EXISTS main.%1 ON %2 (%3)")
+		.arg(QuoteIdentifier(name), QuoteIdentifier(table), columns);
+	if (!create.exec(sql))
+	{
+		JUNUOLOG_WARN("the query index '{}' could not be created: {}", name.toStdString(), create.lastError().text().toStdString());
+		return false;
+	}
+	return true;
+}
+
+static bool EnsureQueryIndexes(QSqlDatabase &database)
+{
+	bool succeeded = true;
+	QString table;
+	if (FindTableName(database, QStringLiteral("MSG"), &table) &&
+		HasColumns(database, table, {QStringLiteral("StrTalker"), QStringLiteral("CreateTime"), QStringLiteral("localId")}))
+	{
+		succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_msg_talker_time"), table, QStringLiteral("StrTalker, CreateTime, localId"));
+		succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_msg_time"), table, QStringLiteral("CreateTime, localId"));
+	}
+	QSqlQuery tables(database);
+	if (!tables.exec(QStringLiteral("SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")))
+		return false;
+	while (tables.next())
+	{
+		const QString name = tables.value(0).toString();
+		if (!name.startsWith(QStringLiteral("Msg_"), Qt::CaseInsensitive) ||
+			!HasColumns(database, name, {QStringLiteral("create_time"), QStringLiteral("local_id")}))
+			continue;
+		succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_%1_time").arg(name), name, QStringLiteral("create_time, local_id"));
+	}
+	if (FindTableName(database, QStringLiteral("wmd_sender"), &table))
+		succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_sender"), table, QStringLiteral("table_name, user_name, local_id"));
+	if (FindTableName(database, QStringLiteral("wmd_member"), &table))
+		succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_member"), table, QStringLiteral("room_name, member_name"));
+	if (FindTableName(database, QStringLiteral("chat_room"), &table))
+	{
+		if (HasColumns(database, table, {QStringLiteral("username")}))
+			succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_chat_room_username"), table, QStringLiteral("username"));
+		if (HasColumns(database, table, {QStringLiteral("ChatRoomName")}))
+			succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_chat_room_name"), table, QStringLiteral("ChatRoomName"));
+	}
+	if (FindTableName(database, QStringLiteral("head_image"), &table) &&
+		HasColumns(database, table, {QStringLiteral("username"), QStringLiteral("update_time")}))
+		succeeded &= EnsureIndex(database, QStringLiteral("wmd_idx_head_image_user"), table, QStringLiteral("username, update_time"));
+	return succeeded;
+}
+
 static bool CreateTable(QSqlDatabase &database, const QString &table)
 {
 	QSqlQuery info(database);
@@ -261,15 +323,9 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 			*merged = true;
 	}
 	if (succeeded && !EmbedSenderNames(database, tables))
-	{
-		QSqlQuery drop(database);
-		drop.exec(QStringLiteral("DROP TABLE IF EXISTS main.wmd_sender"));
-	}
+		succeeded = false;
 	if (succeeded && !EmbedGroupMembers(database))
-	{
-		QSqlQuery drop(database);
-		drop.exec(QStringLiteral("DROP TABLE IF EXISTS main.wmd_member"));
-	}
+		succeeded = false;
 	if (!EndTransaction(database, succeeded))
 		succeeded = false;
 	QSqlQuery detach(database);
@@ -329,8 +385,11 @@ JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QStr
 				JUNUOLOG_WARN("the self user name could not be embedded");
 			if (!DedupeSenderNames(database))
 				JUNUOLOG_WARN("the sender names could not be deduplicated");
+			if (!EnsureQueryIndexes(database))
+				JUNUOLOG_WARN("some query indexes could not be created");
 			report.succeeded = report.created && report.failedDatabases == 0 && report.failedTables == 0;
-			JUNUOLOG_INFO("merge report: created={}, succeeded={}, mergedDatabases={}, failedDatabases={}, failedTables={}", report.created, report.succeeded, report.mergedDatabases, report.failedDatabases, report.failedTables);
+			JUNUOLOG_INFO("merge report: created={}, succeeded={}, mergedDatabases={}, failedDatabases={}, failedTables={}",
+			              report.created, report.succeeded, report.mergedDatabases, report.failedDatabases, report.failedTables);
 			database.close();
 		}
 	}

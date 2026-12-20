@@ -119,6 +119,8 @@ Item {
                     }
 
                     IconButton {
+                        objectName: "environmentRefreshButton"
+                        accessibleName: qsTr("Refresh WeChat environment")
                         boxSize: 24
                         iconSize: 16
                         hoverColor: Theme.listBackground
@@ -348,7 +350,8 @@ Item {
                                 color: (page.probing || page.core.busy) ? Theme.disabledText : Theme.accent
                                 font.pixelSize: 11
 
-                                MouseArea {
+                                ClickArea {
+                                    accessibleName: qsTr("Detect WeChat environment again")
                                     anchors.fill: parent
                                     anchors.margins: -6
                                     cursorShape: Qt.PointingHandCursor
@@ -420,7 +423,8 @@ Item {
                                 color: (page.probing || page.core.busy) ? Theme.disabledText : Theme.accent
                                 font.pixelSize: 11
 
-                                MouseArea {
+                                ClickArea {
+                                    accessibleName: qsTr("Detect WeChat environment again")
                                     anchors.fill: parent
                                     anchors.margins: -6
                                     cursorShape: Qt.PointingHandCursor

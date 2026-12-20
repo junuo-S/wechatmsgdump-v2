@@ -683,6 +683,7 @@ Rectangle {
 
             IconButton {
                 objectName: "shareButton"
+                accessibleName: qsTr("Share analytics image")
                 source: "qrc:/icons/ic_share.svg"
                 iconSize: 18
                 boxSize: 30
@@ -735,7 +736,11 @@ Rectangle {
                         color: page.scope === modelData ? Theme.textOnAccent : Theme.textRegular
                     }
 
-                    MouseArea {
+                    ClickArea {
+                        accessibleName: page.scopeLabel(modelData)
+                        accessibleRole: Accessible.RadioButton
+                        accessibleCheckable: true
+                        accessibleChecked: page.scope === modelData
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: page.selectScope(modelData, parent)
@@ -782,7 +787,11 @@ Rectangle {
                         color: page.rangeDays === modelData.days ? Theme.textOnAccent : Theme.textRegular
                     }
 
-                    MouseArea {
+                    ClickArea {
+                        accessibleName: modelData.label
+                        accessibleRole: Accessible.RadioButton
+                        accessibleCheckable: true
+                        accessibleChecked: page.rangeDays === modelData.days
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: page.selectPresetRange(modelData.days)
@@ -818,7 +827,9 @@ Rectangle {
                     }
                 }
 
-                MouseArea {
+                ClickArea {
+                    accessibleName: qsTr("Custom date range")
+                    accessibleDescription: page.customOpen ? qsTr("Expanded") : qsTr("Collapsed")
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
@@ -962,7 +973,11 @@ Rectangle {
                             }
                         }
 
-                        MouseArea {
+                        ClickArea {
+                            accessibleName: qsTr("Select all conversations")
+                            accessibleRole: Accessible.CheckBox
+                            accessibleCheckable: true
+                            accessibleChecked: page.pickerAllChecked
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: page.togglePickerSelectAll()
@@ -986,8 +1001,9 @@ Rectangle {
                             font.pixelSize: Theme.fontTiny
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: invertArea
+                            accessibleName: qsTr("Invert selection")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1010,8 +1026,9 @@ Rectangle {
                             font.pixelSize: Theme.fontTiny
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: clearArea
+                            accessibleName: qsTr("Clear selection")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1087,8 +1104,13 @@ Rectangle {
                             }
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: pickerArea
+                            accessibleName: modelData.name.length > 0 ? modelData.name : modelData.talker
+                            accessibleDescription: qsTr("%1 messages").arg(page.formatCount(modelData.messageCount))
+                            accessibleRole: Accessible.CheckBox
+                            accessibleCheckable: true
+                            accessibleChecked: page.isSelected(modelData.talker)
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1183,7 +1205,11 @@ Rectangle {
                             }
                         }
 
-                        MouseArea {
+                        ClickArea {
+                            accessibleName: qsTr("Start date: %1").arg(page.draftFrom)
+                            accessibleRole: Accessible.RadioButton
+                            accessibleCheckable: true
+                            accessibleChecked: page.pickTarget === "from"
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: page.setPickerTarget("from")
@@ -1220,7 +1246,11 @@ Rectangle {
                             }
                         }
 
-                        MouseArea {
+                        ClickArea {
+                            accessibleName: qsTr("End date: %1").arg(page.draftTo)
+                            accessibleRole: Accessible.RadioButton
+                            accessibleCheckable: true
+                            accessibleChecked: page.pickTarget === "to"
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: page.setPickerTarget("to")
@@ -1245,8 +1275,9 @@ Rectangle {
                             font.pixelSize: Theme.fontBody
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: yearPrev
+                            accessibleName: qsTr("Previous year")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1267,8 +1298,9 @@ Rectangle {
                             font.pixelSize: Theme.fontBody
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: monthPrev
+                            accessibleName: qsTr("Previous month")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1298,8 +1330,9 @@ Rectangle {
                             font.pixelSize: Theme.fontBody
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: monthNext
+                            accessibleName: qsTr("Next month")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1320,8 +1353,9 @@ Rectangle {
                             font.pixelSize: Theme.fontBody
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: yearNext
+                            accessibleName: qsTr("Next year")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -1375,7 +1409,8 @@ Rectangle {
                                 font.pixelSize: Theme.fontSmall
                             }
 
-                            MouseArea {
+                            ClickArea {
+                                accessibleName: qsTr("Select %1").arg(modelData.date)
                                 anchors.fill: parent
                                 enabled: modelData.day > 0
                                 cursorShape: Qt.PointingHandCursor
@@ -1595,8 +1630,9 @@ Rectangle {
         radius: page.shellRadius
         color: Qt.rgba(0, 0, 0, 0.24)
 
-        MouseArea {
+        ClickArea {
             anchors.fill: parent
+            keyboardFocusable: false
             hoverEnabled: true
             acceptedButtons: Qt.AllButtons
         }

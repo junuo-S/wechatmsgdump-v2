@@ -26,6 +26,20 @@ ColumnLayout {
         return AnalyticsFormat.formatCount(value)
     }
 
+    function completenessWarning() {
+        const report = reportContent.report
+        if (!reportContent.hasReport || !report)
+            return ""
+        if (report.partial === true) {
+            const failed = Number(report.failedTables) || 1
+            return qsTr("%n message table(s) could not be fully read. The report is incomplete.", "", failed)
+        }
+        const skipped = Number(report.skippedTables) || 0
+        if (skipped > 0)
+            return qsTr("%n conversation(s) had no readable message table and were skipped.", "", skipped)
+        return ""
+    }
+
     function formatDay(value) {
         return AnalyticsFormat.formatDay(value)
     }
@@ -128,6 +142,24 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: reportContent.hasReport && reportContent.report.sentAvailable === false
         text: qsTr("The sent and received split needs a sender map that only databases merged by this version contain. Merge the database again from the decrypt page to see it.")
+        color: Theme.textSecondary
+        font.pixelSize: Theme.fontSmall
+        wrapMode: Text.WordWrap
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: reportContent.completenessWarning().length > 0
+        text: reportContent.completenessWarning()
+        color: Theme.textSecondary
+        font.pixelSize: Theme.fontSmall
+        wrapMode: Text.WordWrap
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: reportContent.hasReport && reportContent.includeKeywords && reportContent.report.keywordsAvailable !== true
+        text: qsTr("Keyword statistics could not be read for this report.")
         color: Theme.textSecondary
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.WordWrap
@@ -282,10 +314,12 @@ ColumnLayout {
                     }
                 }
 
-                MouseArea {
+                ClickArea {
                     anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.NoButton
+                    keyboardFocusable: false
+                    accessibleRole: Accessible.NoRole
                     onPositionChanged: reportContent.dailyHoverIndex = reportContent.seriesIndexAt(mouse.x, width, dailyPlot.series.length)
                     onExited: reportContent.dailyHoverIndex = -1
                 }
@@ -463,10 +497,12 @@ ColumnLayout {
                     }
                 }
 
-                MouseArea {
+                ClickArea {
                     anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.NoButton
+                    keyboardFocusable: false
+                    accessibleRole: Accessible.NoRole
                     onPositionChanged: reportContent.hourHoverIndex = reportContent.seriesIndexAt(mouse.x, width, 24)
                     onExited: reportContent.hourHoverIndex = -1
                 }
@@ -620,14 +656,17 @@ ColumnLayout {
                             id: wordLabel
                             anchors.centerIn: parent
                             text: modelData.word
+                            textFormat: Text.PlainText
                             color: Theme.textRegular
                             font.pixelSize: Theme.fontSmall
                         }
 
-                        MouseArea {
+                        ClickArea {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            keyboardFocusable: false
+                            accessibleRole: Accessible.NoRole
                             ToolTip.visible: containsMouse
                             ToolTip.text: qsTr("%1 occurrences").arg(reportContent.formatCount(modelData.count))
                         }
@@ -810,11 +849,13 @@ ColumnLayout {
                         }
                     }
 
-                    MouseArea {
+                    ClickArea {
                         id: rowArea
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        accessibleName: qsTr("%1, %2 messages").arg(modelData.name.length > 0 ? modelData.name : modelData.talker).arg(reportContent.formatCount(modelData.count))
+                        accessibleDescription: qsTr("Open this conversation")
                         onClicked: reportContent.conversationRequested(modelData.talker)
                     }
                 }

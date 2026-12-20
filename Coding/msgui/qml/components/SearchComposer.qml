@@ -36,6 +36,8 @@ Rectangle {
 
         TextField {
             id: searchInput
+            objectName: "searchInput"
+            Accessible.name: qsTr("Search chat history")
             Layout.fillWidth: true
             Layout.fillHeight: true
             placeholderText: qsTr("Search chat history")
@@ -69,6 +71,8 @@ Rectangle {
             }
 
             IconButton {
+                objectName: "searchClearButton"
+                accessibleName: qsTr("Clear search text")
                 visible: searchInput.text.length > 0
                 boxSize: 26
                 iconSize: 16

@@ -261,8 +261,9 @@ ApplicationWindow {
             anchors.right: parent.right
             height: Theme.titleBarHeight
 
-            MouseArea {
+            ClickArea {
                 anchors.fill: parent
+                keyboardFocusable: false
                 onPressed: window.startSystemMove()
                 onDoubleClicked: windowController.toggleMaximize()
             }
@@ -336,11 +337,12 @@ ApplicationWindow {
             }
         }
 
-        MouseArea {
+        ClickArea {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             width: 16
             height: 16
+            keyboardFocusable: false
             cursorShape: Qt.SizeFDiagCursor
             onPressed: window.startSystemResize(Qt.BottomRightCorner)
         }

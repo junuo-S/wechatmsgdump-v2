@@ -557,8 +557,6 @@ bool WriteBlocking(HANDLE pipe, const std::uint8_t *data, std::size_t size)
 	return true;
 }
 
-static constexpr DWORD IoCancelGraceMs = 5000;
-
 DWORD RemainingMilliseconds(ULONGLONG deadline)
 {
 	const ULONGLONG now = GetTickCount64();
@@ -604,7 +602,8 @@ bool ReadExactTimed(HANDLE pipe, HANDLE completion, std::uint8_t *data, std::siz
 			if (WaitForSingleObject(event, remaining) != WAIT_OBJECT_0)
 			{
 				CancelIoEx(pipe, &overlapped);
-				WaitForSingleObject(event, IoCancelGraceMs);
+				DWORD ignored = 0;
+				GetOverlappedResult(pipe, &overlapped, &ignored, TRUE);
 				completed = false;
 				break;
 			}
@@ -662,7 +661,8 @@ bool WriteExactTimed(HANDLE pipe, HANDLE completion, const std::uint8_t *data, s
 			if (WaitForSingleObject(event, remaining) != WAIT_OBJECT_0)
 			{
 				CancelIoEx(pipe, &overlapped);
-				WaitForSingleObject(event, IoCancelGraceMs);
+				DWORD ignored = 0;
+				GetOverlappedResult(pipe, &overlapped, &ignored, TRUE);
 				completed = false;
 				break;
 			}

@@ -69,6 +69,7 @@ Rectangle {
 
             IconButton {
                 objectName: "profileCloseButton"
+                accessibleName: qsTr("Close contact info")
                 anchors.right: parent.right
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter

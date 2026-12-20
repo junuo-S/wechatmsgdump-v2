@@ -176,7 +176,10 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 	CoreError code = CoreError::UnknownError;
 	QString captureError;
 	const bool complete = monitor.run(process, callbacks.cancelled, callbacks.progress, code, captureError);
-	session.stop();
+	QString stopError;
+	const bool stopped = session.stop(&stopError);
+	if (!stopped)
+		JUNUOLOG_WARN("key capture stop was not confirmed: '{}'", stopError.toStdString());
 	if (process != nullptr)
 		CloseHandle(process);
 	if (!complete)
@@ -190,10 +193,12 @@ std::optional<JHookCaptureResult> JHookCapture::run(const JHookCaptureRequest &r
 			return std::nullopt;
 		}
 		JUNUOLOG_WARN("returning a partial key capture: '{}'", failure.message.toStdString());
-		return JHookCapture::buildResult(monitor, false, failure.message);
+		const QString partialMessage = failure.message.isEmpty() ? stopError :
+		                               (stopError.isEmpty() ? failure.message : failure.message + QStringLiteral("; ") + stopError);
+		return JHookCapture::buildResult(monitor, false, partialMessage);
 	}
 	JUNUOLOG_INFO("key capture completed: matched={}/{}", monitor.matchedCount(), monitor.databaseCount());
-	return JHookCapture::buildResult(monitor, true, QString());
+	return JHookCapture::buildResult(monitor, true, stopped ? QString() : stopError);
 }
 
 JHookCaptureResult JHookCapture::buildResult(JCaptureMonitor &monitor, bool complete, const QString &message)

@@ -107,8 +107,9 @@ void JReportImageExporter::capture(QQuickItem *item, const QSize &targetSize)
 		return;
 	}
 	const quint64 generation = m_captureGeneration;
+	m_grabResult = result;
 	connect(result.data(), &QQuickItemGrabResult::ready, this,
-	    [this, result, generation]() { handleGrabReady(result, generation); });
+	    [this, generation]() { handleGrabReady(generation); });
 }
 
 bool JReportImageExporter::copyToClipboard()
@@ -163,12 +164,14 @@ void JReportImageExporter::setError(ExportError error)
 	emit errorCodeChanged();
 }
 
-void JReportImageExporter::handleGrabReady(const QSharedPointer<QQuickItemGrabResult> &result, quint64 generation)
+void JReportImageExporter::handleGrabReady(quint64 generation)
 {
 	if (generation != m_captureGeneration)
 		return;
+	const QSharedPointer<QQuickItemGrabResult> result = m_grabResult;
 	if (result.isNull() || result->image().isNull())
 	{
+		m_grabResult.clear();
 		setBusy(false);
 		setError(ExportError::CaptureFailed);
 		emit captureFinished(false);
@@ -176,6 +179,7 @@ void JReportImageExporter::handleGrabReady(const QSharedPointer<QQuickItemGrabRe
 	}
 	if (m_imageExport == nullptr)
 	{
+		m_grabResult.clear();
 		setBusy(false);
 		setError(ExportError::CaptureFailed);
 		emit captureFinished(false);
@@ -184,12 +188,12 @@ void JReportImageExporter::handleGrabReady(const QSharedPointer<QQuickItemGrabRe
 	const JImageExportError stored = m_imageExport->setImage(result->image());
 	if (stored != JImageExportError::None)
 	{
+		m_grabResult.clear();
 		setBusy(false);
 		setError(mapError(stored));
 		emit captureFinished(false);
 		return;
 	}
-	m_grabResult = result;
 	m_imageUrl = result->url();
 	setBusy(false);
 	emit imageChanged();

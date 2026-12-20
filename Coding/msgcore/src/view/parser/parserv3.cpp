@@ -48,6 +48,8 @@ bool JParserV3::initialize(QString *errorMessage)
 	if (!loadContactsTable(errorMessage))
 		return false;
 	detectSelfUserName();
+	if (isCancelled())
+		return false;
 	m_totalMessages = -1;
 	return true;
 }
@@ -69,6 +71,8 @@ bool JParserV3::loadMessageTalkers(QString *errorMessage)
 	}
 	while (query.next())
 	{
+		if (isCancelled())
+			return false;
 		const QString talker = query.value(0).toString();
 		if (!talker.isEmpty())
 			m_talkersWithMessages.insert(talker);
@@ -94,6 +98,8 @@ bool JParserV3::loadContactsTable(QString *errorMessage)
 		}
 		while (query.next())
 		{
+			if (isCancelled())
+				return false;
 			JViewContact contact;
 			contact.userName = query.value(0).toString();
 			if (contact.userName.isEmpty())
@@ -109,6 +115,8 @@ bool JParserV3::loadContactsTable(QString *errorMessage)
 			contacts.insert(contact.userName, contact);
 		}
 	}
+	if (isCancelled())
+		return false;
 	setContacts(contacts);
 	return true;
 }
@@ -189,6 +197,8 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 	}
 	while (aggregateQuery.next())
 	{
+		if (isCancelled())
+			return false;
 		const QString talker = aggregateQuery.value(0).toString();
 		JAggregateRow row;
 		row.count = aggregateQuery.value(1).toLongLong();
@@ -204,11 +214,15 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 	{
 		while (lastQuery.next())
 		{
+			if (isCancelled())
+				return false;
 			const QString talker = lastQuery.value(0).toString();
 			const QString payload = decodePayload(lastQuery.value(3), lastQuery.value(4));
 			lastMessages.insert(talker, makeMessage(lastQuery.value(1).toUInt(), lastQuery.value(2).toUInt(), payload, talker, QString(), false, 0, 0, 0));
 		}
 	}
+	if (isCancelled())
+		return false;
 	QHash<QString, JSessionRow> sessions;
 	bool hasSessionTable = false;
 	if (!connection().hasTable(QStringLiteral("Session"), &hasSessionTable, errorMessage))
@@ -224,6 +238,8 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 		}
 		while (sessionQuery.next())
 		{
+			if (isCancelled())
+				return false;
 			const QString talker = sessionQuery.value(0).toString();
 			if (talker.isEmpty())
 				continue;
@@ -235,6 +251,8 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 			sessions.insert(talker, row);
 		}
 	}
+	if (isCancelled())
+		return false;
 	QSet<QString> talkers;
 	for (auto it = aggregates.cbegin(); it != aggregates.cend(); ++it)
 		talkers.insert(it.key());
@@ -271,6 +289,8 @@ bool JParserV3::loadConversations(QList<JViewConversation> *conversations, QStri
 			return left.lastTime > right.lastTime;
 		return left.name < right.name;
 	});
+	if (isCancelled())
+		return false;
 	m_conversationMap.clear();
 	for (const JViewConversation &conversation : result)
 		m_conversationMap.insert(conversation.talker, conversation);
@@ -291,9 +311,13 @@ bool JParserV3::loadMessages(const QString &talker, const JViewMessageQuery &que
 			*errorMessage = QStringLiteral("会话标识为空");
 		return false;
 	}
-	std::uint32_t limit = query.limit == 0 ? 50 : query.limit;
-	if (limit > 200)
-		limit = 200;
+	if (query.limit > JViewLimits::MaxMessagePageSize)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请求数量超过上限");
+		return false;
+	}
+	const std::uint32_t limit = query.limit == 0 ? JViewLimits::DefaultMessagePageSize : query.limit;
 	QString sql = QStringLiteral("SELECT %1 FROM MSG WHERE StrTalker = ?").arg(QLatin1String(kMessageColumns));
 	QSqlQuery sqlQuery(connection().database());
 	if (query.beforeTime > 0 || query.beforeLocalId > 0)
@@ -355,9 +379,13 @@ bool JParserV3::loadMessagesAround(const QString &talker, std::int64_t createTim
 	*messages = QList<JViewMessage>();
 	if (talker.isEmpty())
 		return false;
-	std::uint32_t limit = radius == 0 ? 25 : radius;
-	if (limit > 100)
-		limit = 100;
+	if (radius > JViewLimits::MaxAroundRadius)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请求数量超过上限");
+		return false;
+	}
+	const std::uint32_t limit = radius == 0 ? JViewLimits::DefaultAroundRadius : radius;
 	const QString columns = QLatin1String(kMessageColumns);
 	QSqlQuery beforeQuery(connection().database());
 	const QString beforeSql = QStringLiteral("SELECT %1 FROM MSG WHERE StrTalker = ? AND (CreateTime < ? OR "
@@ -381,7 +409,13 @@ bool JParserV3::loadMessagesAround(const QString &talker, std::int64_t createTim
 	}
 	QList<JViewMessage> result;
 	while (beforeQuery.next())
+	{
+		if (isCancelled())
+			return false;
 		result.push_front(decodeRow(beforeQuery, talker));
+	}
+	if (isCancelled())
+		return false;
 	QSqlQuery targetQuery(connection().database());
 	const QString targetSql = QStringLiteral("SELECT %1 FROM MSG WHERE StrTalker = ? AND CreateTime = ? AND localId = ? LIMIT 1").arg(columns);
 	if (targetQuery.prepare(targetSql))
@@ -392,6 +426,8 @@ bool JParserV3::loadMessagesAround(const QString &talker, std::int64_t createTim
 		if (targetQuery.exec() && targetQuery.next())
 			result.push_back(decodeRow(targetQuery, talker));
 	}
+	if (isCancelled())
+		return false;
 	QSqlQuery afterQuery(connection().database());
 	const QString afterSql = QStringLiteral("SELECT %1 FROM MSG WHERE StrTalker = ? AND (CreateTime > ? OR "
 		"(CreateTime = ? AND localId > ?)) ORDER BY CreateTime ASC, localId ASC LIMIT ?").arg(columns);
@@ -413,7 +449,13 @@ bool JParserV3::loadMessagesAround(const QString &talker, std::int64_t createTim
 		return false;
 	}
 	while (afterQuery.next())
+	{
+		if (isCancelled())
+			return false;
 		result.push_back(decodeRow(afterQuery, talker));
+	}
+	if (isCancelled())
+		return false;
 	*messages = result;
 	return true;
 }
@@ -452,9 +494,13 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 			*errorMessage = QStringLiteral("请输入搜索关键词");
 		return false;
 	}
-	std::uint32_t capped = limit == 0 ? 200 : limit;
-	if (capped > 200)
-		capped = 200;
+	if (limit > JViewLimits::MaxSearchLimit)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请求数量超过上限");
+		return false;
+	}
+	const std::uint32_t capped = limit == 0 ? JViewLimits::DefaultSearchLimit : limit;
 	QString escaped = keyword;
 	escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
 	escaped.replace(QLatin1Char('%'), QStringLiteral("\\%"));
@@ -503,6 +549,8 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 		if (hits->size() >= static_cast<int>(capped))
 			break;
 	}
+	if (isCancelled())
+		return false;
 	return true;
 }
 
@@ -531,6 +579,8 @@ bool JParserV3::loadGroupMembers(const QString &room, QList<JViewGroupMember> *m
 	QSet<QString> seen;
 	for (int index = 0; index < userNames.size(); ++index)
 	{
+		if (isCancelled())
+			return false;
 		const QString userName = userNames.at(index).trimmed();
 		if (userName.isEmpty() || seen.contains(userName))
 			continue;
@@ -541,6 +591,8 @@ bool JParserV3::loadGroupMembers(const QString &room, QList<JViewGroupMember> *m
 		member.hasChatHistory = m_talkersWithMessages.contains(userName);
 		members->push_back(member);
 	}
+	if (isCancelled())
+		return false;
 	return true;
 }
 
@@ -569,6 +621,8 @@ bool JParserV3::totalMessages(std::int64_t *total, QString *errorMessage)
 			*errorMessage = QStringLiteral("统计消息数量失败");
 		return false;
 	}
+	if (isCancelled())
+		return false;
 	m_totalMessages = query.value(0).toLongLong();
 	*total = m_totalMessages;
 	return true;

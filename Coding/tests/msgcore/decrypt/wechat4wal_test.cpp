@@ -83,23 +83,74 @@ QByteArray BigEndian(std::uint32_t value)
 	return bytes;
 }
 
-QByteArray WalHeader(int salt = 0)
+std::uint32_t ReadBigEndian(const char *data)
+{
+	const auto *bytes = reinterpret_cast<const unsigned char *>(data);
+	return (static_cast<std::uint32_t>(bytes[0]) << 24) | (static_cast<std::uint32_t>(bytes[1]) << 16) | (static_cast<std::uint32_t>(bytes[2]) << 8) |
+	       static_cast<std::uint32_t>(bytes[3]);
+}
+
+std::uint32_t ReadWord(const char *data, bool bigEndian)
+{
+	if (bigEndian)
+		return ReadBigEndian(data);
+	const auto *bytes = reinterpret_cast<const unsigned char *>(data);
+	return (static_cast<std::uint32_t>(bytes[3]) << 24) | (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[1]) << 8) |
+	       static_cast<std::uint32_t>(bytes[0]);
+}
+
+void WalChecksum(const char *data, qsizetype size, bool bigEndian, std::uint32_t &first, std::uint32_t &second)
+{
+	for (qsizetype offset = 0; offset < size; offset += 8)
+	{
+		first += ReadWord(data + offset, bigEndian) + second;
+		second += ReadWord(data + offset + 4, bigEndian) + first;
+	}
+}
+
+QByteArray WalHeader(int salt = 0, int salt2 = 0, std::uint32_t magic = 0x377F0682u, std::uint32_t version = 3007000u, std::uint32_t checkpoint = 0)
 {
 	QByteArray header(32, 0);
-	header.replace(0, 4, BigEndian(0x377F0682u));
-	header.replace(4, 4, BigEndian(3007000u));
+	header.replace(0, 4, BigEndian(magic));
+	header.replace(4, 4, BigEndian(version));
 	header.replace(8, 4, BigEndian(static_cast<std::uint32_t>(wechat4page::PageSize)));
+	header.replace(12, 4, BigEndian(checkpoint));
 	header.replace(16, 4, BigEndian(static_cast<std::uint32_t>(salt)));
+	header.replace(20, 4, BigEndian(static_cast<std::uint32_t>(salt2)));
+	std::uint32_t checksum1 = 0;
+	std::uint32_t checksum2 = 0;
+	WalChecksum(header.constData(), 24, magic == 0x377F0683u, checksum1, checksum2);
+	header.replace(24, 4, BigEndian(checksum1));
+	header.replace(28, 4, BigEndian(checksum2));
 	return header;
 }
 
-QByteArray WalFrame(int pageNumber, int databasePages, const QByteArray &image, int salt = 0)
+QByteArray WalFrame(const QByteArray &prefix, int pageNumber, int databasePages, const QByteArray &image, int salt = 0, int salt2 = 0)
 {
+	const qsizetype lastFrame = prefix.size() - (24 + wechat4page::PageSize);
+	std::uint32_t checksum1 = 0;
+	std::uint32_t checksum2 = 0;
+	if (lastFrame >= 32)
+	{
+		checksum1 = ReadBigEndian(prefix.constData() + lastFrame + 16);
+		checksum2 = ReadBigEndian(prefix.constData() + lastFrame + 20);
+	}
+	else
+	{
+		checksum1 = ReadBigEndian(prefix.constData() + 24);
+		checksum2 = ReadBigEndian(prefix.constData() + 28);
+	}
 	QByteArray frame(24, 0);
 	frame.replace(0, 4, BigEndian(static_cast<std::uint32_t>(pageNumber)));
 	frame.replace(4, 4, BigEndian(static_cast<std::uint32_t>(databasePages)));
 	frame.replace(8, 4, BigEndian(static_cast<std::uint32_t>(salt)));
+	frame.replace(12, 4, BigEndian(static_cast<std::uint32_t>(salt2)));
 	frame.append(image);
+	const std::uint32_t magic = ReadBigEndian(prefix.constData());
+	WalChecksum(frame.constData(), 8, magic == 0x377F0683u, checksum1, checksum2);
+	WalChecksum(frame.constData() + 24, image.size(), magic == 0x377F0683u, checksum1, checksum2);
+	frame.replace(16, 4, BigEndian(checksum1));
+	frame.replace(20, 4, BigEndian(checksum2));
 	return frame;
 }
 
@@ -143,7 +194,8 @@ TEST(WeChat4WalTest, RejectsStaleWriteAheadLog)
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
-	const QByteArray wal = WalHeader(0x11111111) + WalFrame(2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x27), 0x22222222);
+	QByteArray wal = WalHeader(0x11111111);
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x27), 0x22222222);
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -160,7 +212,8 @@ TEST(WeChat4WalTest, AppliesCommittedPages)
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
-	const QByteArray wal = WalHeader() + WalFrame(2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x23));
+	QByteArray wal = WalHeader();
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x23));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -179,7 +232,8 @@ TEST(WeChat4WalTest, MergesPagesWithoutKnownType)
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
-	const QByteArray wal = WalHeader() + WalFrame(2, 2, PageImage(2, PagePlain(0x00, 'F'), 0x26));
+	QByteArray wal = WalHeader();
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x00, 'F'), 0x26));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -197,7 +251,8 @@ TEST(WeChat4WalTest, IgnoresUncommittedPages)
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
-	const QByteArray wal = WalHeader() + WalFrame(2, 0, PageImage(2, PagePlain(0x0D, 'B'), 0x23));
+	QByteArray wal = WalHeader();
+	wal += WalFrame(wal, 2, 0, PageImage(2, PagePlain(0x0D, 'B'), 0x23));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -214,7 +269,8 @@ TEST(WeChat4WalTest, ExtendsDatabaseWithNewPages)
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
-	const QByteArray wal = WalHeader() + WalFrame(3, 3, PageImage(3, PagePlain(0x0D, 'C'), 0x24));
+	QByteArray wal = WalHeader();
+	wal += WalFrame(wal, 3, 3, PageImage(3, PagePlain(0x0D, 'C'), 0x24));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -235,7 +291,8 @@ TEST(WeChat4WalTest, RewritesFirstPage)
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
-	const QByteArray wal = WalHeader() + WalFrame(1, 2, PageImage(1, PageOnePlain('Z'), 0x25));
+	QByteArray wal = WalHeader();
+	wal += WalFrame(wal, 1, 2, PageImage(1, PageOnePlain('Z'), 0x25));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -271,7 +328,7 @@ TEST(WeChat4WalTest, RejectsInvalidPageNumber)
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
 	QByteArray wal = WalHeader();
-	wal += WalFrame(20000000, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x31));
+	wal += WalFrame(wal, 20000000, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x31));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -287,7 +344,7 @@ TEST(WeChat4WalTest, RejectsPageBeyondCommittedSize)
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
 	QByteArray wal = WalHeader();
-	wal += WalFrame(5, 2, PageImage(5, PagePlain(0x0D, 'B'), 0x32));
+	wal += WalFrame(wal, 5, 2, PageImage(5, PagePlain(0x0D, 'B'), 0x32));
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -303,8 +360,8 @@ TEST(WeChat4WalTest, DoesNotApplyPartialTransaction)
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
 	QByteArray wal = WalHeader();
-	wal += WalFrame(2, 0, PageImage(2, PagePlain(0x0D, 'B'), 0x33));
-	wal += WalFrame(1, 3, GarbageImage());
+	wal += WalFrame(wal, 2, 0, PageImage(2, PagePlain(0x0D, 'B'), 0x33));
+	wal += WalFrame(wal, 1, 3, GarbageImage());
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
@@ -320,15 +377,96 @@ TEST(WeChat4WalTest, KeepsEarlierCommitWhenLaterTransactionBreaks)
 	ASSERT_TRUE(directory.isValid());
 	QString sourcePath;
 	QByteArray wal = WalHeader();
-	wal += WalFrame(2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x34));
-	wal += WalFrame(2, 0, PageImage(2, PagePlain(0x0D, 'C'), 0x35));
-	wal += WalFrame(1, 3, GarbageImage());
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x34));
+	wal += WalFrame(wal, 2, 0, PageImage(2, PagePlain(0x0D, 'C'), 0x35));
+	wal += WalFrame(wal, 1, 3, GarbageImage());
 	CreateSourceDatabase(directory, wal, sourcePath);
 	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
 	JWeChatDBDecryptorV4 decryptor;
 	QString error;
 	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
 	EXPECT_FALSE(error.isEmpty());
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'B');
+}
+
+TEST(WeChat4WalTest, AcceptsBothChecksumByteOrders)
+{
+	for (const std::uint32_t magic : {0x377F0682u, 0x377F0683u})
+	{
+		QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+		ASSERT_TRUE(directory.isValid());
+		QString sourcePath;
+		QByteArray wal = WalHeader(0, 0, magic, 3007000u, 7);
+		wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x36));
+		CreateSourceDatabase(directory, wal, sourcePath);
+		const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+		JWeChatDBDecryptorV4 decryptor;
+		QString error;
+		ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+		EXPECT_TRUE(error.isEmpty()) << error.toStdString();
+		EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'B');
+	}
+}
+
+TEST(WeChat4WalTest, RejectsHeaderChecksumAndVersion)
+{
+	QTemporaryDir checksumDirectory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(checksumDirectory.isValid());
+	QString sourcePath;
+	QByteArray checksum = WalHeader();
+	checksum[24] = static_cast<char>(checksum.at(24) ^ 0x5A);
+	CreateSourceDatabase(checksumDirectory, checksum, sourcePath);
+	QString outputPath = checksumDirectory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("header checksum"))) << error.toStdString();
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'A');
+	QTemporaryDir versionDirectory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(versionDirectory.isValid());
+	const QByteArray version = WalHeader(0, 0, 0x377F0682u, 3007001u);
+	CreateSourceDatabase(versionDirectory, version, sourcePath);
+	outputPath = versionDirectory.filePath(QStringLiteral("out/message.db"));
+	error.clear();
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("unsupported write ahead log layout"))) << error.toStdString();
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'A');
+}
+
+TEST(WeChat4WalTest, StopsAtBadChecksumButKeepsEarlierCommit)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	QString sourcePath;
+	QByteArray wal = WalHeader();
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x37));
+	QByteArray broken = WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'C'), 0x38));
+	broken[24 + 100] = static_cast<char>(broken.at(24 + 100) ^ 0x5A);
+	wal += broken;
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'D'), 0x39));
+	CreateSourceDatabase(directory, wal, sourcePath);
+	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("checksum"))) << error.toStdString();
+	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'B');
+}
+
+TEST(WeChat4WalTest, StopsWhenSecondSaltDoesNotMatchTheGeneration)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-wal-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	QString sourcePath;
+	QByteArray wal = WalHeader(0x11111111, 0x22222222);
+	wal += WalFrame(wal, 2, 2, PageImage(2, PagePlain(0x0D, 'B'), 0x3A), 0x11111111, 0x22222222);
+	wal += WalFrame(wal, 2, 3, PageImage(2, PagePlain(0x0D, 'C'), 0x3B), 0x11111111, 0x33333333);
+	CreateSourceDatabase(directory, wal, sourcePath);
+	const QString outputPath = directory.filePath(QStringLiteral("out/message.db"));
+	JWeChatDBDecryptorV4 decryptor;
+	QString error;
+	ASSERT_TRUE(decryptor.decryptFile(sourcePath, outputPath, TestKey().toHex(), &error));
+	EXPECT_TRUE(error.contains(QStringLiteral("salt"))) << error.toStdString();
 	EXPECT_EQ(ReadAt(outputPath, wechat4page::PageSize, wechat4page::PageSize).at(1), 'B');
 }
 }

@@ -7,11 +7,6 @@
 
 JUNUOLOG_MODULE("core.view");
 
-static constexpr std::uint32_t gs_defaultAroundRadius = 25;
-static constexpr std::uint32_t gs_maxAroundRadius = 500;
-static constexpr std::uint32_t gs_defaultSearchLimit = 200;
-static constexpr std::uint32_t gs_maxSearchLimit = 2000;
-
 static bool NotOpen(QString *errorMessage)
 {
 	if (errorMessage != nullptr)
@@ -23,6 +18,20 @@ static bool Cancelled(QString *errorMessage)
 {
 	if (errorMessage != nullptr)
 		*errorMessage = QStringLiteral("操作已取消");
+	return false;
+}
+
+static bool FinishOperation(JDatabaseParser *databaseParser, bool succeeded, QString *errorMessage)
+{
+	if (databaseParser->isCancelled())
+		return Cancelled(errorMessage);
+	return succeeded;
+}
+
+static bool LimitError(std::uint32_t maximum, QString *errorMessage)
+{
+	if (errorMessage != nullptr)
+		*errorMessage = QStringLiteral("请求数量超过上限 %1").arg(maximum);
 	return false;
 }
 
@@ -43,6 +52,12 @@ bool JWeChatDBViewManager::locateDatabase(const QString &wxidHint, const QString
 bool JWeChatDBViewManager::openDatabase(const QString &path, JViewDatabaseInfo *info, QString *errorMessage)
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
+	if (m_shutdownRequested.load())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("操作已取消");
+		return false;
+	}
 	JUNUOLOG_INFO("opening the merged database '{}'", path.toStdString());
 	if (info != nullptr)
 		*info = JViewDatabaseInfo();
@@ -51,6 +66,12 @@ bool JWeChatDBViewManager::openDatabase(const QString &path, JViewDatabaseInfo *
 	{
 		const QString reason = errorMessage != nullptr ? *errorMessage : QStringLiteral("unknown error");
 		JUNUOLOG_ERROR("failed to open the merged database '{}': {}", path.toStdString(), reason.toStdString());
+		return false;
+	}
+	if (m_shutdownRequested.load())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("操作已取消");
 		return false;
 	}
 	m_dataset = std::move(dataset);
@@ -82,11 +103,20 @@ bool JWeChatDBViewManager::getConversations(QList<JViewConversation> *items, QSt
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
+	databaseParser->resetCancel();
+	const bool loaded = conversationsCached(databaseParser, items, errorMessage);
+	return FinishOperation(databaseParser, loaded, errorMessage);
+}
+
+bool JWeChatDBViewManager::conversationsCached(JDatabaseParser *databaseParser, QList<JViewConversation> *items,
+	QString *errorMessage)
+{
 	if (!m_conversationsLoaded)
 	{
 		QList<JViewConversation> loaded;
-		databaseParser->resetCancel();
 		if (!databaseParser->loadConversations(&loaded, errorMessage))
+			return false;
+		if (databaseParser->isCancelled())
 			return false;
 		m_conversations = loaded;
 		m_conversationsLoaded = true;
@@ -125,7 +155,8 @@ bool JWeChatDBViewManager::getGroupMembers(const QString &room, QList<JViewGroup
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
 	databaseParser->resetCancel();
-	return databaseParser->loadGroupMembers(room, items, errorMessage);
+	const bool loaded = databaseParser->loadGroupMembers(room, items, errorMessage);
+	return FinishOperation(databaseParser, loaded, errorMessage);
 }
 
 bool JWeChatDBViewManager::loadMessages(const QString &talker, const JViewMessageQuery &query, QList<JViewMessage> *items,
@@ -134,10 +165,12 @@ bool JWeChatDBViewManager::loadMessages(const QString &talker, const JViewMessag
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
+	if (query.limit > JViewLimits::MaxMessagePageSize)
+		return LimitError(JViewLimits::MaxMessagePageSize, errorMessage);
 	databaseParser->resetCancel();
 	const bool loaded = databaseParser->loadMessages(talker, query, items, page, errorMessage);
 	JUNUOLOG_DEBUG("loaded messages for '{}': success={}, items={}", talker.toStdString(), loaded, items != nullptr ? static_cast<int>(items->size()) : 0);
-	return loaded;
+	return FinishOperation(databaseParser, loaded, errorMessage);
 }
 
 bool JWeChatDBViewManager::loadMessagesAround(const QString &talker, std::int64_t createTime,
@@ -146,9 +179,12 @@ bool JWeChatDBViewManager::loadMessagesAround(const QString &talker, std::int64_
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
-	const std::uint32_t capped = radius <= 0 ? gs_defaultAroundRadius : std::min(static_cast<std::uint32_t>(radius), gs_maxAroundRadius);
+	if (radius > 0 && static_cast<std::uint32_t>(radius) > JViewLimits::MaxAroundRadius)
+		return LimitError(JViewLimits::MaxAroundRadius, errorMessage);
+	const std::uint32_t effective = radius <= 0 ? JViewLimits::DefaultAroundRadius : static_cast<std::uint32_t>(radius);
 	databaseParser->resetCancel();
-	return databaseParser->loadMessagesAround(talker, createTime, localId, capped, items, errorMessage);
+	const bool loaded = databaseParser->loadMessagesAround(talker, createTime, localId, effective, items, errorMessage);
+	return FinishOperation(databaseParser, loaded, errorMessage);
 }
 
 bool JWeChatDBViewManager::countMessages(const QString &talker, std::int32_t *count, QString *errorMessage)
@@ -157,7 +193,8 @@ bool JWeChatDBViewManager::countMessages(const QString &talker, std::int32_t *co
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
 	databaseParser->resetCancel();
-	return databaseParser->countMessages(talker, count, errorMessage);
+	const bool loaded = databaseParser->countMessages(talker, count, errorMessage);
+	return FinishOperation(databaseParser, loaded, errorMessage);
 }
 
 bool JWeChatDBViewManager::searchMessages(const QString &keyword, const QString &talker, std::int32_t limit,
@@ -166,11 +203,13 @@ bool JWeChatDBViewManager::searchMessages(const QString &keyword, const QString 
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
-	const std::uint32_t capped = limit <= 0 ? gs_defaultSearchLimit : std::min(static_cast<std::uint32_t>(limit), gs_maxSearchLimit);
+	if (limit > 0 && static_cast<std::uint32_t>(limit) > JViewLimits::MaxSearchLimit)
+		return LimitError(JViewLimits::MaxSearchLimit, errorMessage);
+	const std::uint32_t effective = limit <= 0 ? JViewLimits::DefaultSearchLimit : static_cast<std::uint32_t>(limit);
 	databaseParser->resetCancel();
-	const bool loaded = databaseParser->searchMessages(keyword, talker, capped, items, errorMessage);
+	const bool loaded = databaseParser->searchMessages(keyword, talker, effective, items, errorMessage);
 	JUNUOLOG_DEBUG("search in '{}' finished: success={}, hits={}", talker.toStdString(), loaded, items != nullptr ? static_cast<int>(items->size()) : 0);
-	return loaded;
+	return FinishOperation(databaseParser, loaded, errorMessage);
 }
 
 bool JWeChatDBViewManager::loadStats(JViewStats *stats, QString *errorMessage)
@@ -184,14 +223,17 @@ bool JWeChatDBViewManager::loadStats(JViewStats *stats, QString *errorMessage)
 	std::int64_t total = 0;
 	databaseParser->resetCancel();
 	if (!databaseParser->totalMessages(&total, errorMessage))
-		return false;
+		return FinishOperation(databaseParser, false, errorMessage);
 	result.totalMessages = total;
 	result.contacts = static_cast<std::uint32_t>(databaseParser->contactMap().size());
 	result.orphanMessageTables = databaseParser->orphanMessageTables();
 	QList<JViewConversation> conversations;
-	if (!getConversations(&conversations, errorMessage))
+	const bool loaded = conversationsCached(databaseParser, &conversations, errorMessage);
+	if (!FinishOperation(databaseParser, loaded, errorMessage))
 		return false;
 	result.conversations = static_cast<std::uint32_t>(conversations.size());
+	if (databaseParser->isCancelled())
+		return Cancelled(errorMessage);
 	*stats = result;
 	JUNUOLOG_INFO("database stats: messages={}, contacts={}, conversations={}, orphanTables={}", result.totalMessages, result.contacts, result.conversations,
 	              result.orphanMessageTables);
@@ -216,9 +258,7 @@ bool JWeChatDBViewManager::buildAnalytics(const JViewAnalyticsRequest &request, 
 	const bool built = databaseParser->buildAnalytics(request, conversations, report, errorMessage);
 	JUNUOLOG_INFO("analytics finished: success={}, scope={}, total={}, conversations={}, tables={}, keywords={}", built,
 	              request.conversationScope, report->total, report->conversations, report->scannedTables, report->keywords.size());
-	if (!built && databaseParser->isCancelled())
-		return Cancelled(errorMessage);
-	return built;
+	return FinishOperation(databaseParser, built, errorMessage);
 }
 
 bool JWeChatDBViewManager::loadAvatar(const QString &userName, QByteArray *imageBytes, QString *errorMessage)
@@ -227,7 +267,8 @@ bool JWeChatDBViewManager::loadAvatar(const QString &userName, QByteArray *image
 	if (databaseParser == nullptr)
 		return NotOpen(errorMessage);
 	databaseParser->resetCancel();
-	return databaseParser->loadAvatar(userName, imageBytes, errorMessage);
+	const bool loaded = databaseParser->loadAvatar(userName, imageBytes, errorMessage);
+	return FinishOperation(databaseParser, loaded, errorMessage);
 }
 
 QString JWeChatDBViewManager::getSelfUserName()
@@ -243,4 +284,14 @@ void JWeChatDBViewManager::cancel()
 	JDatabaseParser *databaseParser = parser();
 	if (databaseParser != nullptr)
 		databaseParser->cancel();
+}
+
+void JWeChatDBViewManager::shutdown()
+{
+	m_shutdownRequested.store(true);
+	std::lock_guard<std::mutex> lock(m_mutex);
+	JUNUOLOG_INFO("shutting down the database view manager");
+	JDatabaseParser *databaseParser = parser();
+	if (databaseParser != nullptr)
+		databaseParser->shutdown();
 }

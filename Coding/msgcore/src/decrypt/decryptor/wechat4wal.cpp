@@ -17,12 +17,31 @@ static constexpr int gs_walHeaderSize = 32;
 static constexpr int gs_frameHeaderSize = 24;
 static constexpr int gs_frameSize = gs_frameHeaderSize + wechat4page::PageSize;
 static constexpr std::uint32_t gs_maxPageNumber = 1u << 24;
+static constexpr std::uint32_t gs_walVersion = 3007000u;
 
 static std::uint32_t ReadBigEndian(const char *data)
 {
 	const auto *bytes = reinterpret_cast<const unsigned char *>(data);
 	return (static_cast<std::uint32_t>(bytes[0]) << 24) | (static_cast<std::uint32_t>(bytes[1]) << 16) | (static_cast<std::uint32_t>(bytes[2]) << 8) |
 	       static_cast<std::uint32_t>(bytes[3]);
+}
+
+static std::uint32_t ReadWord(const char *data, bool bigEndian)
+{
+	if (bigEndian)
+		return ReadBigEndian(data);
+	const auto *bytes = reinterpret_cast<const unsigned char *>(data);
+	return (static_cast<std::uint32_t>(bytes[3]) << 24) | (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[1]) << 8) |
+	       static_cast<std::uint32_t>(bytes[0]);
+}
+
+static void ExtendWalChecksum(const char *data, int size, bool bigEndian, std::uint32_t &first, std::uint32_t &second)
+{
+	for (int offset = 0; offset < size; offset += 8)
+	{
+		first += ReadWord(data + offset, bigEndian) + second;
+		second += ReadWord(data + offset + 4, bigEndian) + first;
+	}
 }
 
 static bool IsDatabaseHeader(const QByteArray &page)
@@ -81,15 +100,27 @@ bool wechat4wal::Merge(QFile &database, const QString &walPath, const QByteArray
 		return false;
 	}
 	const std::uint32_t magic = ReadBigEndian(header.constData());
+	const std::uint32_t version = ReadBigEndian(header.constData() + 4);
 	const std::uint32_t pageSize = ReadBigEndian(header.constData() + 8);
-	if ((magic != gs_walMagicEven && magic != gs_walMagicOdd) || pageSize != static_cast<std::uint32_t>(wechat4page::PageSize))
+	if ((magic != gs_walMagicEven && magic != gs_walMagicOdd) || version != gs_walVersion || pageSize != static_cast<std::uint32_t>(wechat4page::PageSize))
 	{
 		SetError(errorMessage, QStringLiteral("unsupported write ahead log layout"));
 		return false;
 	}
-	const QByteArray salt = header.mid(16, 4);
+	const bool bigEndianWords = magic == gs_walMagicOdd;
+	std::uint32_t headerChecksum1 = 0;
+	std::uint32_t headerChecksum2 = 0;
+	ExtendWalChecksum(header.constData(), 24, bigEndianWords, headerChecksum1, headerChecksum2);
+	if (headerChecksum1 != ReadBigEndian(header.constData() + 24) || headerChecksum2 != ReadBigEndian(header.constData() + 28))
+	{
+		SetError(errorMessage, QStringLiteral("write ahead log header checksum is invalid"));
+		return false;
+	}
+	const QByteArray salt = header.mid(16, 8);
 	qint64 committedEnd = gs_walHeaderSize;
-	bool stale = false;
+	QString failure;
+	std::uint32_t frameChecksum1 = headerChecksum1;
+	std::uint32_t frameChecksum2 = headerChecksum2;
 	for (qint64 offset = gs_walHeaderSize; offset + gs_frameSize <= walSize; offset += gs_frameSize)
 	{
 		if (!wal.seek(offset))
@@ -100,23 +131,52 @@ bool wechat4wal::Merge(QFile &database, const QString &walPath, const QByteArray
 		const QByteArray frameHeader = wal.read(gs_frameHeaderSize);
 		if (frameHeader.size() != gs_frameHeaderSize)
 			break;
-		if (ReadBigEndian(frameHeader.constData()) == 0)
+		const std::uint32_t pageNumber = ReadBigEndian(frameHeader.constData());
+		const std::uint32_t databasePages = ReadBigEndian(frameHeader.constData() + 4);
+		if (pageNumber == 0)
 			break;
-		if (frameHeader.mid(8, 4) != salt)
+		if (frameHeader.mid(8, 8) != salt)
 		{
-			stale = true;
+			if (committedEnd == gs_walHeaderSize)
+				failure = QStringLiteral("write ahead log does not belong to this database");
+			else
+				failure = QStringLiteral("write ahead log frame salt does not match the current generation");
 			break;
 		}
-		if (ReadBigEndian(frameHeader.constData() + 4) != 0)
+		const QByteArray pageImage = wal.read(wechat4page::PageSize);
+		if (pageImage.size() != wechat4page::PageSize)
+			break;
+		std::uint32_t nextChecksum1 = frameChecksum1;
+		std::uint32_t nextChecksum2 = frameChecksum2;
+		ExtendWalChecksum(frameHeader.constData(), 8, bigEndianWords, nextChecksum1, nextChecksum2);
+		ExtendWalChecksum(pageImage.constData(), pageImage.size(), bigEndianWords, nextChecksum1, nextChecksum2);
+		if (nextChecksum1 != ReadBigEndian(frameHeader.constData() + 16) || nextChecksum2 != ReadBigEndian(frameHeader.constData() + 20))
+		{
+			failure = QStringLiteral("write ahead log frame checksum is invalid");
+			break;
+		}
+		if (pageNumber > gs_maxPageNumber)
+		{
+			failure = QStringLiteral("write ahead log frame has an invalid page number");
+			break;
+		}
+		if (databasePages != 0 && pageNumber > databasePages)
+		{
+			failure = QStringLiteral("write ahead log frame %1 exceeds the committed database size").arg(pageNumber);
+			break;
+		}
+		frameChecksum1 = nextChecksum1;
+		frameChecksum2 = nextChecksum2;
+		if (databasePages != 0)
 			committedEnd = offset + gs_frameSize;
 	}
-	if (stale && committedEnd == gs_walHeaderSize)
+	if (committedEnd == gs_walHeaderSize)
 	{
-		SetError(errorMessage, QStringLiteral("write ahead log does not belong to this database"));
+		if (failure.isEmpty())
+			return true;
+		SetError(errorMessage, failure);
 		return false;
 	}
-	if (committedEnd == gs_walHeaderSize)
-		return true;
 	QVector<int> pendingNumbers;
 	QVector<QByteArray> pendingPages;
 	for (qint64 offset = gs_walHeaderSize; offset < committedEnd; offset += gs_frameSize)
@@ -165,6 +225,11 @@ bool wechat4wal::Merge(QFile &database, const QString &walPath, const QByteArray
 		}
 		pendingNumbers.clear();
 		pendingPages.clear();
+	}
+	if (!failure.isEmpty())
+	{
+		SetError(errorMessage, failure);
+		return false;
 	}
 	return true;
 }

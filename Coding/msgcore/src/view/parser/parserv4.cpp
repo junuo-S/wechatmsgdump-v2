@@ -42,14 +42,22 @@ bool JParserV4::initialize(QString *errorMessage)
 {
 	if (!loadNameToId(errorMessage))
 		return false;
+	if (isCancelled())
+		return false;
 	if (!buildTableMap(errorMessage))
 		return false;
+	if (isCancelled())
+		return false;
 	if (!loadContactsTable(errorMessage))
+		return false;
+	if (isCancelled())
 		return false;
 	detectSelfUserName();
 	if (!loadSenderNames(errorMessage))
 		return false;
 	detectSelfBySenders();
+	if (isCancelled())
+		return false;
 	m_totalMessages = -1;
 	return true;
 }
@@ -68,6 +76,8 @@ bool JParserV4::loadContactsTable(QString *errorMessage)
 	}
 	while (query.next())
 	{
+		if (isCancelled())
+			return false;
 		JViewContact contact;
 		contact.userName = query.value(1).toString();
 		if (contact.userName.isEmpty())
@@ -98,6 +108,8 @@ bool JParserV4::loadNameToId(QString *errorMessage)
 	}
 	while (query.next())
 	{
+		if (isCancelled())
+			return false;
 		const std::int64_t id = query.value(0).toLongLong();
 		const QString userName = query.value(1).toString();
 		if (!userName.isEmpty())
@@ -129,6 +141,8 @@ bool JParserV4::loadSenderNamesFromTable(QString *errorMessage)
 	}
 	while (query.next())
 	{
+		if (isCancelled())
+			return false;
 		const QString userName = query.value(2).toString();
 		if (userName.isEmpty())
 			continue;
@@ -266,6 +280,8 @@ bool JParserV4::buildTableMap(QString *errorMessage)
 	}
 	while (query.next())
 	{
+		if (isCancelled())
+			return false;
 		const QString talker = query.value(0).toString();
 		if (talker.isEmpty())
 			continue;
@@ -275,6 +291,8 @@ bool JParserV4::buildTableMap(QString *errorMessage)
 		m_talkerToTable.insert(talker, table);
 		m_tableToTalker.insert(table, talker);
 	}
+	if (isCancelled())
+		return false;
 	m_orphanTables = static_cast<std::uint32_t>(m_allMessageTables.size() - m_tableToTalker.size());
 	return true;
 }
@@ -318,6 +336,8 @@ void JParserV4::detectSelfBySenders()
 	int inspected = 0;
 	for (auto it = m_talkerToTable.cbegin(); it != m_talkerToTable.cend() && inspected < 30; ++it)
 	{
+		if (isCancelled())
+			return;
 		const QString talker = it.key();
 		if (talker.endsWith(QStringLiteral("@chatroom")) || talker.startsWith(QStringLiteral("gh_")))
 			continue;
@@ -328,6 +348,8 @@ void JParserV4::detectSelfBySenders()
 			continue;
 		while (query.next())
 		{
+			if (isCancelled())
+				return;
 			const std::int64_t id = query.value(0).toLongLong();
 			const QString userName = m_idToUserName.value(id);
 			if (userName.isEmpty() || userName == talker)
@@ -337,6 +359,8 @@ void JParserV4::detectSelfBySenders()
 			votes[userName] += 1;
 		}
 	}
+	if (isCancelled())
+		return;
 	QString best;
 	int bestVotes = 0;
 	for (auto it = votes.cbegin(); it != votes.cend(); ++it)
@@ -454,12 +478,14 @@ bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QStri
 	if (!tables.isEmpty())
 	{
 		QHash<QString, int> counts;
-		if (CountMessageRows(connection().database(), tables, &counts))
+		if (CountMessageRows(connection().database(), tables, &counts) && !isCancelled())
 		{
 			for (JViewConversation &conversation : result)
 				conversation.messageCount = counts.value(tableForTalker(conversation.talker), 0);
 		}
 	}
+	if (isCancelled())
+		return false;
 	std::sort(result.begin(), result.end(), [this](const JViewConversation &left, const JViewConversation &right) {
 		const bool leftHasMessages = m_talkerToTable.contains(left.talker);
 		const bool rightHasMessages = m_talkerToTable.contains(right.talker);
@@ -469,6 +495,8 @@ bool JParserV4::loadConversations(QList<JViewConversation> *conversations, QStri
 			return left.lastTime > right.lastTime;
 		return left.name < right.name;
 	});
+	if (isCancelled())
+		return false;
 	m_conversationMap.clear();
 	for (const JViewConversation &conversation : result)
 		m_conversationMap.insert(conversation.talker, conversation);
@@ -486,9 +514,13 @@ bool JParserV4::loadMessages(const QString &talker, const JViewMessageQuery &que
 	const QString table = tableForTalker(talker);
 	if (table.isEmpty())
 		return true;
-	std::uint32_t limit = query.limit == 0 ? 50 : query.limit;
-	if (limit > 200)
-		limit = 200;
+	if (query.limit > JViewLimits::MaxMessagePageSize)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请求数量超过上限");
+		return false;
+	}
+	const std::uint32_t limit = query.limit == 0 ? JViewLimits::DefaultMessagePageSize : query.limit;
 	const QString quoted = QuoteIdentifier(table);
 	QString sql = QStringLiteral("SELECT %1 FROM %2 WHERE 1 = 1").arg(QLatin1String(kMessageColumns), quoted);
 	if (query.beforeTime > 0 || query.beforeLocalId > 0)
@@ -540,9 +572,13 @@ bool JParserV4::loadMessagesAround(const QString &talker, std::int64_t createTim
 	const QString table = tableForTalker(talker);
 	if (table.isEmpty())
 		return true;
-	std::uint32_t limit = radius == 0 ? 25 : radius;
-	if (limit > 100)
-		limit = 100;
+	if (radius > JViewLimits::MaxAroundRadius)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请求数量超过上限");
+		return false;
+	}
+	const std::uint32_t limit = radius == 0 ? JViewLimits::DefaultAroundRadius : radius;
 	const QString quoted = QuoteIdentifier(table);
 	const QString columns = QLatin1String(kMessageColumns);
 	QSqlQuery beforeQuery(connection().database());
@@ -566,7 +602,13 @@ bool JParserV4::loadMessagesAround(const QString &talker, std::int64_t createTim
 	}
 	QList<JViewMessage> result;
 	while (beforeQuery.next())
+	{
+		if (isCancelled())
+			return false;
 		result.push_front(decodeRow(beforeQuery, talker));
+	}
+	if (isCancelled())
+		return false;
 	QSqlQuery targetQuery(connection().database());
 	const QString targetSql = QStringLiteral("SELECT %1 FROM %2 WHERE create_time = ? AND local_id = ? LIMIT 1").arg(columns, quoted);
 	if (targetQuery.prepare(targetSql))
@@ -576,6 +618,8 @@ bool JParserV4::loadMessagesAround(const QString &talker, std::int64_t createTim
 		if (targetQuery.exec() && targetQuery.next())
 			result.push_back(decodeRow(targetQuery, talker));
 	}
+	if (isCancelled())
+		return false;
 	QSqlQuery afterQuery(connection().database());
 	const QString afterSql = QStringLiteral("SELECT %1 FROM %2 WHERE (create_time > ? OR (create_time = ? AND local_id > ?)) "
 		"ORDER BY create_time ASC, local_id ASC LIMIT ?").arg(columns, quoted);
@@ -596,7 +640,13 @@ bool JParserV4::loadMessagesAround(const QString &talker, std::int64_t createTim
 		return false;
 	}
 	while (afterQuery.next())
+	{
+		if (isCancelled())
+			return false;
 		result.push_back(decodeRow(afterQuery, talker));
+	}
+	if (isCancelled())
+		return false;
 	*messages = result;
 	return true;
 }
@@ -633,9 +683,13 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			*errorMessage = QStringLiteral("请输入搜索关键词");
 		return false;
 	}
-	std::uint32_t capped = limit == 0 ? 200 : limit;
-	if (capped > 200)
-		capped = 200;
+	if (limit > JViewLimits::MaxSearchLimit)
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("请求数量超过上限");
+		return false;
+	}
+	const std::uint32_t capped = limit == 0 ? JViewLimits::DefaultSearchLimit : limit;
 	QString escaped = keyword;
 	escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
 	escaped.replace(QLatin1Char('%'), QStringLiteral("\\%"));
@@ -672,6 +726,8 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			continue;
 		while (query.next())
 		{
+			if (isCancelled())
+				return false;
 			const std::int64_t localId = query.value(0).toLongLong();
 			const std::int64_t createTime = query.value(1).toLongLong();
 			const quint64 localType = query.value(2).toULongLong();
@@ -702,6 +758,8 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 				break;
 		}
 	}
+	if (isCancelled())
+		return false;
 	return true;
 }
 
@@ -711,9 +769,21 @@ bool JParserV4::loadGroupMembers(const QString &room, QList<JViewGroupMember> *m
 		return false;
 	*members = QList<JViewGroupMember>();
 	if (appendMembersFromRoomBuffer(room, members))
+	{
+		if (isCancelled())
+			return false;
 		return true;
+	}
+	if (isCancelled())
+		return false;
 	if (appendMembersFromMemberTable(room, members))
+	{
+		if (isCancelled())
+			return false;
 		return true;
+	}
+	if (isCancelled())
+		return false;
 	return appendMembersFromIdIndex(room, members, errorMessage);
 }
 
@@ -736,6 +806,8 @@ bool JParserV4::appendMembersFromRoomBuffer(const QString &room, QList<JViewGrou
 	QSet<QString> seen;
 	for (const JChatRoomRosterEntry &entry : roster)
 	{
+		if (isCancelled())
+			return false;
 		if (entry.userName.isEmpty() || seen.contains(entry.userName))
 			continue;
 		seen.insert(entry.userName);
@@ -745,6 +817,8 @@ bool JParserV4::appendMembersFromRoomBuffer(const QString &room, QList<JViewGrou
 		member.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(entry.userName));
 		members->push_back(member);
 	}
+	if (isCancelled())
+		return false;
 	return !members->isEmpty();
 }
 
@@ -762,6 +836,8 @@ bool JParserV4::appendMembersFromMemberTable(const QString &room, QList<JViewGro
 	QSet<QString> seen;
 	while (query.next())
 	{
+		if (isCancelled())
+			return false;
 		const QString userName = query.value(0).toString();
 		if (userName.isEmpty() || seen.contains(userName))
 			continue;
@@ -772,6 +848,8 @@ bool JParserV4::appendMembersFromMemberTable(const QString &room, QList<JViewGro
 		member.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(userName));
 		members->push_back(member);
 	}
+	if (isCancelled())
+		return false;
 	return !members->isEmpty();
 }
 
@@ -805,6 +883,8 @@ bool JParserV4::appendMembersFromIdIndex(const QString &room, QList<JViewGroupMe
 	QSet<QString> seen;
 	while (memberQuery.next())
 	{
+		if (isCancelled())
+			return false;
 		const QString userName = m_idToUserName.value(memberQuery.value(0).toLongLong());
 		if (userName.isEmpty() || seen.contains(userName))
 			continue;
@@ -815,6 +895,8 @@ bool JParserV4::appendMembersFromIdIndex(const QString &room, QList<JViewGroupMe
 		member.hasChatHistory = m_allMessageTables.contains(tableNameForTalker(userName));
 		members->push_back(member);
 	}
+	if (isCancelled())
+		return false;
 	return true;
 }
 
@@ -862,7 +944,11 @@ bool JParserV4::totalMessages(std::int64_t *total, QString *errorMessage)
 		}
 		if (query.next())
 			sum += query.value(0).toLongLong();
+		if (isCancelled())
+			return false;
 	}
+	if (isCancelled())
+		return false;
 	m_totalMessages = sum;
 	*total = sum;
 	return true;

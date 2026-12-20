@@ -99,7 +99,9 @@ static void FillAppMessage(const QString &payload, JMessageType type, JViewConte
 		break;
 	case JMessageType::Quote:
 	{
-		const QString refer = JAppMessageXml::field(payload, QStringLiteral("refermsg"));
+		QString refer = JAppMessageXml::rawField(payload, QStringLiteral("refermsg"));
+		if (!refer.contains(QLatin1Char('<')))
+			refer = JAppMessageXml::decodeEntities(refer);
 		content->quoteSender = JAppMessageXml::field(refer, QStringLiteral("displayname"));
 		content->quoteText = StripSenderPrefix(JAppMessageXml::plainText(JAppMessageXml::field(refer, QStringLiteral("content"))), senderUserName);
 		break;

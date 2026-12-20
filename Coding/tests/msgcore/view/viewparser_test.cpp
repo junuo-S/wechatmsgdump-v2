@@ -482,3 +482,47 @@ TEST(JViewParserTest, ClassifiesV4Contacts)
 	EXPECT_EQ(visible, contacts.size());
 	manager->closeDatabase();
 }
+
+static void ExpectQueryLimits(const QString &path)
+{
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	JViewMessageQuery query;
+	query.limit = JViewLimits::MaxMessagePageSize + 1;
+	QList<JViewMessage> messages;
+	JViewMessagePage page;
+	EXPECT_FALSE(manager->loadMessages(QStringLiteral("alice"), query, &messages, &page, &errorMessage));
+	EXPECT_NE(errorMessage.indexOf(QStringLiteral("上限")), -1);
+	query.limit = JViewLimits::MaxMessagePageSize;
+	EXPECT_TRUE(manager->loadMessages(QStringLiteral("alice"), query, &messages, &page, &errorMessage))
+		<< errorMessage.toStdString();
+	EXPECT_FALSE(manager->loadMessagesAround(QStringLiteral("alice"), 0, 0,
+		JViewLimits::MaxAroundRadius + 1, &messages, &errorMessage));
+	EXPECT_NE(errorMessage.indexOf(QStringLiteral("上限")), -1);
+	EXPECT_TRUE(manager->loadMessagesAround(QStringLiteral("alice"), 0, 0,
+		JViewLimits::MaxAroundRadius, &messages, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewSearchHit> hits;
+	EXPECT_FALSE(manager->searchMessages(QStringLiteral("message"), QString(), JViewLimits::MaxSearchLimit + 1,
+		&hits, &errorMessage));
+	EXPECT_NE(errorMessage.indexOf(QStringLiteral("上限")), -1);
+	EXPECT_TRUE(manager->searchMessages(QStringLiteral("message"), QString(), JViewLimits::MaxSearchLimit,
+		&hits, &errorMessage)) << errorMessage.toStdString();
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, RejectsOversizedQueriesForV39)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	ExpectQueryLimits(JViewFixture::CreateV39Database(directory.path()));
+}
+
+TEST(JViewParserTest, RejectsOversizedQueriesForV4)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	ExpectQueryLimits(JViewFixture::CreateV4Database(directory.path()));
+}

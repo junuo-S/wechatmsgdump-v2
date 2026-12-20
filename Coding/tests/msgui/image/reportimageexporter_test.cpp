@@ -4,10 +4,12 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QVariantList>
@@ -117,6 +119,7 @@ private slots:
 	void ignoresSecondCaptureWhileBusy();
 	void clearDiscardsPendingCapture();
 	void capturesAnalyticsCharts();
+	void releasesReplacedGrabResult();
 };
 
 void ReportImageExporterTest::rejectsMissingWindow()
@@ -263,6 +266,28 @@ void ReportImageExporterTest::capturesAnalyticsCharts()
 	QVERIFY(hasAccentPixels(image, scaledDailyRect));
 	QVERIFY(hasAccentPixels(image, scaledHourlyRect));
 	QVERIFY(hasAccentPixels(image, scaledCloudRect));
+}
+
+void ReportImageExporterTest::releasesReplacedGrabResult()
+{
+	QQmlEngine engine;
+	QQuickWindow window;
+	window.resize(240, 160);
+	window.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&window));
+	const auto item = makeItem(window, engine);
+	QVERIFY(item != nullptr);
+	JReportImageExporter exporter;
+	QSignalSpy finished(&exporter, &JReportImageExporter::captureFinished);
+	exporter.capture(item.get(), QSize(200, 160));
+	QVERIFY(finished.wait(5000));
+	QCOMPARE(finished.first().first().toBool(), true);
+	QPointer<QObject> firstResult(exporter.grabResult().data());
+	QVERIFY(!firstResult.isNull());
+	exporter.capture(item.get(), QSize(120, 80));
+	QVERIFY(firstResult.isNull());
+	QVERIFY(finished.wait(5000));
+	QCOMPARE(finished.last().first().toBool(), true);
 }
 
 QTEST_MAIN(ReportImageExporterTest)

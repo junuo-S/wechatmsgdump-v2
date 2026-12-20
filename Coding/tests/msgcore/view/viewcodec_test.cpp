@@ -34,6 +34,22 @@ TEST(JViewCodecTest, DecodesEntities)
 	EXPECT_EQ(JAppMessageXml::decodeEntities(QStringLiteral("&lt;tag&gt;&amp;&quot;q&quot;&#39;&#x4e2d;")), QStringLiteral("<tag>&\"q\"'中"));
 }
 
+TEST(JViewCodecTest, DecodesEntitiesOnce)
+{
+	EXPECT_EQ(JAppMessageXml::decodeEntities(QStringLiteral("&amp;#60;")), QStringLiteral("&#60;"));
+	EXPECT_EQ(JAppMessageXml::decodeEntities(QStringLiteral("&amp;lt;")), QStringLiteral("&lt;"));
+	EXPECT_EQ(JAppMessageXml::decodeEntities(QStringLiteral("&#x1F600;")), QStringLiteral("😀"));
+	EXPECT_EQ(JAppMessageXml::decodeEntities(QStringLiteral("&unknown;")), QStringLiteral("&unknown;"));
+	EXPECT_EQ(JAppMessageXml::decodeEntities(QStringLiteral("&unterminated")), QStringLiteral("&unterminated"));
+}
+
+TEST(JViewCodecTest, KeepsCdataContentLiteral)
+{
+	const QString xml = QStringLiteral("<msg><title><![CDATA[Tom &amp; Jerry &lt;tag&gt;]]></title></msg>");
+	EXPECT_EQ(JAppMessageXml::field(xml, QStringLiteral("title")), QStringLiteral("Tom &amp; Jerry &lt;tag&gt;"));
+	EXPECT_EQ(JAppMessageXml::rawField(xml, QStringLiteral("title")), QStringLiteral("Tom &amp; Jerry &lt;tag&gt;"));
+}
+
 TEST(JViewCodecTest, ScansProtobufFields)
 {
 	QByteArray data;
@@ -154,4 +170,20 @@ TEST(JViewCodecTest, StripsSenderPrefixFromQuotedContent)
 	EXPECT_EQ(content.title, QStringLiteral("reply body"));
 	EXPECT_EQ(content.quoteSender, QStringLiteral("Alice"));
 	EXPECT_EQ(content.quoteText, QStringLiteral("quoted body"));
+}
+
+TEST(JViewCodecTest, DecodesQuotedFieldsOneLayer)
+{
+	const QString xml = QStringLiteral("<msg><appmsg><title>reply body</title><type>57</type>"
+		"<refermsg><displayname>Alice &amp; Bob</displayname><content>Tom &amp; Jerry</content></refermsg>"
+		"</appmsg></msg>");
+	JMessageBodyInput input;
+	input.rawType = 49;
+	input.rawSubType = 57;
+	input.payload = xml;
+	input.senderUserName = QStringLiteral("alice01");
+	JViewContent content;
+	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Quote);
+	EXPECT_EQ(content.quoteSender, QStringLiteral("Alice & Bob"));
+	EXPECT_EQ(content.quoteText, QStringLiteral("Tom & Jerry"));
 }

@@ -18,7 +18,7 @@ public:
 	JHookSession &operator=(const JHookSession &) = delete;
 	bool connect(SECURITY_ATTRIBUTES *attributes, DWORD timeoutMs, QString *errorMessage);
 	bool start(std::uint64_t aesRva, const QByteArray &prologue, const std::string &journalName, const std::string &eventName, QString *errorMessage);
-	void stop();
+	bool stop(QString *errorMessage);
 
 private:
 	bool createChannel(SECURITY_ATTRIBUTES *attributes);

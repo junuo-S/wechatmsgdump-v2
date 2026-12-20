@@ -10,6 +10,16 @@
 
 #include "core_types.h"
 
+namespace JViewLimits
+{
+constexpr std::uint32_t DefaultMessagePageSize = 50;
+constexpr std::uint32_t MaxMessagePageSize = 200;
+constexpr std::uint32_t DefaultAroundRadius = 25;
+constexpr std::uint32_t MaxAroundRadius = 500;
+constexpr std::uint32_t DefaultSearchLimit = 200;
+constexpr std::uint32_t MaxSearchLimit = 2000;
+}
+
 enum class JMessageType : std::uint16_t
 {
 	Unknown = 0,
@@ -181,7 +191,7 @@ struct JViewMessageQuery
 {
 	std::int64_t beforeTime = 0;
 	std::int64_t beforeLocalId = 0;
-	std::uint32_t limit = 50;
+	std::uint32_t limit = JViewLimits::DefaultMessagePageSize;
 	bool older = true;
 };
 
@@ -280,6 +290,8 @@ struct JViewAnalyticsReport
 	bool sentAvailable = true;
 	bool keywordsAvailable = false;
 	bool keywordsTruncated = false;
+	bool partial = false;
+	std::uint32_t failedTables = 0;
 	std::uint32_t scannedTables = 0;
 	std::uint32_t skippedTables = 0;
 	std::uint32_t skippedRows = 0;

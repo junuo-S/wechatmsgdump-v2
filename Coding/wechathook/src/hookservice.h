@@ -28,10 +28,11 @@ private:
 	bool startCapture(const hookipc::StartRequest &request, std::string &error);
 	bool stopCapture();
 	bool stopCaptureLocked();
+	bool stopCaptureIfGeneration(std::uint64_t generation);
 	bool attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error);
-	void detachJournal(bool releaseMappings = true);
+	void detachJournal();
 	void wipeJournal();
-	void armWatchdog(std::chrono::milliseconds timeout);
+	void armWatchdog(std::chrono::milliseconds timeout, std::uint64_t generation);
 	void disarmWatchdog();
 	void stopWatchdog();
 	void watchdogLoop();
@@ -44,11 +45,13 @@ private:
 	std::atomic<HANDLE> m_event{nullptr};
 	std::mutex m_captureMutex;
 	bool m_capturing = false;
+	std::uint64_t m_captureGeneration = 0;
 	std::atomic<bool> m_restorePending{false};
 	HANDLE m_watchdogThread = nullptr;
 	std::mutex m_watchdogMutex;
 	std::condition_variable m_watchdogCondition;
 	bool m_watchdogQuit = false;
 	bool m_watchdogArmed = false;
+	std::uint64_t m_watchdogGeneration = 0;
 	std::chrono::steady_clock::time_point m_watchdogDeadline;
 };

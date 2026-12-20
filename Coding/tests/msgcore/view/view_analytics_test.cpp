@@ -429,3 +429,40 @@ TEST(ViewAnalytics, PreCancelledRequestFails)
 	EXPECT_NE(errorMessage.indexOf(QStringLiteral("操作已取消")), -1);
 	manager->closeDatabase();
 }
+
+TEST(ViewAnalytics, PartialFailureIsReported)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/wmd-analytics-partial-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	const QString brokenTable = FixtureMessageTable(JViewFixture::GroupTalker());
+	const QString connectionName = QStringLiteral("wmd_fixture_break_analytics");
+	bool renamed = false;
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+		database.setDatabaseName(path);
+		ASSERT_TRUE(database.open());
+		QSqlQuery query(database);
+		renamed = query.exec(QStringLiteral("ALTER TABLE \"%1\" RENAME COLUMN local_type TO local_type_broken").arg(brokenTable));
+		database.close();
+	}
+	QSqlDatabase::removeDatabase(connectionName);
+	ASSERT_TRUE(renamed);
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewConversation> conversations;
+	ASSERT_TRUE(manager->getConversations(&conversations, &errorMessage)) << errorMessage.toStdString();
+	JViewAnalyticsRequest request;
+	request.includeKeywords = true;
+	JViewAnalyticsReport report;
+	ASSERT_TRUE(manager->buildAnalytics(request, conversations, &report, &errorMessage)) << errorMessage.toStdString();
+	EXPECT_TRUE(report.partial);
+	EXPECT_EQ(report.failedTables, 1u);
+	EXPECT_EQ(report.scannedTables, 2u);
+	EXPECT_EQ(report.total, 7);
+	manager->closeDatabase();
+}

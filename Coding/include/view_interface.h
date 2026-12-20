@@ -28,4 +28,5 @@ interface __declspec(uuid("6f0a3b21-6d5c-4c1e-9c2a-3b4d5e6f7a06")) IJWeChatDBVie
 	virtual bool loadAvatar(const QString &userName, QByteArray *imageBytes, QString *errorMessage) = 0;
 	virtual QString getSelfUserName() = 0;
 	virtual void cancel() = 0;
+	virtual void shutdown() = 0;
 };

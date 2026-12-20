@@ -107,9 +107,10 @@ Rectangle {
                     text: qsTr("Click to copy")
                     color: Theme.accent
                     font.pixelSize: 10
-                    MouseArea {
+                    ClickArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
+                        accessibleName: qsTr("Copy conversation ID")
                         onClicked: panel.copyText(panel.view !== null ? panel.view.currentTalker : "")
                     }
                 }

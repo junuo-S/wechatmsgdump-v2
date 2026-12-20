@@ -6,6 +6,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QThread>
+#include <QUrl>
 #include <QVariant>
 
 #include "base/sql_identifier.h"
@@ -22,7 +23,8 @@ static QString ToImmutableUri(const QString &path)
 {
 	QString normalized = QFileInfo(path).absoluteFilePath();
 	normalized.replace(QLatin1Char('\\'), QLatin1Char('/'));
-	return QStringLiteral("file:") + normalized + QStringLiteral("?immutable=1");
+	const QByteArray encoded = QUrl::toPercentEncoding(normalized, QByteArrayLiteral("/:"));
+	return QStringLiteral("file:") + QString::fromLatin1(encoded) + QStringLiteral("?immutable=1");
 }
 
 JSqliteConnection::JSqliteConnection() = default;

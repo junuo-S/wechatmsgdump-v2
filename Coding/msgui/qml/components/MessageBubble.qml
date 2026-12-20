@@ -179,6 +179,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.bodyText()
+                textFormat: Text.PlainText
                 color: Theme.textSecondary
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
@@ -213,6 +214,7 @@ Item {
                     visible: root.isGroup && !root.isSelf && hasText(root.message.senderName)
                     width: bubbleBox.width
                     text: hasText(root.message.senderName) ? root.message.senderName : ""
+                    textFormat: Text.PlainText
                     color: Theme.textSecondary
                     font.pixelSize: 11
                     elide: Text.ElideRight
@@ -286,6 +288,7 @@ Item {
 
                                 Text {
                                     text: hasText(root.content.quoteSender) ? root.content.quoteSender : ""
+                                    textFormat: Text.PlainText
                                     width: parent.width
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
@@ -297,6 +300,7 @@ Item {
 
                                 Text {
                                     text: root.content.quoteText
+                                    textFormat: Text.PlainText
                                     width: parent.width
                                     color: Theme.textRegular
                                     font.pixelSize: 12
@@ -313,6 +317,7 @@ Item {
                             visible: hasText(root.content.description) && root.content.description !== root.bodyText()
                             width: root.contentWidth
                             text: root.content.description
+                            textFormat: Text.PlainText
                             color: Theme.textSecondary
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -330,10 +335,12 @@ Item {
                         }
                     }
 
-                    MouseArea {
+                    ClickArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.RightButton
                         cursorShape: Qt.IBeamCursor
+                        keyboardFocusable: false
+                        accessibleRole: Accessible.NoRole
                         onClicked: {
                             var point = mapToItem(root, mouse.x, mouse.y)
                             textMenu.x = point.x

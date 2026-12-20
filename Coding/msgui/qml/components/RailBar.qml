@@ -47,6 +47,7 @@ Rectangle {
         }
 
         IconButton {
+            accessibleName: qsTr("Chats")
             Layout.alignment: Qt.AlignHCenter
             boxSize: 40
             iconSize: 26
@@ -56,6 +57,7 @@ Rectangle {
         }
 
         IconButton {
+            accessibleName: qsTr("Contacts")
             Layout.alignment: Qt.AlignHCenter
             boxSize: 40
             iconSize: 26
@@ -66,6 +68,7 @@ Rectangle {
 
         // Chat statistics for the selected conversation or the whole database.
         IconButton {
+            accessibleName: qsTr("Chat analytics")
             Layout.alignment: Qt.AlignHCenter
             boxSize: 40
             iconSize: 26
@@ -102,8 +105,9 @@ Rectangle {
                 }
             }
 
-            MouseArea {
+            ClickArea {
                 id: backArea
+                accessibleName: qsTr("Back")
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor

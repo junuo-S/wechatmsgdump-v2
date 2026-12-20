@@ -36,12 +36,12 @@ JCoreClient::JCoreClient(QObject *parent)
 JCoreClient::~JCoreClient()
 {
 	JUNUOLOG_DEBUG("core client is being destroyed");
+	if (m_manager)
+		m_manager->detachObserver(this);
 	m_taskThread.quit();
 	m_taskThread.wait();
 	delete m_taskHost;
 	m_taskHost = nullptr;
-	if (m_manager)
-		m_manager->detachObserver(this);
 }
 
 QString JCoreClient::version() const

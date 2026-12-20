@@ -118,6 +118,13 @@ static QString QuoteName(const QString &name)
 	return QLatin1Char('"') + escaped + QLatin1Char('"');
 }
 
+static QString QuoteLiteral(const QString &value)
+{
+	QString escaped = value;
+	escaped.replace(QLatin1Char('\''), QLatin1String("''"));
+	return QLatin1Char('\'') + escaped + QLatin1Char('\'');
+}
+
 QSet<std::int64_t> JAnalyticsSchema::selfIdsFor(const JSqliteConnection &connection, const QString &table,
 	const QString &talker, const QString &selfUserName) const
 {
@@ -198,6 +205,27 @@ QString JAnalyticsSchema::selfExpression(const QSet<std::int64_t> &selfIds) cons
 	for (std::int64_t id : selfIds)
 		ids.append(QString::number(id));
 	return QStringLiteral("(CASE WHEN real_sender_id IN (%1) THEN 1 ELSE 0 END)").arg(ids.join(QLatin1Char(',')));
+}
+
+QString JAnalyticsSchema::selfExpressionFor(const JSqliteConnection &connection, const QString &table, const QString &talker,
+	const QString &selfUserName, bool *selfKnown) const
+{
+	if (selfKnown != nullptr)
+		*selfKnown = true;
+	if (version == WeChatVersion::V39Version)
+		return selfExpression(QSet<std::int64_t>());
+	if (selfSource == JAnalyticsSelfSource::SenderTable && !selfUserName.isEmpty())
+	{
+		if (selfKnown != nullptr)
+			*selfKnown = senderMapAvailable(connection, table);
+		return QStringLiteral("(CASE WHEN real_sender_id IN (SELECT local_id FROM wmd_sender WHERE table_name = %1 AND user_name = %2) THEN 1 ELSE 0 END)")
+			.arg(QuoteLiteral(table), QuoteLiteral(selfUserName));
+	}
+	const QSet<std::int64_t> selfIds = selfIdsFor(connection, table, talker, selfUserName);
+	if (selfKnown != nullptr)
+		*selfKnown = version != WeChatVersion::V4Version || !selfIds.isEmpty() ||
+			(!selfUserName.isEmpty() && senderMapAvailable(connection, table));
+	return selfExpression(selfIds);
 }
 
 QString JAnalyticsSchema::textExpression() const

@@ -4,6 +4,8 @@
 
 #include <openssl/evp.h>
 
+#include <limits>
+
 #include <QByteArray>
 #include <QCryptographicHash>
 #include <QFile>
@@ -52,13 +54,19 @@ static bool DeriveKeys(const QByteArray &salt, const QByteArray &hexKey, QByteAr
 	return true;
 }
 
-static bool VerifyFirstPage(const QByteArray &firstPage, const QByteArray &macKey)
+static bool VerifyPage(const QByteArray &page, int pageSize, std::uint32_t pageNumber, const QByteArray &macKey)
 {
+	const int authenticatedLength = pageSize - 32;
+	if (page.size() != pageSize || authenticatedLength < 0)
+		return false;
 	QMessageAuthenticationCode hashMac(QCryptographicHash::Sha1);
 	hashMac.setKey(macKey);
-	hashMac.addData(firstPage.left(4064 - 16));
-	hashMac.addData(QByteArray::fromHex("01000000"));
-	return hashMac.result().compare(firstPage.mid(firstPage.size() - 32, 20)) == 0;
+	hashMac.addData(page.constData(), authenticatedLength);
+	const std::uint8_t number[4] = {
+		static_cast<std::uint8_t>(pageNumber), static_cast<std::uint8_t>(pageNumber >> 8), static_cast<std::uint8_t>(pageNumber >> 16),
+		static_cast<std::uint8_t>(pageNumber >> 24)};
+	hashMac.addData(reinterpret_cast<const char *>(number), sizeof(number));
+	return hashMac.result().compare(page.mid(authenticatedLength, 20)) == 0;
 }
 
 static bool WriteDecryptedPage(QFile &output, junuo::qt::crypto::Aes256CbcDecryptor &decryptor, const uchar *page, int pageSize,
@@ -108,6 +116,13 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 	}
 	const QByteArray salt = QByteArray::fromRawData(reinterpret_cast<const char *>(inputFileMapPtr), 16);
 	const QByteArray firstPage = QByteArray::fromRawData(reinterpret_cast<const char *>(inputFileMapPtr + 16), gs_pageSize - 16);
+	const quint64 pageCount = static_cast<quint64>(inputFileSize / gs_pageSize);
+	if (pageCount > (std::numeric_limits<std::uint32_t>::max)())
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("invalid database size");
+		return false;
+	}
 	QByteArray encryptionKey;
 	QByteArray macKey;
 	if (!DeriveKeys(salt, key, encryptionKey, macKey))
@@ -118,8 +133,20 @@ bool JWeChatDBDecryptorV3::decryptFile(const QString &sourcePath, const QString 
 			*errorMessage = QStringLiteral("cannot derive the database key");
 		return false;
 	}
-	if (!VerifyFirstPage(firstPage, macKey))
+	if (!VerifyPage(firstPage, gs_pageSize - 16, 1, macKey))
 	{
+		encryptionKey.fill(0);
+		macKey.fill(0);
+		if (errorMessage)
+			*errorMessage = QStringLiteral("HMAC mismatch");
+		return false;
+	}
+	for (std::uint64_t pageIndex = 1; pageIndex < pageCount; ++pageIndex)
+	{
+		const uchar *page = inputFileMapPtr + pageIndex * gs_pageSize;
+		if (VerifyPage(QByteArray::fromRawData(reinterpret_cast<const char *>(page), gs_pageSize), gs_pageSize,
+		               static_cast<std::uint32_t>(pageIndex + 1), macKey))
+			continue;
 		encryptionKey.fill(0);
 		macKey.fill(0);
 		if (errorMessage)

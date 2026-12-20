@@ -410,3 +410,78 @@ TEST(MergerTest, EmbedsTheSelfUserNameFromTheAccountFolder)
 		             EXPECT_EQ(query.value(0).toString(), QStringLiteral("wxid_owner"));
 	             });
 }
+
+TEST(MergerTest, CreatesNonUniqueIndexesForMergedQueryPaths)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("msg.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	WithDatabase(sourcePath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral(
+		                 "CREATE TABLE MSG (localId INTEGER PRIMARY KEY, StrTalker TEXT, CreateTime INTEGER)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE Msg_deadbeef (local_id INTEGER PRIMARY KEY, create_time INTEGER)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE chat_room (username TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE head_image (username TEXT, update_time INTEGER)")));
+	             });
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{sourcePath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_TRUE(report.succeeded);
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery indexes(database);
+		             ASSERT_TRUE(indexes.exec(QStringLiteral(
+		                 "SELECT name FROM main.sqlite_master WHERE type = 'index' AND name LIKE 'wmd_idx_%' ORDER BY name")));
+		             QStringList names;
+		             while (indexes.next())
+			             names.append(indexes.value(0).toString());
+		             EXPECT_EQ(names,
+		                 QStringList({QStringLiteral("wmd_idx_Msg_deadbeef_time"), QStringLiteral("wmd_idx_chat_room_username"),
+		                     QStringLiteral("wmd_idx_head_image_user"), QStringLiteral("wmd_idx_msg_talker_time"),
+		                     QStringLiteral("wmd_idx_msg_time")}));
+		             for (const QString &table : {QStringLiteral("MSG"), QStringLiteral("Msg_deadbeef")})
+		             {
+			             QSqlQuery list(database);
+			             ASSERT_TRUE(list.exec(QStringLiteral("PRAGMA main.index_list(%1)").arg(table)));
+			             while (list.next())
+			             {
+				             if (list.value(1).toString().startsWith(QStringLiteral("wmd_idx_")))
+					             EXPECT_EQ(list.value(2).toInt(), 0) << table.toStdString();
+			             }
+		             }
+	             });
+}
+
+TEST(MergerTest, RollsBackTheWholeSourceWhenSenderNamesCannotBeEmbedded)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("msg.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	WithDatabase(sourcePath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE Name2Id (user_name TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE Msg_deadbeef (real_sender_id INTEGER)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE wmd_sender (unexpected TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("INSERT INTO Name2Id (rowid, user_name) VALUES (1, 'wxid_peer')")));
+	             });
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{sourcePath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_FALSE(report.succeeded);
+	EXPECT_EQ(report.failedDatabases, 1);
+	EXPECT_EQ(report.mergedDatabases, 0);
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery tables(database);
+		             ASSERT_TRUE(tables.exec(QStringLiteral("SELECT COUNT(*) FROM main.sqlite_master WHERE type = 'table' AND name = 'Msg_deadbeef'")));
+		             ASSERT_TRUE(tables.next());
+		             EXPECT_EQ(tables.value(0).toInt(), 0);
+	             });
+}

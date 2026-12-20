@@ -31,6 +31,15 @@ bool JViewDataset::open(const QString &path, JViewDatabaseInfo *info, QString *e
 	}
 	if (!m_parser->initialize(errorMessage))
 	{
+		if (m_parser->isCancelled() && errorMessage != nullptr)
+			*errorMessage = QStringLiteral("操作已取消");
+		close();
+		return false;
+	}
+	if (m_parser->isCancelled())
+	{
+		if (errorMessage != nullptr)
+			*errorMessage = QStringLiteral("操作已取消");
 		close();
 		return false;
 	}

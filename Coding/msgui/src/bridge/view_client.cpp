@@ -12,6 +12,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <exception>
+
 #include "junuolog/junuolog.h"
 #include "view_personinfo.h"
 
@@ -164,6 +166,8 @@ static QVariantMap analyticsReportToVariant(const JViewAnalyticsReport &report)
 	map.insert(QStringLiteral("sentAvailable"), report.sentAvailable);
 	map.insert(QStringLiteral("keywordsAvailable"), report.keywordsAvailable);
 	map.insert(QStringLiteral("keywordsTruncated"), report.keywordsTruncated);
+	map.insert(QStringLiteral("partial"), report.partial);
+	map.insert(QStringLiteral("failedTables"), static_cast<int>(report.failedTables));
 	map.insert(QStringLiteral("scannedTables"), static_cast<int>(report.scannedTables));
 	map.insert(QStringLiteral("skippedTables"), static_cast<int>(report.skippedTables));
 	map.insert(QStringLiteral("skippedRows"), static_cast<int>(report.skippedRows));
@@ -254,23 +258,20 @@ JViewClient::JViewClient(QObject *parent)
 
 JViewClient::~JViewClient()
 {
+	m_shuttingDown.store(true);
 	++m_generation;
 	if (m_analyticsCancel != nullptr)
 		m_analyticsCancel->store(true);
 	++m_analyticsGeneration;
 	if (m_manager != nullptr)
-	{
-		m_manager->cancel();
-		if (m_taskHost != nullptr)
-			QMetaObject::invokeMethod(m_taskHost, [this]() { m_manager->closeDatabase(); }, Qt::BlockingQueuedConnection);
-	}
-	m_taskThread.quit();
-	if (!m_taskThread.wait(20000))
-	{
-		JUNUOLOG_WARN("the database task thread did not finish within the shutdown timeout");
-		m_taskThread.terminate();
-		m_taskThread.wait(5000);
-	}
+		m_manager->shutdown();
+	if (m_taskHost != nullptr)
+		QMetaObject::invokeMethod(m_taskHost, [this]() {
+			if (m_manager != nullptr)
+				m_manager->closeDatabase();
+			m_taskThread.quit();
+		}, Qt::QueuedConnection);
+	m_taskThread.wait();
 	JAvatarImageProvider::clear();
 }
 
@@ -415,7 +416,48 @@ QString JViewClient::analyticsError() const
 
 void JViewClient::post(const std::function<void()> &task)
 {
-	QMetaObject::invokeMethod(m_taskHost, task, Qt::QueuedConnection);
+	QMetaObject::invokeMethod(m_taskHost, [this, task]() {
+		if (m_shuttingDown.load())
+			return;
+		try
+		{
+			task();
+		}
+		catch (const std::exception &exception)
+		{
+			reportTaskFailure(QString::fromUtf8(exception.what()));
+		}
+		catch (...)
+		{
+			reportTaskFailure(QStringLiteral("未知错误"));
+		}
+	}, Qt::QueuedConnection);
+}
+
+void JViewClient::reportTaskFailure(const QString &message)
+{
+	const QString detail = message.isEmpty() ? QStringLiteral("未知错误") : message;
+	QMetaObject::invokeMethod(this, [this, detail]() {
+		if (m_shuttingDown.load())
+			return;
+		if (m_loading)
+		{
+			m_loading = false;
+			emit loadingChanged();
+		}
+		if (m_searching)
+		{
+			m_searching = false;
+			emit searchChanged();
+		}
+		if (m_analyticsBusy)
+		{
+			m_analyticsCancel.reset();
+			m_analyticsBusy = false;
+			emit analyticsChanged();
+		}
+		setError(QStringLiteral("操作失败：%1").arg(detail));
+	}, Qt::QueuedConnection);
 }
 
 void JViewClient::setState(const QString &state)
@@ -432,17 +474,46 @@ void JViewClient::setError(const QString &message)
 	emit errorChanged();
 }
 
+void JViewClient::setMessageCount(int count)
+{
+	if (m_messageCount == count)
+		return;
+	m_messageCount = count;
+	emit messageCountChanged();
+}
+
+void JViewClient::setHasOlder(bool hasOlder)
+{
+	if (m_hasOlder == hasOlder)
+		return;
+	m_hasOlder = hasOlder;
+	emit hasOlderChanged();
+}
+
+void JViewClient::setFocusLocalId(qint64 localId)
+{
+	if (m_focusLocalId == localId)
+		return;
+	m_focusLocalId = localId;
+	emit focusChanged();
+}
+
+void JViewClient::consumeFocus()
+{
+	setFocusLocalId(0);
+}
+
 void JViewClient::resetConversation()
 {
 	m_messages.clear();
 	m_currentTalker.clear();
 	m_currentTitle.clear();
 	m_currentKind = 0;
-	m_messageCount = 0;
-	m_hasOlder = false;
+	setMessageCount(0);
+	setHasOlder(false);
 	m_firstTime = 0;
 	m_firstLocalId = 0;
-	m_focusLocalId = 0;
+	setFocusLocalId(0);
 	++m_loadingToken;
 	if (m_loading)
 	{
@@ -685,10 +756,11 @@ void JViewClient::selectConversation(const QString &talker)
 	m_currentTitle = title;
 	m_currentKind = kind;
 	m_messages.clear();
-	m_messageCount = 0;
-	m_hasOlder = false;
+	setMessageCount(0);
+	setHasOlder(false);
 	m_firstTime = 0;
 	m_firstLocalId = 0;
+	setFocusLocalId(0);
 	m_loading = true;
 	emit messagesChanged();
 	emit conversationChanged();
@@ -725,12 +797,11 @@ void JViewClient::selectConversation(const QString &talker)
 				return;
 			}
 			m_messages = list;
-			m_messageCount = count;
-			m_hasOlder = hasOlder;
+			setMessageCount(count);
+			setHasOlder(hasOlder);
 			m_firstTime = firstTime;
 			m_firstLocalId = firstLocalId;
 			emit messagesChanged();
-			emit conversationChanged();
 		}, Qt::QueuedConnection);
 	});
 }
@@ -739,6 +810,7 @@ void JViewClient::loadOlder()
 {
 	if (m_manager == nullptr || m_currentTalker.isEmpty() || !m_hasOlder || m_loading)
 		return;
+	setFocusLocalId(0);
 	m_loading = true;
 	emit loadingChanged();
 	const quint64 loadingToken = ++m_loadingToken;
@@ -776,12 +848,11 @@ void JViewClient::loadOlder()
 				return;
 			}
 			m_messages = list + m_messages;
-			m_hasOlder = hasOlder;
+			setHasOlder(hasOlder);
 			m_firstTime = firstTime;
 			m_firstLocalId = firstLocalId;
 			emit messagesPrepended(added);
 			emit messagesChanged();
-			emit conversationChanged();
 		}, Qt::QueuedConnection);
 	});
 }
@@ -792,6 +863,7 @@ void JViewClient::loadAround(qint64 createTime, qint64 localId)
 		return;
 	m_loading = true;
 	emit loadingChanged();
+	setFocusLocalId(0);
 	const quint64 loadingToken = ++m_loadingToken;
 	const quint64 generation = ++m_generation;
 	const QString talker = m_currentTalker;
@@ -817,13 +889,11 @@ void JViewClient::loadAround(qint64 createTime, qint64 localId)
 				return;
 			}
 			m_messages = list;
-			m_hasOlder = true;
+			setHasOlder(true);
 			m_firstTime = firstTime;
 			m_firstLocalId = firstLocalId;
-			m_focusLocalId = localId;
+			setFocusLocalId(localId);
 			emit messagesChanged();
-			emit focusChanged();
-			emit conversationChanged();
 		}, Qt::QueuedConnection);
 	});
 }

@@ -374,7 +374,8 @@ void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int tota
 		                                                        if (callbacks.progress)
 			                                                        callbacks.progress(DecryptStage::MergeStage, done, mergeTotal, QString());
 	                                                        });
-	JUNUOLOG_INFO("merge finished: created={}, succeeded={}, mergedDatabases={}, failedDatabases={}, failedTables={}", mergeReport.created, mergeReport.succeeded, mergeReport.mergedDatabases, mergeReport.failedDatabases, mergeReport.failedTables);
+	JUNUOLOG_INFO("merge finished: created={}, succeeded={}, mergedDatabases={}, failedDatabases={}, failedTables={}",
+	              mergeReport.created, mergeReport.succeeded, mergeReport.mergedDatabases, mergeReport.failedDatabases, mergeReport.failedTables);
 	const bool merged = mergeReport.succeeded && mergeReport.mergedDatabases > 0;
 	if (!merged)
 		JUNUOLOG_ERROR("failed to merge the decrypted databases into '{}'", mergedPath.toStdString());

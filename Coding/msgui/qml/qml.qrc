@@ -7,6 +7,7 @@
         <file>pages/ViewerPage.qml</file>
         <file>pages/AnalyticsPage.qml</file>
         <file>components/ActionButton.qml</file>
+        <file>components/ClickArea.qml</file>
         <file>components/IconButton.qml</file>
         <file>components/WindowButton.qml</file>
         <file>components/Avatar.qml</file>

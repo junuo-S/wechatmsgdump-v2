@@ -37,9 +37,11 @@ Popup {
     Overlay.modal: Rectangle {
         color: "transparent"
 
-        MouseArea {
+        ClickArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
+            keyboardFocusable: false
+            accessibleRole: Accessible.NoRole
         }
     }
 
@@ -94,6 +96,7 @@ Popup {
 
                         IconButton {
                             objectName: "shareDialogCloseButton"
+                            accessibleName: qsTr("Close share preview")
                             source: "qrc:/icons/ic_close.svg"
                             iconSize: 18
                             boxSize: 30
@@ -155,6 +158,7 @@ Popup {
 
                         IconButton {
                             objectName: "viewerMaximizeButton"
+                            accessibleName: dialog.maximized ? qsTr("Restore preview") : qsTr("Maximize preview")
                             source: dialog.maximized ? "qrc:/icons/ic_restore.svg" : "qrc:/icons/ic_maximize.svg"
                             iconSize: 18
                             boxSize: 30

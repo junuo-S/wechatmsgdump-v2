@@ -291,6 +291,7 @@ Item {
         function onMessagesChanged() {
             if (page.view !== null && page.view.focusLocalId > 0) {
                 var target = page.view.focusLocalId
+                page.view.consumeFocus()
                 for (var index = 0; index < page.view.messages.length; ++index) {
                     if (page.view.messages[index].localId === target) {
                         messageList.positionViewAtIndex(index, ListView.Center)
@@ -448,7 +449,11 @@ Item {
                                 font.pixelSize: 11
                             }
 
-                            MouseArea {
+                            ClickArea {
+                                accessibleName: qsTr("%1 conversations").arg(modelData.label)
+                                accessibleRole: Accessible.RadioButton
+                                accessibleCheckable: true
+                                accessibleChecked: page.filter === modelData.key
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: page.filter = modelData.key
@@ -494,7 +499,11 @@ Item {
                                 font.pixelSize: 10
                             }
 
-                            MouseArea {
+                            ClickArea {
+                                accessibleName: qsTr("Sort by %1").arg(modelData.label)
+                                accessibleRole: Accessible.RadioButton
+                                accessibleCheckable: true
+                                accessibleChecked: page.sortField === modelData.key
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: page.sortField = modelData.key
@@ -515,8 +524,10 @@ Item {
                             font.pixelSize: 11
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: directionArea
+                            accessibleName: qsTr("Reverse sort direction")
+                            accessibleDescription: page.sortAscending ? qsTr("Currently ascending") : qsTr("Currently descending")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -561,7 +572,11 @@ Item {
                                 font.pixelSize: 10
                             }
 
-                            MouseArea {
+                            ClickArea {
+                                accessibleName: contactChipText.text
+                                accessibleRole: Accessible.RadioButton
+                                accessibleCheckable: true
+                                accessibleChecked: page.contactFilter === modelData.key
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: page.contactFilter = modelData.key
@@ -637,6 +652,7 @@ Item {
                             anchors.top: rowName.bottom
                             anchors.topMargin: 3
                             text: modelData.preview
+                            textFormat: Text.PlainText
                             color: parent.secondaryText
                             font.pixelSize: 11
                             elide: Text.ElideRight
@@ -653,8 +669,13 @@ Item {
                             font.pixelSize: 10
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: conversationArea
+                            accessibleName: modelData.name
+                            accessibleDescription: modelData.preview
+                            accessibleRole: Accessible.ListItem
+                            accessibleSelectable: true
+                            accessibleSelected: parent.selected
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -715,8 +736,10 @@ Item {
                                 }
                             }
 
-                            MouseArea {
+                            ClickArea {
                                 id: contactHeaderArea
+                                accessibleName: page.contactGroupTitle(modelData.category, modelData.hasChatHistory)
+                                accessibleDescription: modelData.collapsed ? qsTr("Collapsed") : qsTr("Expanded")
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
@@ -767,8 +790,12 @@ Item {
                             }
                         }
 
-                        MouseArea {
+                        ClickArea {
                             id: contactArea
+                            accessibleName: modelData.contact.name
+                            accessibleRole: Accessible.ListItem
+                            accessibleSelectable: true
+                            accessibleSelected: page.contactTalker === modelData.contact.userName
                             anchors.fill: parent
                             enabled: !modelData.header
                             hoverEnabled: true
@@ -862,12 +889,16 @@ Item {
                         }
 
                         IconButton {
+                            objectName: "viewerSearchButton"
+                            accessibleName: qsTr("Search messages")
                             visible: page.hasSelection
                             source: "qrc:/icons/ic_search_regular.svg"
                             onClicked: page.toggleSearch()
                         }
 
                         IconButton {
+                            objectName: "viewerDetailsButton"
+                            accessibleName: qsTr("Conversation details")
                             visible: page.hasSelection
                             source: "qrc:/icons/ic_more.svg"
                             onClicked: {

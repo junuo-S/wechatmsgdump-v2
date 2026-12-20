@@ -11,6 +11,7 @@ Rectangle {
     property int boxSize: 32
     property color hoverColor: Theme.hoverOverlay
     property bool hoverBackground: true
+    property string accessibleName: ""
     signal clicked()
 
     width: boxSize
@@ -28,8 +29,9 @@ Rectangle {
         sourceSize.height: control.iconSize * 2
     }
 
-    MouseArea {
+    ClickArea {
         id: area
+        accessibleName: control.accessibleName
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor

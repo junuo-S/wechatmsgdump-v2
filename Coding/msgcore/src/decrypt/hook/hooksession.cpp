@@ -15,7 +15,7 @@ JUNUOLOG_MODULE("core.hook.session");
 
 static constexpr DWORD gs_startWriteTimeoutMs = 5000;
 static constexpr DWORD gs_startReplyTimeoutMs = 20000;
-static constexpr DWORD gs_stopTimeoutMs = 2000;
+static constexpr DWORD gs_stopTimeoutMs = 5000;
 static constexpr DWORD gs_joinTimeoutMs = 5000;
 
 static bool IsWeChatProcess(HANDLE process, QString *imageName)
@@ -123,22 +123,30 @@ bool JHookSession::start(std::uint64_t aesRva, const QByteArray &prologue, const
 	return true;
 }
 
-void JHookSession::stop()
+bool JHookSession::stop(QString *errorMessage)
 {
 	if (m_pipe == INVALID_HANDLE_VALUE || m_stopped)
-		return;
+	{
+		if (errorMessage)
+			*errorMessage = QStringLiteral("The hook channel is not available");
+		return false;
+	}
 	m_stopped = true;
 	const std::int32_t sequenceId = 2;
 	if (!writeFrame(hookipc::EncodeStopCall(sequenceId), gs_stopTimeoutMs))
 	{
 		JUNUOLOG_ERROR("failed to send the stop command to the hook module");
-		return;
+		if (errorMessage)
+			*errorMessage = QStringLiteral("Failed to send the stop command to the hook module");
+		return false;
 	}
 	std::vector<std::uint8_t> reply;
 	if (!readFrame(reply, gs_stopTimeoutMs))
 	{
 		JUNUOLOG_ERROR("the hook module did not answer the stop command");
-		return;
+		if (errorMessage)
+			*errorMessage = QStringLiteral("The hook module did not answer the stop command");
+		return false;
 	}
 	hookipc::Reader reader(reply.data(), reply.size());
 	std::string name;
@@ -147,16 +155,26 @@ void JHookSession::stop()
 	if (!reader.message(name, type, replySequenceId) || type != hookipc::MessageType::Reply || replySequenceId != sequenceId)
 	{
 		JUNUOLOG_ERROR("the hook module answered the stop command with an invalid message");
-		return;
+		if (errorMessage)
+			*errorMessage = QStringLiteral("The hook module answered the stop command with an invalid message");
+		return false;
 	}
 	bool stopped = false;
 	if (!hookipc::DecodeStopReply(reader, stopped))
 	{
 		JUNUOLOG_ERROR("the hook module answered the stop command with an invalid reply");
-		return;
+		if (errorMessage)
+			*errorMessage = QStringLiteral("The hook module answered the stop command with an invalid reply");
+		return false;
 	}
 	if (!stopped)
+	{
 		JUNUOLOG_ERROR("the hook module reported that the AES hook was not restored");
+		if (errorMessage)
+			*errorMessage = QStringLiteral("The hook module reported that the AES hook was not restored");
+		return false;
+	}
+	return true;
 }
 
 bool JHookSession::createChannel(SECURITY_ATTRIBUTES *attributes)
@@ -239,7 +257,8 @@ bool JHookSession::acceptClient(DWORD timeoutMs)
 				if (WaitForSingleObject(m_event, static_cast<DWORD>(deadline - now)) != WAIT_OBJECT_0)
 				{
 					CancelIoEx(m_pipe, &overlapped);
-					WaitForSingleObject(m_event, gs_joinTimeoutMs);
+					DWORD ignored = 0;
+					GetOverlappedResult(m_pipe, &overlapped, &ignored, TRUE);
 					return false;
 				}
 				DWORD transferred = 0;

@@ -54,7 +54,23 @@ QString JAppMessageXml::field(const QString &xml, const QString &name)
 	bool selfClosing = false;
 	if (!LocateTag(xml, name, 0, &attributesStart, &attributesEnd, &innerStart, &innerEnd, &selfClosing))
 		return QString();
-	return decodeEntities(unwrap(xml.mid(innerStart, innerEnd - innerStart))).trimmed();
+	const QString raw = xml.mid(innerStart, innerEnd - innerStart);
+	const QString trimmed = raw.trimmed();
+	if (trimmed.startsWith(QStringLiteral("<![CDATA[")) && trimmed.endsWith(QStringLiteral("]]>")))
+		return unwrap(raw).trimmed();
+	return decodeEntities(unwrap(raw)).trimmed();
+}
+
+QString JAppMessageXml::rawField(const QString &xml, const QString &name)
+{
+	int attributesStart = 0;
+	int attributesEnd = 0;
+	int innerStart = 0;
+	int innerEnd = 0;
+	bool selfClosing = false;
+	if (!LocateTag(xml, name, 0, &attributesStart, &attributesEnd, &innerStart, &innerEnd, &selfClosing))
+		return QString();
+	return unwrap(xml.mid(innerStart, innerEnd - innerStart)).trimmed();
 }
 
 QString JAppMessageXml::attribute(const QString &xml, const QString &tagName, const QString &attributeName)
@@ -131,26 +147,60 @@ QString JAppMessageXml::decodeEntities(const QString &value)
 {
 	if (!value.contains(QLatin1Char('&')))
 		return value;
-	QString result = value;
-	result.replace(QStringLiteral("&lt;"), QStringLiteral("<"));
-	result.replace(QStringLiteral("&gt;"), QStringLiteral(">"));
-	result.replace(QStringLiteral("&quot;"), QStringLiteral("\""));
-	result.replace(QStringLiteral("&apos;"), QStringLiteral("'"));
-	result.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
-	static const QRegularExpression numeric(QStringLiteral("&#(x?)([0-9A-Fa-f]+);"));
 	QString output;
-	int offset = 0;
-	QRegularExpressionMatchIterator matches = numeric.globalMatch(result);
-	while (matches.hasNext())
+	output.reserve(value.size());
+	qsizetype position = 0;
+	while (position < value.size())
 	{
-		const QRegularExpressionMatch match = matches.next();
-		output += result.mid(offset, match.capturedStart() - offset);
-		bool ok = false;
-		const char32_t code = static_cast<char32_t>(match.captured(2).toUInt(&ok, match.captured(1).isEmpty() ? 10 : 16));
-		if (ok && code > 0 && code <= 0x10FFFF)
-			output += QString::fromUcs4(&code, 1);
-		offset = match.capturedEnd();
+		const qsizetype ampersand = value.indexOf(QLatin1Char('&'), position);
+		if (ampersand < 0)
+		{
+			output += value.mid(position);
+			break;
+		}
+		output += value.mid(position, ampersand - position);
+		const qsizetype semicolon = value.indexOf(QLatin1Char(';'), ampersand + 1);
+		if (semicolon < 0 || semicolon - ampersand > 16)
+		{
+			output += QLatin1Char('&');
+			position = ampersand + 1;
+			continue;
+		}
+		const QString token = value.mid(ampersand + 1, semicolon - ampersand - 1);
+		QString decoded;
+		bool recognized = true;
+		if (token == QLatin1String("lt"))
+			decoded = QStringLiteral("<");
+		else if (token == QLatin1String("gt"))
+			decoded = QStringLiteral(">");
+		else if (token == QLatin1String("quot"))
+			decoded = QStringLiteral("\"");
+		else if (token == QLatin1String("apos"))
+			decoded = QStringLiteral("'");
+		else if (token == QLatin1String("amp"))
+			decoded = QStringLiteral("&");
+		else if (token.startsWith(QLatin1Char('#')))
+		{
+			const bool hexadecimal = token.size() > 2 && (token.at(1) == QLatin1Char('x') || token.at(1) == QLatin1Char('X'));
+			const QString digits = token.mid(hexadecimal ? 2 : 1);
+			bool ok = false;
+			const char32_t code = static_cast<char32_t>(digits.toUInt(&ok, hexadecimal ? 16 : 10));
+			recognized = ok && code > 0 && code <= 0x10FFFF && !(code >= 0xD800 && code <= 0xDFFF);
+			if (recognized)
+				decoded = QString::fromUcs4(&code, 1);
+		}
+		else
+			recognized = false;
+		if (recognized)
+		{
+			output += decoded;
+			position = semicolon + 1;
+		}
+		else
+		{
+			output += value.mid(ampersand, semicolon - ampersand + 1);
+			position = semicolon + 1;
+		}
 	}
-	output += result.mid(offset);
 	return output;
 }

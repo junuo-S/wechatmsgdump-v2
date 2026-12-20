@@ -81,12 +81,19 @@ static QByteArray BuildTwoPageDatabase(const QByteArray &key, QByteArray &page0C
 	const QByteArray iv1(16, 0x35);
 	const QByteArray cipher0 = EncryptCbc(encryptionKey, iv0, page0Content);
 	const QByteArray cipher1 = EncryptCbc(encryptionKey, iv1, page1Content);
-	QMessageAuthenticationCode mac(QCryptographicHash::Sha1);
-	mac.setKey(macKey);
-	mac.addData(cipher0 + iv0);
-	mac.addData(QByteArray::fromHex("01000000"));
-	page0Reserve = iv0 + mac.result() + QByteArray(12, 0);
-	page1Reserve = iv1 + QByteArray(20, 0) + QByteArray(12, 0);
+	auto authenticate = [&macKey](const QByteArray &cipher, const QByteArray &iv, quint32 pageNumber)
+	{
+		QMessageAuthenticationCode mac(QCryptographicHash::Sha1);
+		mac.setKey(macKey);
+		mac.addData(cipher + iv);
+		QByteArray number(4, 0);
+		for (int index = 0; index < 4; ++index)
+			number[index] = static_cast<char>(pageNumber >> (index * 8));
+		mac.addData(number);
+		return mac.result();
+	};
+	page0Reserve = iv0 + authenticate(cipher0, iv0, 1) + QByteArray(12, 0);
+	page1Reserve = iv1 + authenticate(cipher1, iv1, 2) + QByteArray(12, 0);
 	return salt + cipher0 + page0Reserve + cipher1 + page1Reserve;
 }
 class JTestKeyProvider final : public IDatabaseKeyProvider
@@ -143,6 +150,32 @@ TEST(WeChatDBDecryptorTest, DecryptsSyntheticDatabase)
 	const QByteArray expected = header + page0Content + page0Reserve + page1Content + page1Reserve;
 	EXPECT_EQ(decrypted, expected);
 }
+
+TEST(WeChatDBDecryptorTest, RejectsALaterPageWithAnInvalidHmac)
+{
+	const QByteArray key(32, 0x11);
+	QByteArray page0Content;
+	QByteArray page1Content;
+	QByteArray page0Reserve;
+	QByteArray page1Reserve;
+	QByteArray encrypted = BuildTwoPageDatabase(key, page0Content, page1Content, page0Reserve, page1Reserve);
+	encrypted[PageSize + 100] = static_cast<char>(encrypted.at(PageSize + 100) ^ 0x5A);
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-hmac-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString sourcePath = directory.filePath(QStringLiteral("source.db"));
+	const QString outputPath = directory.filePath(QStringLiteral("output.db"));
+	QFile sourceFile(sourcePath);
+	ASSERT_TRUE(sourceFile.open(QIODevice::WriteOnly));
+	sourceFile.write(encrypted);
+	sourceFile.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	QString error;
+	EXPECT_FALSE(decryptor->decryptFile(sourcePath, outputPath, key.toHex(), &error));
+	EXPECT_EQ(error, QStringLiteral("HMAC mismatch"));
+	EXPECT_FALSE(QFile::exists(outputPath));
+}
+
 TEST(WeChatDBDecryptorTest, DecryptsDatabasesWithDifferentKeys)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-XXXXXX"));

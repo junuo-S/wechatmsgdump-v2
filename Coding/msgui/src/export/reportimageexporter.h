@@ -13,6 +13,7 @@
 class QQuickItem;
 class QQuickItemGrabResult;
 class JImageExport;
+class ReportImageExporterTest;
 
 class JReportImageExporter : public QObject
 {
@@ -59,8 +60,13 @@ signals:
 private:
 	void setBusy(bool busy);
 	void setError(ExportError error);
-	void handleGrabReady(const QSharedPointer<QQuickItemGrabResult> &result, quint64 generation);
+	void handleGrabReady(quint64 generation);
 	ExportError mapError(JImageExportError error) const;
+	const QSharedPointer<QQuickItemGrabResult> &grabResult() const
+	{
+		return m_grabResult;
+	}
+	friend class ReportImageExporterTest;
 	std::unique_ptr<JImageExport> m_imageExport;
 	QSharedPointer<QQuickItemGrabResult> m_grabResult;
 	QUrl m_imageUrl;

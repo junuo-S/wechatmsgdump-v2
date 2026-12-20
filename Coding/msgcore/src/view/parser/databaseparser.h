@@ -45,6 +45,7 @@ public:
 	void cancel();
 	void resetCancel();
 	bool isCancelled() const;
+	void shutdown();
 
 protected:
 	explicit JDatabaseParser(JSqliteConnection *connection);
@@ -63,4 +64,5 @@ private:
 	JNameDirectory m_names;
 	QString m_selfUserName;
 	std::atomic<bool> m_cancelled{false};
+	std::atomic<bool> m_shutdown{false};
 };

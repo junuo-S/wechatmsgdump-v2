@@ -71,11 +71,15 @@ std::optional<QByteArray> JWeChatProcessReaderV3::readKey(const ProcessCapture &
 	std::array<BYTE, keyLength> keyBuffer{};
 	if (!junuo::base::memory::Read(process, keyAddress, keyBuffer.data(), keyLength))
 	{
+		SecureZeroMemory(keyBuffer.data(), keyBuffer.size());
+		SecureZeroMemory(keyPointerBuffer.data(), keyPointerBuffer.size());
 		CloseHandle(process);
 		return std::nullopt;
 	}
 	CloseHandle(process);
 	const QByteArray key = QByteArray::fromStdString(junuo::base::text::ToHex(std::span<const std::uint8_t>(keyBuffer.data(), keyLength)));
+	SecureZeroMemory(keyBuffer.data(), keyBuffer.size());
+	SecureZeroMemory(keyPointerBuffer.data(), keyPointerBuffer.size());
 	if (key.size() != keyLength * 2)
 		return std::nullopt;
 	return key;

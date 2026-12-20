@@ -38,8 +38,8 @@ class JViewClient : public QObject
 	Q_PROPERTY(QString currentTalker READ currentTalker NOTIFY conversationChanged)
 	Q_PROPERTY(QString currentTitle READ currentTitle NOTIFY conversationChanged)
 	Q_PROPERTY(int currentKind READ currentKind NOTIFY conversationChanged)
-	Q_PROPERTY(int messageCount READ messageCount NOTIFY conversationChanged)
-	Q_PROPERTY(bool hasOlder READ hasOlder NOTIFY conversationChanged)
+	Q_PROPERTY(int messageCount READ messageCount NOTIFY messageCountChanged)
+	Q_PROPERTY(bool hasOlder READ hasOlder NOTIFY hasOlderChanged)
 	Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
 	Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchChanged)
 	Q_PROPERTY(bool searching READ searching NOTIFY searchChanged)
@@ -89,6 +89,7 @@ public:
 	Q_INVOKABLE void selectConversation(const QString &talker);
 	Q_INVOKABLE void loadOlder();
 	Q_INVOKABLE void loadAround(qint64 createTime, qint64 localId);
+	Q_INVOKABLE void consumeFocus();
 	Q_INVOKABLE void search(const QString &keyword, const QString &talker);
 	Q_INVOKABLE void clearSearch();
 	Q_INVOKABLE void requestAvatar(const QString &userName);
@@ -110,6 +111,8 @@ signals:
 	void messagesChanged();
 	void messagesPrepended(int count);
 	void conversationChanged();
+	void messageCountChanged();
+	void hasOlderChanged();
 	void loadingChanged();
 	void searchChanged();
 	void errorChanged();
@@ -122,6 +125,10 @@ private:
 	void post(const std::function<void()> &task);
 	void setState(const QString &state);
 	void setError(const QString &message);
+	void setMessageCount(int count);
+	void setHasOlder(bool hasOlder);
+	void setFocusLocalId(qint64 localId);
+	void reportTaskFailure(const QString &message);
 	void resetConversation();
 	JViewContact contactFor(const QString &userName) const;
 	QVariantMap conversationFor(const QString &talker) const;
@@ -169,4 +176,5 @@ private:
 	std::shared_ptr<std::atomic<bool>> m_analyticsCancel;
 	QTimer *m_avatarTimer = nullptr;
 	std::atomic<quint64> m_generation{0};
+	std::atomic<bool> m_shuttingDown{false};
 };

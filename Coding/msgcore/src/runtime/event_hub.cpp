@@ -1,14 +1,11 @@
 #include "runtime/event_hub.h"
 
 #include <algorithm>
-#include <chrono>
 #include <exception>
 
 #include "junuolog/junuolog.h"
 
 JUNUOLOG_MODULE("core.event_hub");
-
-static constexpr std::chrono::seconds gs_detachTimeout{10};
 
 void JEventHub::attach(IJCoreObserver *observer)
 {
@@ -43,11 +40,8 @@ void JEventHub::detach(IJCoreObserver *observer)
 	std::unique_lock<std::mutex> lock(target->mutex);
 	target->removed = true;
 	const std::thread::id self = std::this_thread::get_id();
-	if (std::find(target->executing.begin(), target->executing.end(), self) != target->executing.end())
-		return;
-	if (target->idle.wait_for(lock, gs_detachTimeout, [&target] { return target->active == 0; }))
-		return;
-	JUNUOLOG_ERROR("detach timed out after {}s; the observer still has {} callback(s) running", gs_detachTimeout.count(), target->active);
+	const auto selfCallbacks = std::count(target->executing.begin(), target->executing.end(), self);
+	target->idle.wait(lock, [&target, selfCallbacks] { return target->active <= selfCallbacks; });
 }
 
 void JEventHub::notify(IJCoreEvent *event)
