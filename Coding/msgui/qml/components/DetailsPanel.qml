@@ -9,6 +9,7 @@ Rectangle {
     property var view: null
     property string kindText: ""
     property real cornerRadius: 0
+    readonly property bool showsMembers: panel.view !== null && panel.view.currentKind === 2
 
     signal personRequested(string userName, string fallbackName, var anchor)
 
@@ -29,12 +30,14 @@ Rectangle {
     }
 
     ColumnLayout {
+        objectName: "detailsColumn"
         anchors.fill: parent
         anchors.margins: 12
         anchors.topMargin: Theme.titleBarHeight + 12
         spacing: 10
 
         Text {
+            objectName: "detailsTitle"
             Layout.fillWidth: true
             text: qsTr("Conversation Info")
             color: Theme.textPrimary
@@ -43,18 +46,19 @@ Rectangle {
         }
 
         RowLayout {
+            objectName: "detailsProfileRow"
             Layout.fillWidth: true
             spacing: 10
 
-                Avatar {
-                    id: talkerAvatar
-                    diameter: 44
-                    displayName: panel.view !== null ? panel.view.currentTitle : ""
-                    userName: panel.view !== null ? panel.view.currentTalker : ""
-                    view: panel.view
-                    clickable: userName.length > 0
-                    onClicked: panel.personRequested(talkerAvatar.userName, talkerAvatar.displayName, talkerAvatar)
-                }
+            Avatar {
+                id: talkerAvatar
+                diameter: 44
+                displayName: panel.view !== null ? panel.view.currentTitle : ""
+                userName: panel.view !== null ? panel.view.currentTalker : ""
+                view: panel.view
+                clickable: userName.length > 0
+                onClicked: panel.personRequested(talkerAvatar.userName, talkerAvatar.displayName, talkerAvatar)
+            }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -79,6 +83,7 @@ Rectangle {
         }
 
         Card {
+            objectName: "detailsIdCard"
             Layout.fillWidth: true
             Layout.preferredHeight: talkerColumn.implicitHeight + 16
             radius: Theme.radiusMedium
@@ -118,6 +123,7 @@ Rectangle {
         }
 
         Card {
+            objectName: "detailsDatabaseCard"
             Layout.fillWidth: true
             Layout.preferredHeight: infoColumn.implicitHeight + 16
             radius: Theme.radiusMedium
@@ -159,7 +165,8 @@ Rectangle {
         }
 
         Text {
-            visible: panel.view !== null && panel.view.currentKind === 2
+            objectName: "detailsMembersTitle"
+            visible: panel.showsMembers
             Layout.fillWidth: true
             text: qsTr("Members (%1)").arg(panel.view !== null ? panel.view.members.length : 0)
             color: Theme.textPrimary
@@ -168,7 +175,8 @@ Rectangle {
         }
 
         ListView {
-            visible: panel.view !== null && panel.view.currentKind === 2
+            objectName: "detailsMembersList"
+            visible: panel.showsMembers
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -200,6 +208,15 @@ Rectangle {
                     elide: Text.ElideRight
                 }
             }
+        }
+
+        // Without a vertical fill item the layout spreads spare height between
+        // every row; non-group chats keep the info block packed at the top.
+        Item {
+            objectName: "detailsFiller"
+            visible: !panel.showsMembers
+            Layout.fillWidth: true
+            Layout.fillHeight: true
         }
     }
 }

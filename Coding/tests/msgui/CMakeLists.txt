@@ -13,6 +13,7 @@ junuo_depends_on(msgui)
 set(MSGUI_QML_TEST_FILES
     qml/test_analytics.qml
     qml/test_contactprofile.qml
+    qml/test_detailspanel.qml
     qml/test_personcard.qml
 )
 foreach(qml_test_file IN LISTS MSGUI_QML_TEST_FILES)
