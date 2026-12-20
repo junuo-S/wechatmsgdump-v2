@@ -393,6 +393,69 @@ TEST(WeChatDBDecryptorTest, DestroysWhileWorkIsRunning)
 	}
 }
 
+TEST(WeChatDBDecryptorTest, CancellationDuringStartScanIsNotLost)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-cancel-scan-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot));
+	QFile source(dataRoot + QStringLiteral("/a.db"));
+	ASSERT_TRUE(source.open(QIODevice::WriteOnly));
+	source.write(QByteArray(4096, 0));
+	source.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	QAtomicInt events(0);
+	decryptor->setCallbacks([&events](int, int, const QString &) { events.ref(); }, [&events](const QString &, const QString &) { events.ref(); },
+	                        [&events](int, int, const QStringList &) { events.ref(); });
+	QSemaphore entered(0);
+	QSemaphore proceed(0);
+	QAtomicInt firstCall(1);
+	auto cancelled = [&entered, &proceed, &firstCall]() {
+		if (firstCall.fetchAndStoreOrdered(0) == 1)
+		{
+			entered.release();
+			proceed.acquire();
+		}
+		return false;
+	};
+	bool started = true;
+	QThread *starter = QThread::create([&] {
+		started = decryptor->start(dataRoot, outputRoot, std::make_shared<JTestKeyProvider>(QHash<QString, QByteArray>()), cancelled);
+	});
+	starter->start();
+	ASSERT_TRUE(entered.tryAcquire(1, 5000));
+	decryptor->cancel();
+	proceed.release();
+	ASSERT_TRUE(starter->wait(5000));
+	delete starter;
+	EXPECT_FALSE(started);
+	EXPECT_EQ(events.loadRelaxed(), 0);
+}
+
+TEST(WeChatDBDecryptorTest, HonoursCancellationPredicateBeforeStartingWorkers)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-decryptor-cancel-predicate-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString dataRoot = directory.filePath(QStringLiteral("data"));
+	const QString outputRoot = directory.filePath(QStringLiteral("output"));
+	ASSERT_TRUE(QDir().mkpath(dataRoot));
+	QFile source(dataRoot + QStringLiteral("/a.db"));
+	ASSERT_TRUE(source.open(QIODevice::WriteOnly));
+	source.write(QByteArray(4096, 0));
+	source.close();
+	const std::unique_ptr<IWeChatDBDecryptor> decryptor = JWeChatDBDecryptorFactory::createInstance(WeChatVersion::V39Version);
+	ASSERT_NE(decryptor, nullptr);
+	QAtomicInt events(0);
+	decryptor->setCallbacks([&events](int, int, const QString &) { events.ref(); }, [&events](const QString &, const QString &) { events.ref(); },
+	                        [&events](int, int, const QStringList &) { events.ref(); });
+	const bool started = decryptor->start(dataRoot, outputRoot, std::make_shared<JTestKeyProvider>(QHash<QString, QByteArray>()), [] { return true; });
+	EXPECT_FALSE(started);
+	QThread::msleep(50);
+	EXPECT_EQ(events.loadRelaxed(), 0);
+}
+
 class JThrowingDecryptor final : public AbstractWeChatDBDecryptor
 {
 public:

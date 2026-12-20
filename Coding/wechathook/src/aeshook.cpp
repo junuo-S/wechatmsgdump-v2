@@ -208,7 +208,8 @@ bool JAesHook::restore()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
 	m_capturing.store(false, std::memory_order_release);
-	waitForIdle(kDrainTimeout);
+	if (!waitForIdle(kDrainTimeout))
+		return false;
 	if (!m_installed.load(std::memory_order_acquire) || m_target == nullptr)
 		return true;
 	if (std::memcmp(m_target, m_saved, sizeof(m_saved)) == 0)

@@ -290,9 +290,13 @@ bool JPipeline::startDecryptor(std::uint64_t generation, const QString &outputRo
 			callbacks.finished(DecryptStage::CatalogStage, 0, 0, QString());
 		return false;
 	}
-	started = target->start(dataRoot, outputRoot, std::move(keyProvider));
+	started = target->start(dataRoot, outputRoot, std::move(keyProvider), [this, generation] { return m_gate.cancelled(generation); });
 	if (m_gate.cancelled(generation))
+	{
+		if (!started && callbacks.finished)
+			callbacks.finished(DecryptStage::CatalogStage, 0, 0, QString());
 		return started;
+	}
 	if (!started)
 	{
 		JUNUOLOG_WARN("no database files were found under '{}'", dataRoot.toStdString());
@@ -370,17 +374,12 @@ void JPipeline::finishDecrypt(const QString &outputRoot, int succeeded, int tota
 		                                                        if (callbacks.progress)
 			                                                        callbacks.progress(DecryptStage::MergeStage, done, mergeTotal, QString());
 	                                                        });
-	JUNUOLOG_INFO("merge finished: created={}, mergedDatabases={}, failedTables={}", mergeReport.created, mergeReport.mergedDatabases,
-	              mergeReport.failedTables);
-	const bool merged = mergeReport.created && mergeReport.mergedDatabases > 0;
+	JUNUOLOG_INFO("merge finished: created={}, succeeded={}, mergedDatabases={}, failedDatabases={}, failedTables={}", mergeReport.created, mergeReport.succeeded, mergeReport.mergedDatabases, mergeReport.failedDatabases, mergeReport.failedTables);
+	const bool merged = mergeReport.succeeded && mergeReport.mergedDatabases > 0;
 	if (!merged)
 		JUNUOLOG_ERROR("failed to merge the decrypted databases into '{}'", mergedPath.toStdString());
-	else if (mergeReport.failedTables > 0)
-		JUNUOLOG_WARN("{} tables were not merged", mergeReport.failedTables);
 	if (!merged && callbacks.error)
 		callbacks.error(CoreError::DecryptFailed, DecryptStage::MergeStage, QStringLiteral("Failed to merge databases"));
-	if (merged && mergeReport.failedTables > 0 && callbacks.error)
-		callbacks.error(CoreError::DecryptFailed, DecryptStage::MergeStage, QStringLiteral("%1 tables were not merged").arg(mergeReport.failedTables));
 	if (callbacks.finished)
 		callbacks.finished(merged ? DecryptStage::MergeStage : DecryptStage::DecryptPageStage, succeeded, total, merged ? mergedPath : outputRoot);
 }

@@ -253,7 +253,10 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 	{
 		bool tableMerged = false;
 		if (!MergeTable(database, tables.at(index), &tableMerged))
+		{
 			++*failedTables;
+			succeeded = false;
+		}
 		else if (tableMerged)
 			*merged = true;
 	}
@@ -272,6 +275,8 @@ static bool MergeOneDatabase(QSqlDatabase &database, const QString &databasePath
 	QSqlQuery detach(database);
 	if (!detach.exec(QStringLiteral("DETACH DATABASE src")))
 		succeeded = false;
+	if (!succeeded)
+		*merged = false;
 	return succeeded;
 }
 
@@ -313,7 +318,10 @@ JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QStr
 						JUNUOLOG_DEBUG("'{}' had no tables that could be merged", QFileInfo(sourcePath).fileName().toStdString());
 				}
 				else
+				{
+					++report.failedDatabases;
 					JUNUOLOG_WARN("failed to merge '{}'", QFileInfo(sourcePath).fileName().toStdString());
+				}
 				if (progress)
 					progress(static_cast<int>(index + 1), static_cast<int>(databasePaths.size()));
 			}
@@ -321,7 +329,8 @@ JMergeReport JWeChatDBMerger::merge(const QStringList &databasePaths, const QStr
 				JUNUOLOG_WARN("the self user name could not be embedded");
 			if (!DedupeSenderNames(database))
 				JUNUOLOG_WARN("the sender names could not be deduplicated");
-			JUNUOLOG_INFO("merge report: created={}, mergedDatabases={}, failedTables={}", report.created, report.mergedDatabases, report.failedTables);
+			report.succeeded = report.created && report.failedDatabases == 0 && report.failedTables == 0;
+			JUNUOLOG_INFO("merge report: created={}, succeeded={}, mergedDatabases={}, failedDatabases={}, failedTables={}", report.created, report.succeeded, report.mergedDatabases, report.failedDatabases, report.failedTables);
 			database.close();
 		}
 	}

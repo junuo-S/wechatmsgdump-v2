@@ -35,7 +35,7 @@ JHookService::~JHookService()
 {
 	stopWatchdog();
 	stopCapture();
-	detachJournal();
+	detachJournal(!m_restorePending.load(std::memory_order_acquire));
 }
 
 void JHookService::run()
@@ -87,8 +87,8 @@ void JHookService::serve(HANDLE pipe)
 		{
 			if (!hookipc::DecodeStopCall(reader))
 				return;
-			stopCapture();
-			if (!hookipc::WriteBlockingFrame(pipe, hookipc::EncodeStopReply(sequenceId, true)))
+			const bool stopped = stopCapture();
+			if (!hookipc::WriteBlockingFrame(pipe, hookipc::EncodeStopReply(sequenceId, stopped)))
 				return;
 			continue;
 		}
@@ -102,6 +102,15 @@ bool JHookService::startCapture(const hookipc::StartRequest &request, std::strin
 	disarmWatchdog();
 	if (m_capturing)
 		stopCaptureLocked();
+	if (m_restorePending.load(std::memory_order_acquire))
+	{
+		if (!m_hook.restore())
+		{
+			error = "AES hook restore is still pending";
+			return false;
+		}
+		m_restorePending.store(false, std::memory_order_release);
+	}
 	const std::wstring journalName = Utf8ToWide(request.journalName);
 	const std::wstring eventName = Utf8ToWide(request.eventName);
 	if (journalName.empty() || eventName.empty())
@@ -122,24 +131,27 @@ bool JHookService::startCapture(const hookipc::StartRequest &request, std::strin
 	return true;
 }
 
-void JHookService::stopCapture()
+bool JHookService::stopCapture()
 {
 	std::lock_guard<std::mutex> lock(m_captureMutex);
 	disarmWatchdog();
-	stopCaptureLocked();
+	return stopCaptureLocked();
 }
 
-void JHookService::stopCaptureLocked()
+bool JHookService::stopCaptureLocked()
 {
 	m_hook.setCapturing(false);
 	const bool idle = m_hook.waitForIdle(gs_drainTimeout);
-	m_restorePending.store(!m_hook.restore(), std::memory_order_release);
+	const bool restored = m_hook.restore();
+	m_restorePending.store(!restored, std::memory_order_release);
 	if (!m_capturing)
-		return;
-	if (idle)
+		return restored;
+	const bool quiet = idle || restored;
+	if (quiet)
 		wipeJournal();
-	detachJournal(idle);
+	detachJournal(quiet);
 	m_capturing = false;
+	return restored;
 }
 
 void __cdecl JHookService::appendKey(void *context, const std::uint8_t *key)

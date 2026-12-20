@@ -152,8 +152,10 @@ private:
 	int m_messageCount = 0;
 	bool m_hasOlder = false;
 	bool m_loading = false;
+	quint64 m_loadingToken = 0;
 	QVariantList m_searchResults;
 	bool m_searching = false;
+	quint64 m_searchToken = 0;
 	QString m_errorText;
 	qint64 m_firstTime = 0;
 	qint64 m_firstLocalId = 0;

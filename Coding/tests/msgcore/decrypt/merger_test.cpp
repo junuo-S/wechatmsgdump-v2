@@ -88,6 +88,7 @@ TEST(MergerTest, KeepsColumnTypesAndEveryRow)
 	CreateSourceDatabase(secondPath, {{2, QStringLiteral("bob")}, {3, QStringLiteral("carol")}});
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, secondPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
+	EXPECT_TRUE(report.succeeded);
 	EXPECT_EQ(report.mergedDatabases, 2);
 	EXPECT_EQ(report.failedTables, 0);
 	WithDatabase(mergedPath,
@@ -188,6 +189,8 @@ TEST(MergerTest, KeepsMergingAfterAFailedAttach)
 	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, brokenPath, secondPath}, mergedPath, std::function<void(int, int)>());
 	EXPECT_TRUE(report.created);
 	EXPECT_EQ(report.mergedDatabases, 2);
+	EXPECT_FALSE(report.succeeded);
+	EXPECT_EQ(report.failedDatabases, 1);
 	WithDatabase(mergedPath,
 	             [](QSqlDatabase &database)
 	             {
@@ -204,6 +207,52 @@ TEST(MergerTest, KeepsMergingAfterAFailedAttach)
 				             ++sources;
 		             }
 		             EXPECT_EQ(sources, 0);
+	             });
+}
+
+TEST(MergerTest, RollsBackOneFailedSourceAndContinues)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-merger-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString firstPath = directory.filePath(QStringLiteral("first.db"));
+	const QString brokenPath = directory.filePath(QStringLiteral("broken.db"));
+	const QString lastPath = directory.filePath(QStringLiteral("last.db"));
+	const QString mergedPath = directory.filePath(QStringLiteral("merged.db"));
+	CreateSourceDatabase(firstPath, {{1, QStringLiteral("alice")}});
+	WithDatabase(firstPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE Name2Id (user_name TEXT)")));
+	             });
+	WithDatabase(brokenPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery create(database);
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE aaa_extra (tag TEXT)")));
+		             ASSERT_TRUE(create.exec(QStringLiteral("CREATE TABLE wmd_sender (table_name TEXT, local_id INTEGER, user_name TEXT)")));
+		             QSqlQuery insert(database);
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO aaa_extra (tag) VALUES ('rolled back')")));
+		             ASSERT_TRUE(insert.exec(QStringLiteral("INSERT INTO wmd_sender VALUES (NULL, NULL, NULL)")));
+	             });
+	CreateSourceDatabase(lastPath, {{3, QStringLiteral("carol")}});
+	const JMergeReport report = JWeChatDBMerger::merge(QStringList{firstPath, brokenPath, lastPath}, mergedPath, std::function<void(int, int)>());
+	EXPECT_TRUE(report.created);
+	EXPECT_FALSE(report.succeeded);
+	EXPECT_EQ(report.mergedDatabases, 2);
+	EXPECT_EQ(report.failedDatabases, 1);
+	EXPECT_EQ(report.failedTables, 1);
+	WithDatabase(mergedPath,
+	             [](QSqlDatabase &database)
+	             {
+		             QSqlQuery extra(database);
+		             ASSERT_TRUE(extra.exec(QStringLiteral("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='aaa_extra'")));
+		             ASSERT_TRUE(extra.next());
+		             EXPECT_EQ(extra.value(0).toInt(), 0);
+		             QSqlQuery count(database);
+		             ASSERT_TRUE(count.exec(QStringLiteral("SELECT COUNT(*) FROM main.message")));
+		             ASSERT_TRUE(count.next());
+		             EXPECT_EQ(count.value(0).toInt(), 2);
 	             });
 }
 

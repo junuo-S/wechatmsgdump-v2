@@ -662,12 +662,12 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 		const QString hitTalker = talkerForTable(table);
 		QSqlQuery query(connection().database());
 		const QString realSql = QStringLiteral("SELECT local_id, create_time, local_type, real_sender_id, message_content, "
-			"WCDB_CT_message_content FROM %1 WHERE typeof(message_content) = 'text' AND message_content LIKE ? ESCAPE '\\' "
-			"ORDER BY create_time DESC LIMIT ?").arg(QuoteIdentifier(table));
+			"compress_content, WCDB_CT_message_content FROM %1 WHERE (typeof(message_content) = 'text' AND "
+			"message_content LIKE ? ESCAPE '\\') OR (typeof(message_content) = 'blob' AND length(message_content) > 0) "
+			"OR (compress_content IS NOT NULL AND length(compress_content) > 0) ORDER BY create_time DESC").arg(QuoteIdentifier(table));
 		if (!query.prepare(realSql))
 			continue;
 		query.addBindValue(pattern);
-		query.addBindValue(static_cast<int>(capped - static_cast<std::uint32_t>(hits->size())));
 		if (!query.exec())
 			continue;
 		while (query.next())
@@ -678,7 +678,9 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			const std::uint32_t rawType = static_cast<std::uint32_t>(localType & 0x7FFFFFFFULL);
 			const std::uint32_t subType = static_cast<std::uint32_t>(localType >> 31);
 			const std::int64_t senderId = query.value(3).toLongLong();
-			const QString payload = decodePayload(query.value(4), QVariant(), query.value(5).toInt());
+			const QString payload = decodePayload(query.value(4), query.value(5), query.value(6).toInt());
+			if (!payload.contains(keyword, Qt::CaseInsensitive))
+				continue;
 			const QString sender = senderFor(table, createTime, senderId);
 			const QString self = selfUserName();
 			bool isSelf = false;
@@ -696,6 +698,8 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			hit.rawType = rawType;
 			hit.rawSubType = subType;
 			hits->push_back(hit);
+			if (hits->size() >= static_cast<int>(capped))
+				break;
 		}
 	}
 	return true;

@@ -8,7 +8,9 @@
 struct JMergeReport
 {
 	bool created = false;
+	bool succeeded = false;
 	int mergedDatabases = 0;
+	int failedDatabases = 0;
 	int failedTables = 0;
 };
 

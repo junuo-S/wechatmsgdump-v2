@@ -26,8 +26,8 @@ private:
 	static void __cdecl appendKey(void *context, const std::uint8_t *key);
 	static DWORD WINAPI watchdogEntry(void *context);
 	bool startCapture(const hookipc::StartRequest &request, std::string &error);
-	void stopCapture();
-	void stopCaptureLocked();
+	bool stopCapture();
+	bool stopCaptureLocked();
 	bool attachJournal(const std::wstring &journalName, const std::wstring &eventName, std::string &error);
 	void detachJournal(bool releaseMappings = true);
 	void wipeJournal();

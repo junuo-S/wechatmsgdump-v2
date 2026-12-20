@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <QByteArray>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 
 #include "core_interface.h"
@@ -184,6 +188,38 @@ TEST(JViewParserTest, ReadsV39GroupAndSearch)
 	manager->closeDatabase();
 }
 
+TEST(JViewParserTest, SearchesCompressedV39Content)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV39Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	const QString connectionName = QStringLiteral("wmd_viewparser_compressed_v39");
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+		database.setDatabaseName(path);
+		ASSERT_TRUE(database.open());
+		QSqlQuery message(database);
+		message.prepare(QStringLiteral("UPDATE MSG SET StrContent = ?, CompressContent = ? WHERE localId = 1"));
+		message.addBindValue(QString());
+		message.addBindValue(JViewFixture::Lz4Compress(QByteArrayLiteral("compressed needle v39")));
+		ASSERT_TRUE(message.exec()) << message.lastError().text().toStdString();
+		database.close();
+	}
+	QSqlDatabase::removeDatabase(connectionName);
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewSearchHit> hits;
+	ASSERT_TRUE(manager->searchMessages(QStringLiteral("needle v39"), QString(), 20, &hits, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(hits.size(), 1);
+	EXPECT_EQ(hits.first().talker, QStringLiteral("alice"));
+	EXPECT_EQ(hits.first().localId, 1);
+	manager->closeDatabase();
+}
+
 TEST(JViewParserTest, OpensV4Fixture)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
@@ -253,6 +289,45 @@ TEST(JViewParserTest, ReadsV4Messages)
 	QList<JViewGroupMember> members;
 	ASSERT_TRUE(manager->getGroupMembers(JViewFixture::GroupTalker(), &members, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(members.size(), 3);
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, SearchesCompressedV4Content)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	const QString table = QStringLiteral("Msg_") + QString::fromLatin1(QCryptographicHash::hash(QByteArrayLiteral("alice"), QCryptographicHash::Md5).toHex());
+	const QString connectionName = QStringLiteral("wmd_viewparser_compressed_v4");
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+		database.setDatabaseName(path);
+		ASSERT_TRUE(database.open());
+		QSqlQuery message(database);
+		message.prepare(QStringLiteral("UPDATE %1 SET message_content = ?, WCDB_CT_message_content = 4 WHERE local_id = 1").arg(table));
+		message.addBindValue(JViewFixture::ZstdCompress(QByteArrayLiteral("compressed needle v4")));
+		ASSERT_TRUE(message.exec()) << message.lastError().text().toStdString();
+		message.prepare(QStringLiteral("UPDATE %1 SET message_content = ?, compress_content = ?, WCDB_CT_message_content = 4 WHERE local_id = 2").arg(table));
+		message.addBindValue(QVariant());
+		message.addBindValue(JViewFixture::ZstdCompress(QByteArrayLiteral("compressed needle backup")));
+		ASSERT_TRUE(message.exec()) << message.lastError().text().toStdString();
+		database.close();
+	}
+	QSqlDatabase::removeDatabase(connectionName);
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewSearchHit> hits;
+	ASSERT_TRUE(manager->searchMessages(QStringLiteral("needle v4"), QString(), 20, &hits, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(hits.size(), 1);
+	EXPECT_EQ(hits.first().talker, QStringLiteral("alice"));
+	EXPECT_EQ(hits.first().localId, 1);
+	ASSERT_TRUE(manager->searchMessages(QStringLiteral("needle backup"), QString(), 20, &hits, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(hits.size(), 1);
+	EXPECT_EQ(hits.first().localId, 2);
 	manager->closeDatabase();
 }
 

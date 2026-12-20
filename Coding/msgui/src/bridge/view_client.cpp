@@ -443,6 +443,7 @@ void JViewClient::resetConversation()
 	m_firstTime = 0;
 	m_firstLocalId = 0;
 	m_focusLocalId = 0;
+	++m_loadingToken;
 	if (m_loading)
 	{
 		m_loading = false;
@@ -508,11 +509,18 @@ bool JViewClient::openDatabase(const QString &path)
 	setState(QStringLiteral("opening"));
 	m_loading = true;
 	emit loadingChanged();
+	const quint64 loadingToken = ++m_loadingToken;
+	++m_searchToken;
+	if (m_searching)
+	{
+		m_searching = false;
+		emit searchChanged();
+	}
 	const quint64 generation = ++m_generation;
 	QString target = path;
 	if (target.startsWith(QStringLiteral("file:")))
 		target = QUrl(target).toLocalFile();
-	post([this, target, generation]() {
+	post([this, target, generation, loadingToken]() {
 		QString resolved = target;
 		if (!resolved.isEmpty() && QFileInfo(resolved).isDir())
 			resolved = QDir(resolved).filePath(QStringLiteral("merged_db.db"));
@@ -562,11 +570,15 @@ bool JViewClient::openDatabase(const QString &path)
 		const QString selfTalker = opened ? m_manager->getSelfUserName() : QString();
 		QMetaObject::invokeMethod(this,
 		    [this, opened, conversations, conversationItems, contacts, contactSummary, contactItems, databasePath, versionLabel,
-		        selfTalker, errorMessage, generation]() {
-			if (generation != m_generation.load())
+		        selfTalker, errorMessage, generation, loadingToken]() {
+			const bool current = generation == m_generation.load();
+			if (loadingToken == m_loadingToken)
+			{
+				m_loading = false;
+				emit loadingChanged();
+			}
+			if (!current)
 				return;
-			m_loading = false;
-			emit loadingChanged();
 			if (!opened)
 			{
 				setState(QStringLiteral("error"));
@@ -645,6 +657,8 @@ void JViewClient::closeDatabase()
 	m_analyticsError.clear();
 	m_analyticsBusy = false;
 	emit analyticsChanged();
+	++m_searchToken;
+	m_searching = false;
 	resetConversation();
 	m_searchResults.clear();
 	emit detectedChanged();
@@ -679,8 +693,9 @@ void JViewClient::selectConversation(const QString &talker)
 	emit messagesChanged();
 	emit conversationChanged();
 	emit loadingChanged();
+	const quint64 loadingToken = ++m_loadingToken;
 	const quint64 generation = ++m_generation;
-	post([this, talker, generation]() {
+	post([this, talker, generation, loadingToken]() {
 		JViewMessageQuery query;
 		query.limit = 50;
 		query.older = true;
@@ -695,11 +710,15 @@ void JViewClient::selectConversation(const QString &talker)
 		const qint64 firstTime = items.isEmpty() ? 0 : items.first().createTime;
 		const qint64 firstLocalId = items.isEmpty() ? 0 : items.first().localId;
 		const bool hasOlder = loaded ? page.hasOlder : false;
-		QMetaObject::invokeMethod(this, [this, list, count, hasOlder, firstTime, firstLocalId, errorMessage, loaded, generation]() {
-			if (generation != m_generation.load())
+		QMetaObject::invokeMethod(this, [this, list, count, hasOlder, firstTime, firstLocalId, errorMessage, loaded, generation, loadingToken]() {
+			const bool current = generation == m_generation.load();
+			if (loadingToken == m_loadingToken)
+			{
+				m_loading = false;
+				emit loadingChanged();
+			}
+			if (!current)
 				return;
-			m_loading = false;
-			emit loadingChanged();
 			if (!loaded)
 			{
 				setError(errorMessage);
@@ -722,11 +741,12 @@ void JViewClient::loadOlder()
 		return;
 	m_loading = true;
 	emit loadingChanged();
+	const quint64 loadingToken = ++m_loadingToken;
 	const quint64 generation = m_generation.load();
 	const QString talker = m_currentTalker;
 	const qint64 beforeTime = m_firstTime;
 	const qint64 beforeLocalId = m_firstLocalId;
-	post([this, talker, beforeTime, beforeLocalId, generation]() {
+	post([this, talker, beforeTime, beforeLocalId, generation, loadingToken]() {
 		JViewMessageQuery query;
 		query.limit = 50;
 		query.older = true;
@@ -741,11 +761,15 @@ void JViewClient::loadOlder()
 		const qint64 firstLocalId = items.isEmpty() ? beforeLocalId : items.first().localId;
 		const bool hasOlder = loaded ? page.hasOlder : false;
 		const int added = list.size();
-		QMetaObject::invokeMethod(this, [this, list, hasOlder, firstTime, firstLocalId, added, errorMessage, loaded, generation]() {
-			if (generation != m_generation.load())
+		QMetaObject::invokeMethod(this, [this, list, hasOlder, firstTime, firstLocalId, added, errorMessage, loaded, generation, loadingToken]() {
+			const bool current = generation == m_generation.load();
+			if (loadingToken == m_loadingToken)
+			{
+				m_loading = false;
+				emit loadingChanged();
+			}
+			if (!current)
 				return;
-			m_loading = false;
-			emit loadingChanged();
 			if (!loaded)
 			{
 				setError(errorMessage);
@@ -768,20 +792,25 @@ void JViewClient::loadAround(qint64 createTime, qint64 localId)
 		return;
 	m_loading = true;
 	emit loadingChanged();
+	const quint64 loadingToken = ++m_loadingToken;
 	const quint64 generation = ++m_generation;
 	const QString talker = m_currentTalker;
-	post([this, talker, createTime, localId, generation]() {
+	post([this, talker, createTime, localId, generation, loadingToken]() {
 		QList<JViewMessage> items;
 		QString errorMessage;
 		const bool loaded = m_manager->loadMessagesAround(talker, createTime, localId, 25, &items, &errorMessage);
 		const QVariantList list = loaded ? convertMessages(items) : QVariantList();
 		const qint64 firstTime = items.isEmpty() ? 0 : items.first().createTime;
 		const qint64 firstLocalId = items.isEmpty() ? 0 : items.first().localId;
-		QMetaObject::invokeMethod(this, [this, list, firstTime, firstLocalId, localId, errorMessage, loaded, generation]() {
-			if (generation != m_generation.load())
+		QMetaObject::invokeMethod(this, [this, list, firstTime, firstLocalId, localId, errorMessage, loaded, generation, loadingToken]() {
+			const bool current = generation == m_generation.load();
+			if (loadingToken == m_loadingToken)
+			{
+				m_loading = false;
+				emit loadingChanged();
+			}
+			if (!current)
 				return;
-			m_loading = false;
-			emit loadingChanged();
 			if (!loaded)
 			{
 				setError(errorMessage);
@@ -812,8 +841,9 @@ void JViewClient::search(const QString &keyword, const QString &talker)
 	}
 	m_searching = true;
 	emit searchChanged();
+	const quint64 searchToken = ++m_searchToken;
 	const quint64 generation = ++m_generation;
-	post([this, trimmed, talker, generation]() {
+	post([this, trimmed, talker, generation, searchToken]() {
 		QList<JViewSearchHit> hits;
 		QString errorMessage;
 		const bool searched = m_manager->searchMessages(trimmed, talker, 200, &hits, &errorMessage);
@@ -825,10 +855,17 @@ void JViewClient::search(const QString &keyword, const QString &talker)
 				list.append(hitToVariant(hit));
 		}
 		const QString error = searched ? QString() : errorMessage;
-		QMetaObject::invokeMethod(this, [this, list, error, generation]() {
-			if (generation != m_generation.load())
+		QMetaObject::invokeMethod(this, [this, list, error, generation, searchToken]() {
+			const bool searchCurrent = searchToken == m_searchToken;
+			const bool current = generation == m_generation.load() && searchCurrent;
+			if (searchCurrent)
+			{
+				m_searching = false;
+				if (!current)
+					emit searchChanged();
+			}
+			if (!current)
 				return;
-			m_searching = false;
 			m_searchResults = list;
 			if (!error.isEmpty())
 				setError(error);
@@ -839,6 +876,8 @@ void JViewClient::search(const QString &keyword, const QString &talker)
 
 void JViewClient::clearSearch()
 {
+	++m_searchToken;
+	m_searching = false;
 	m_searchResults.clear();
 	emit searchChanged();
 }

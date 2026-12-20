@@ -18,6 +18,7 @@ struct AbstractWeChatDBDecryptor::Context
 	std::atomic<int> completed{0};
 	std::atomic<int> succeeded{0};
 	std::atomic<bool> cancelled{false};
+	DatabaseCancelledCallback cancelledByOwner;
 	int total = 0;
 	QString dataRoot;
 	QString outputRoot;
@@ -28,6 +29,11 @@ struct AbstractWeChatDBDecryptor::Context
 	AbstractWeChatDBDecryptor *owner = nullptr;
 	QMutex outputsLock;
 	QStringList outputs;
+
+	bool isCancelled() const
+	{
+		return cancelled.load(std::memory_order_acquire) || (cancelledByOwner && cancelledByOwner());
+	}
 };
 
 class AbstractWeChatDBDecryptor::DecryptTask : public QRunnable
@@ -69,7 +75,7 @@ public:
 private:
 	bool decryptDatabase(Context &context, QByteArray &key, QString &reason) const
 	{
-		if (context.cancelled.load())
+		if (context.isCancelled())
 		{
 			JUNUOLOG_DEBUG("skipping '{}' because decryption was cancelled", m_relativePath.toStdString());
 			return false;
@@ -135,16 +141,49 @@ void AbstractWeChatDBDecryptor::setCallbacks(DatabaseProgressCallback progress, 
 	m_finished = std::move(finished);
 }
 
-bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider)
+bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &outputRoot, std::shared_ptr<IDatabaseKeyProvider> keyProvider, DatabaseCancelledCallback cancelled)
 {
 	JUNUOLOG_INFO("scanning '{}' for databases, output '{}'", dataRoot.toStdString(), outputRoot.toStdString());
+	QSharedPointer<Context> context = QSharedPointer<Context>::create();
+	context->dataRoot = dataRoot;
+	context->outputRoot = outputRoot;
+	context->keyProvider = std::move(keyProvider);
+	context->cancelledByOwner = std::move(cancelled);
+	context->progress = m_progress;
+	context->error = m_error;
+	context->finished = m_finished;
+	context->owner = this;
+	{
+		const QMutexLocker locker(&m_contextMutex);
+		m_context = context;
+	}
+	const auto discardContext = [this, &context]() {
+		const QMutexLocker locker(&m_contextMutex);
+		if (m_context == context)
+			m_context.reset();
+	};
+	if (context->isCancelled())
+	{
+		discardContext();
+		JUNUOLOG_INFO("database decryption was cancelled before scanning");
+		return false;
+	}
 	QStringList databasePaths;
 	QDirIterator iterator(dataRoot, QStringList{QStringLiteral("*.db")}, QDir::Files, QDirIterator::Subdirectories);
 	while (iterator.hasNext())
+	{
+		if (context->isCancelled())
+		{
+			discardContext();
+			JUNUOLOG_INFO("database decryption was cancelled while scanning");
+			return false;
+		}
 		databasePaths.append(iterator.next());
+	}
 	if (databasePaths.isEmpty())
 	{
 		JUNUOLOG_WARN("no .db files were found under '{}'", dataRoot.toStdString());
+		discardContext();
 		return false;
 	}
 	JUNUOLOG_DEBUG("found {} database files", static_cast<int>(databasePaths.size()));
@@ -154,6 +193,12 @@ bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &ou
 	QSet<QString> preparedDirectories;
 	for (const QString &databasePath : databasePaths)
 	{
+		if (context->isCancelled())
+		{
+			discardContext();
+			JUNUOLOG_INFO("database decryption was cancelled while planning");
+			return false;
+		}
 		const QString relativePath = dataDirectory.relativeFilePath(databasePath);
 		const QString outputPath = QDir(outputRoot).absoluteFilePath(relativePath);
 		if (QDir::isAbsolutePath(relativePath) || QDir::cleanPath(outputPath).compare(QDir::cleanPath(databasePath), Qt::CaseInsensitive) == 0)
@@ -174,39 +219,49 @@ bool AbstractWeChatDBDecryptor::start(const QString &dataRoot, const QString &ou
 	if (plan.isEmpty())
 	{
 		JUNUOLOG_WARN("the decryption plan is empty");
+		discardContext();
 		return false;
 	}
 	JUNUOLOG_INFO("decrypt plan: {} databases", static_cast<int>(plan.size()));
-	QSharedPointer<Context> context = QSharedPointer<Context>::create();
 	context->total = static_cast<int>(plan.size());
-	context->dataRoot = dataRoot;
-	context->outputRoot = outputRoot;
-	context->keyProvider = std::move(keyProvider);
-	context->progress = m_progress;
-	context->error = m_error;
-	context->finished = m_finished;
-	context->owner = this;
-	m_context = context;
-	m_threadPool.setMaxThreadCount(qMin(4, context->total));
-	for (const PlannedDatabase &database : plan)
-		m_threadPool.start(new DecryptTask(context, database.sourcePath, database.outputPath, database.relativePath));
-	return true;
+	{
+		const QMutexLocker locker(&m_contextMutex);
+		if (m_context != context || context->isCancelled())
+		{
+			if (m_context == context)
+				m_context.reset();
+			JUNUOLOG_INFO("database decryption was cancelled before workers started");
+			return false;
+		}
+		m_threadPool.setMaxThreadCount(qMin(4, context->total));
+		for (const PlannedDatabase &database : plan)
+			m_threadPool.start(new DecryptTask(context, database.sourcePath, database.outputPath, database.relativePath));
+		return true;
+	}
 }
 
 void AbstractWeChatDBDecryptor::cancel()
 {
 	JUNUOLOG_INFO("cancelling database decryption");
-	if (m_context)
-		m_context->cancelled.store(true);
+	QSharedPointer<Context> context;
+	{
+		const QMutexLocker locker(&m_contextMutex);
+		context = m_context;
+	}
+	if (context)
+		context->cancelled.store(true, std::memory_order_release);
 }
 
 void AbstractWeChatDBDecryptor::stop()
 {
 	JUNUOLOG_DEBUG("stopping database decryption and waiting for worker tasks");
-	QSharedPointer<Context> context = m_context;
-	m_context.reset();
+	QSharedPointer<Context> context;
+	{
+		const QMutexLocker locker(&m_contextMutex);
+		context.swap(m_context);
+	}
 	if (context)
-		context->cancelled.store(true);
+		context->cancelled.store(true, std::memory_order_release);
 	m_threadPool.waitForDone();
 	JUNUOLOG_DEBUG("database decryption workers have stopped");
 }

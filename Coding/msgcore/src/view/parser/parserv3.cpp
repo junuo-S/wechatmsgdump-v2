@@ -461,10 +461,10 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 	escaped.replace(QLatin1Char('_'), QStringLiteral("\\_"));
 	const QString pattern = QStringLiteral("%") + escaped + QStringLiteral("%");
 	QString sql = QStringLiteral("SELECT StrTalker, localId, CreateTime, Type, SubType, StrContent, CompressContent "
-		"FROM MSG WHERE StrContent LIKE ? ESCAPE '\\'");
+		"FROM MSG WHERE (StrContent LIKE ? ESCAPE '\\' OR (CompressContent IS NOT NULL AND length(CompressContent) > 0))");
 	if (!talker.isEmpty())
 		sql += QStringLiteral(" AND StrTalker = ?");
-	sql += QStringLiteral(" ORDER BY CreateTime DESC LIMIT ?");
+	sql += QStringLiteral(" ORDER BY CreateTime DESC");
 	QSqlQuery query(connection().database());
 	if (!query.prepare(sql))
 	{
@@ -475,7 +475,6 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 	query.addBindValue(pattern);
 	if (!talker.isEmpty())
 		query.addBindValue(talker);
-	query.addBindValue(static_cast<int>(capped));
 	if (!query.exec())
 	{
 		if (errorMessage != nullptr)
@@ -488,6 +487,8 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 			return false;
 		const QString hitTalker = query.value(0).toString();
 		const QString payload = decodePayload(query.value(5), query.value(6));
+		if (!payload.contains(keyword, Qt::CaseInsensitive))
+			continue;
 		const JViewMessage message = makeMessage(query.value(3).toUInt(), query.value(4).toUInt(), payload, hitTalker,
 			QString(), false, query.value(2).toLongLong(), query.value(1).toLongLong(), 0);
 		JViewSearchHit hit;
@@ -499,6 +500,8 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 		hit.rawType = message.rawType;
 		hit.rawSubType = message.rawSubType;
 		hits->push_back(hit);
+		if (hits->size() >= static_cast<int>(capped))
+			break;
 	}
 	return true;
 }
