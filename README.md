@@ -37,6 +37,7 @@ Coding/
 │  ├─ core/      #   应用对象、事件、COM 入口
 │  └─ resource/configs/  # offsetv3.json / offsetv4.json / capture.json
 ├─ wechathook/   # wechathook.dll：注入微信，hook AES_set_encrypt_key，按管道协议回传密钥
+├─ cpp_hook_demo/ # 独立 hook/注入演示：wechat_keyhook.dll 与 wechat_inject.exe
 ├─ junuobase/    # 子模块：进程/注入/安全/文件/编码等基础设施
 ├─ junuolog/     # 进程单文件日志库
 ├─ cmake/        # 子模块：构建辅助函数与公共配置
@@ -46,7 +47,6 @@ Coding/
 
 docs/            # 微信 3.9/4.x 合库结构、4.2 解密结论（设计与踩坑记录）
 py_tools/        # Python 研究脚本（抓 key、页解密、内存扫描的原型验证）
-cpp_hook_demo/   # 独立 hook/注入演示
 ```
 
 ## 架构设计
@@ -246,6 +246,8 @@ cmake -S Coding -B build-debug -G "Visual Studio 17 2022" -A x64 `
 ```
 
 **产物**：Debug 输出到 `build-debug/output/bin`，Release 输出到 `build-release/output/bin` —— `wechatmsgdump.exe`、`msgcore.dll`、`msgui.dll`、`wechathook.dll`、`junuolog.dll`、Qt `sqldrivers/qsqlite.dll`；翻译文件在同目录的 `translation`。
+
+主构建同时产出 `Coding/cpp_hook_demo` 的调试演示程序 `wechat_keyhook.dll` 与 `wechat_inject.exe`（仅用于学习 hook 思路，不参与产品流程），用法与设计说明见 [Coding/cpp_hook_demo/README.md](Coding/cpp_hook_demo/README.md)。
 
 **运行**：程序清单要求管理员权限。3.x 需保持微信登录；4.x 请让微信停在登录窗口时开始解密，并在抓取过程中完成登录——密钥只在开库瞬间出现。
 
