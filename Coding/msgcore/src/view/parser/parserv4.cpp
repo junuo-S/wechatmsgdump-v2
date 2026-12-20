@@ -10,6 +10,8 @@
 #include <QVariant>
 
 #include <algorithm>
+#include <queue>
+#include <vector>
 
 #include "base/sql_identifier.h"
 #include "view/codec/payloaddecoder.h"
@@ -707,12 +709,18 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 		tables = m_tableToTalker.keys();
 		tables.sort();
 	}
+	const auto newer = [](const JViewSearchHit &left, const JViewSearchHit &right) {
+		if (left.createTime != right.createTime)
+			return left.createTime > right.createTime;
+		if (left.localId != right.localId)
+			return left.localId > right.localId;
+		return left.talker < right.talker;
+	};
+	std::priority_queue<JViewSearchHit, std::vector<JViewSearchHit>, decltype(newer)> pending(newer);
 	for (const QString &table : tables)
 	{
 		if (isCancelled())
 			return false;
-		if (hits->size() >= static_cast<int>(capped))
-			break;
 		const QString hitTalker = talkerForTable(table);
 		QSqlQuery query(connection().database());
 		const QString realSql = QStringLiteral("SELECT local_id, create_time, local_type, real_sender_id, message_content, "
@@ -720,10 +728,18 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			"message_content LIKE ? ESCAPE '\\') OR (typeof(message_content) = 'blob' AND length(message_content) > 0) "
 			"OR (compress_content IS NOT NULL AND length(compress_content) > 0) ORDER BY create_time DESC").arg(QuoteIdentifier(table));
 		if (!query.prepare(realSql))
-			continue;
+		{
+			if (errorMessage != nullptr)
+				*errorMessage = QStringLiteral("搜索消息失败");
+			return false;
+		}
 		query.addBindValue(pattern);
 		if (!query.exec())
-			continue;
+		{
+			if (errorMessage != nullptr)
+				*errorMessage = QStringLiteral("搜索消息失败");
+			return false;
+		}
 		while (query.next())
 		{
 			if (isCancelled())
@@ -753,13 +769,28 @@ bool JParserV4::searchMessages(const QString &keyword, const QString &talker, st
 			hit.localId = localId;
 			hit.rawType = rawType;
 			hit.rawSubType = subType;
-			hits->push_back(hit);
-			if (hits->size() >= static_cast<int>(capped))
-				break;
+			if (pending.size() < capped)
+				pending.push(hit);
+			else if (newer(hit, pending.top()))
+			{
+				pending.pop();
+				pending.push(hit);
+			}
 		}
 	}
 	if (isCancelled())
 		return false;
+	std::vector<JViewSearchHit> selected;
+	selected.reserve(pending.size());
+	while (!pending.empty())
+	{
+		selected.push_back(pending.top());
+		pending.pop();
+	}
+	std::sort(selected.begin(), selected.end(), newer);
+	hits->reserve(static_cast<qsizetype>(selected.size()));
+	for (const JViewSearchHit &hit : selected)
+		hits->append(hit);
 	return true;
 }
 

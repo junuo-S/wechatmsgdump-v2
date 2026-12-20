@@ -510,7 +510,7 @@ bool JParserV3::searchMessages(const QString &keyword, const QString &talker, st
 		"FROM MSG WHERE (StrContent LIKE ? ESCAPE '\\' OR (CompressContent IS NOT NULL AND length(CompressContent) > 0))");
 	if (!talker.isEmpty())
 		sql += QStringLiteral(" AND StrTalker = ?");
-	sql += QStringLiteral(" ORDER BY CreateTime DESC");
+	sql += QStringLiteral(" ORDER BY CreateTime DESC, localId DESC");
 	QSqlQuery query(connection().database());
 	if (!query.prepare(sql))
 	{

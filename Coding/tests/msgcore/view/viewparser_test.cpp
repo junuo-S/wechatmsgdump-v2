@@ -331,6 +331,57 @@ TEST(JViewParserTest, SearchesCompressedV4Content)
 	manager->closeDatabase();
 }
 
+TEST(JViewParserTest, SortsV4SearchHitsGloballyAndAppliesLimit)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewSearchHit> hits;
+	ASSERT_TRUE(manager->searchMessages(QStringLiteral("v4"), QString(), 1, &hits, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(hits.size(), 1);
+	EXPECT_EQ(hits.first().talker, JViewFixture::GroupTalker());
+	ASSERT_TRUE(manager->searchMessages(QStringLiteral("v4"), QString(), 20, &hits, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(hits.size(), 2);
+	EXPECT_EQ(hits.at(0).talker, JViewFixture::GroupTalker());
+	EXPECT_EQ(hits.at(1).talker, QStringLiteral("alice"));
+	manager->closeDatabase();
+}
+
+TEST(JViewParserTest, FailsV4SearchWhenAMessageTableIsUnreadable)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	const QString table = QStringLiteral("Msg_") + QString::fromLatin1(QCryptographicHash::hash(QByteArrayLiteral("x"), QCryptographicHash::Md5).toHex());
+	const QString connectionName = QStringLiteral("wmd_viewparser_drop_v4_table");
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+		database.setDatabaseName(path);
+		ASSERT_TRUE(database.open());
+		QSqlQuery setup(database);
+		ASSERT_TRUE(setup.exec(QStringLiteral("INSERT INTO SessionTable (username) VALUES ('x')")));
+		ASSERT_TRUE(setup.exec(QStringLiteral("CREATE TABLE %1 (local_id INTEGER PRIMARY KEY)").arg(table)));
+		database.close();
+	}
+	QSqlDatabase::removeDatabase(connectionName);
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	QList<JViewSearchHit> hits;
+	EXPECT_FALSE(manager->searchMessages(QStringLiteral("hello v4"), QString(), 20, &hits, &errorMessage));
+	EXPECT_FALSE(errorMessage.isEmpty());
+	manager->closeDatabase();
+}
+
 TEST(JViewParserTest, ReadsV4GroupMembersFromRoomBuffer)
 {
 	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/msgcore-viewparser-XXXXXX"));
