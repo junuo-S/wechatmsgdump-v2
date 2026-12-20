@@ -5,19 +5,22 @@ junuo_depends_on(msgui)
 add_test(NAME msgui_smoke COMMAND msgui_smoke --self-test)
 junuo_test_environment(msgui_smoke OFFSCREEN)
 
-# QML-level tests for the shared person card and the contact details pane. The
-# test cases import the production components by relative path, so no copy of
-# the shipped QML is involved.
 junuo_package(msgui_qml_tests CONSOLE)
 junuo_sources(qml/quick_test_main.cpp)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6QuickTest)
 junuo_target_warnings()
-# The components load icons from the msgui resource bundle, so the test links
-# the module exactly like the shipped application does.
 junuo_depends_on(msgui)
-add_test(NAME msgui_qml_tests
-         COMMAND msgui_qml_tests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml)
-junuo_test_environment(msgui_qml_tests OFFSCREEN)
+set(MSGUI_QML_TEST_FILES
+    qml/test_analytics.qml
+    qml/test_contactprofile.qml
+    qml/test_personcard.qml
+)
+foreach(qml_test_file IN LISTS MSGUI_QML_TEST_FILES)
+    get_filename_component(qml_test_name "${qml_test_file}" NAME_WE)
+    add_test(NAME "msgui_${qml_test_name}"
+             COMMAND msgui_qml_tests -input "${CMAKE_CURRENT_SOURCE_DIR}/${qml_test_file}")
+    junuo_test_environment("msgui_${qml_test_name}" OFFSCREEN)
+endforeach()
 
 junuo_package(msgui_image_tests CONSOLE)
 junuo_sources(
@@ -52,6 +55,8 @@ junuo_sources(
 junuo_include_directories(../../msgui/src)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6Test)
 junuo_target_warnings()
+target_compile_definitions(msgui_report_image_tests PRIVATE
+    MSGUI_QML_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../msgui/qml")
 add_test(NAME msgui_report_image_tests COMMAND msgui_report_image_tests)
 junuo_test_environment(msgui_report_image_tests OFFSCREEN)
 

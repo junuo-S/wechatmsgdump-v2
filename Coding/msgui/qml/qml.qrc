@@ -20,7 +20,6 @@
         <file>components/ContactProfile.qml</file>
         <file>components/PersonInfoFields.qml</file>
         <file>components/AnalyticsReportContent.qml</file>
-        <file>components/AnalyticsShareCard.qml</file>
         <file>components/AnalyticsShareDialog.qml</file>
         <file>components/ImageViewer.qml</file>
         <file>js/analyticsformat.js</file>

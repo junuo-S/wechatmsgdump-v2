@@ -376,17 +376,6 @@
     </message>
 </context>
 <context>
-    <name>AnalyticsShareCard</name>
-    <message>
-        <source>Chat Analytics</source>
-        <translation>聊天统计</translation>
-    </message>
-    <message>
-        <source>Generated %1</source>
-        <translation>生成于 %1</translation>
-    </message>
-</context>
-<context>
     <name>AnalyticsShareDialog</name>
     <message>
         <source>Share analytics image</source>
@@ -395,6 +384,10 @@
     <message>
         <source>Generating preview...</source>
         <translation>正在生成预览...</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
     </message>
     <message>
         <source>Copy image</source>
@@ -592,17 +585,6 @@
     <message>
         <source>Members (%1)</source>
         <translation>群成员（%1）</translation>
-    </message>
-</context>
-<context>
-    <name>ImageViewer</name>
-    <message>
-        <source>%1%</source>
-        <translation>%1%</translation>
-    </message>
-    <message>
-        <source>Fit width</source>
-        <translation>适合宽度</translation>
     </message>
 </context>
 <context>

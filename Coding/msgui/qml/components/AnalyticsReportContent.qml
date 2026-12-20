@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 import "../js/analyticsformat.js" as AnalyticsFormat
 import "../theme"
@@ -17,6 +18,7 @@ ColumnLayout {
     property var keywordItems: []
     property int dailyHoverIndex: -1
     property int hourHoverIndex: -1
+    property bool wordCloudPainted: false
     signal conversationRequested(string talker)
     spacing: 14
 
@@ -63,6 +65,11 @@ ColumnLayout {
 
     function seriesIndexAt(x, width, count) {
         return AnalyticsFormat.seriesIndexAt(x, width, count)
+    }
+
+    function requestWordCloudRepaint() {
+        reportContent.wordCloudPainted = false
+        cloudCanvas.requestPaint()
     }
 
     GridLayout {
@@ -162,118 +169,116 @@ ColumnLayout {
                 id: dailyPlot
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                property real axisHeight: 18
+                property var series: reportContent.dailySeries
+                readonly property real plotHeight: Math.max(1, height - axisHeight)
 
-                Canvas {
-                    id: dailyCanvas
+                function peakValue() {
+                    var values = series.map(function(item) { return Number(item.count) || 0 })
+                    return reportContent.maxValue(values)
+                }
+
+                function pointX(index) {
+                    var slot = width / Math.max(1, series.length)
+                    return (index + 0.5) * slot
+                }
+
+                function pointY(index) {
+                    var item = series[index]
+                    if (item === undefined)
+                        return plotHeight
+                    return plotHeight - ((Number(item.count) || 0) / peakValue()) * Math.max(1, plotHeight - 16)
+                }
+
+                function areaPoints() {
+                    var points = []
+                    if (series.length === 0 || width <= 0 || height <= 0)
+                        return points
+                    points.push(Qt.point(0, plotHeight))
+                    for (var i = 0; i < series.length; ++i)
+                        points.push(Qt.point(pointX(i), pointY(i)))
+                    points.push(Qt.point(width, plotHeight))
+                    points.push(Qt.point(0, plotHeight))
+                    return points
+                }
+
+                function linePoints() {
+                    var points = []
+                    if (series.length === 0 || width <= 0 || height <= 0)
+                        return points
+                    for (var i = 0; i < series.length; ++i)
+                        points.push(Qt.point(pointX(i), pointY(i)))
+                    return points
+                }
+
+                function tickItems() {
+                    var result = []
+                    if (series.length === 0 || width <= 0 || height <= 0)
+                        return result
+                    var tickCount = Math.max(2, Math.min(6, Math.floor(width / 96)))
+                    var seen = {}
+                    for (var t = 0; t < tickCount; ++t) {
+                        var index = Math.round(t * (series.length - 1) / (tickCount - 1))
+                        if (seen[index] === true)
+                            continue
+                        seen[index] = true
+                        var longSpan = reportContent.hasReport && Number(reportContent.report.activeDays) > 400
+                        result.push({
+                            label: reportContent.axisDayLabel(series[index].day, longSpan),
+                            x: pointX(index),
+                            align: t === 0 ? 0 : (t === tickCount - 1 ? 2 : 1)
+                        })
+                    }
+                    return result
+                }
+
+                Shape {
+                    id: dailyShape
+                    objectName: "dailyActivityShape"
                     anchors.fill: parent
-                    property real axisHeight: 18
-                    property var series: reportContent.dailySeries
-                    property int hoverIndex: reportContent.dailyHoverIndex
+                    antialiasing: true
+                    visible: dailyPlot.series.length > 0
 
-                    onSeriesChanged: requestPaint()
-                    onHoverIndexChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-
-                    function plotHeight() {
-                        return Math.max(1, height - axisHeight)
+                    ShapePath {
+                        fillColor: "#1A07C160"
+                        strokeColor: "transparent"
+                        strokeWidth: 0
+                        PathPolyline {
+                            path: dailyPlot.areaPoints()
+                        }
                     }
 
-                    function peakValue() {
-                        var values = series.map(function(item) { return Number(item.count) || 0 })
-                        return reportContent.maxValue(values)
+                    ShapePath {
+                        fillColor: "transparent"
+                        strokeColor: Theme.accent
+                        strokeWidth: 1.6
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathPolyline {
+                            path: dailyPlot.linePoints()
+                        }
                     }
+                }
 
-                    function pointX(index) {
-                        var slot = width / Math.max(1, series.length)
-                        return (index + 0.5) * slot
-                    }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    y: dailyPlot.plotHeight - 0.5
+                    height: 1
+                    color: Theme.hairline
+                    visible: dailyPlot.series.length > 0
+                }
 
-                    function pointY(index) {
-                        var item = series[index]
-                        if (item === undefined)
-                            return 0
-                        var peak = peakValue()
-                        return plotHeight() - ((Number(item.count) || 0) / peak) * Math.max(1, plotHeight() - 16)
-                    }
+                Repeater {
+                    model: dailyPlot.tickItems()
 
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        ctx.clearRect(0, 0, width, height)
-                        if (series.length === 0 || width <= 0 || height <= 0)
-                            return
-                        var values = series.map(function(item) { return Number(item.count) || 0 })
-                        var peak = reportContent.maxValue(values)
-                        var plotH = plotHeight()
-                        var slot = width / series.length
-                        ctx.beginPath()
-                        ctx.moveTo(0, plotH)
-                        for (var i = 0; i < series.length; ++i) {
-                            var cx = (i + 0.5) * slot
-                            var cy = plotH - (values[i] / peak) * Math.max(1, plotH - 16)
-                            ctx.lineTo(cx, cy)
-                        }
-                        ctx.lineTo(width, plotH)
-                        ctx.closePath()
-                        ctx.fillStyle = "#1A07C160"
-                        ctx.fill()
-                        ctx.beginPath()
-                        ctx.lineWidth = 1.6
-                        ctx.strokeStyle = String(Theme.accent)
-                        ctx.lineJoin = "round"
-                        for (var k = 0; k < series.length; ++k) {
-                            var px = (k + 0.5) * slot
-                            var py = plotH - (values[k] / peak) * Math.max(1, plotH - 16)
-                            if (k === 0)
-                                ctx.moveTo(px, py)
-                            else
-                                ctx.lineTo(px, py)
-                        }
-                        ctx.stroke()
-                        ctx.strokeStyle = String(Theme.hairline)
-                        ctx.lineWidth = 1
-                        ctx.beginPath()
-                        ctx.moveTo(0, plotH - 0.5)
-                        ctx.lineTo(width, plotH - 0.5)
-                        ctx.stroke()
-                        ctx.fillStyle = String(Theme.textTertiary)
-                        ctx.font = "10px sans-serif"
-                        ctx.textBaseline = "middle"
-                        var tickCount = Math.max(2, Math.min(6, Math.floor(width / 96)))
-                        var seen = {}
-                        for (var t = 0; t < tickCount; ++t) {
-                            var fraction = tickCount === 1 ? 0 : t / (tickCount - 1)
-                            var index = Math.round(fraction * (series.length - 1))
-                            if (seen[index] === true)
-                                continue
-                            seen[index] = true
-                            var longSpan = reportContent.hasReport && Number(reportContent.report.activeDays) > 400
-                            var label = reportContent.axisDayLabel(series[index].day, longSpan)
-                            var align = t === 0 ? "left" : (t === tickCount - 1 ? "right" : "center")
-                            var tx = dailyCanvas.pointX(index)
-                            if (align === "left")
-                                tx = 2
-                            else if (align === "right")
-                                tx = width - 2
-                            ctx.textAlign = align
-                            ctx.fillText(label, tx, height - 6)
-                        }
-                        var hover = hoverIndex
-                        if (hover >= 0 && hover < series.length) {
-                            var hx = dailyCanvas.pointX(hover)
-                            var hy = dailyCanvas.pointY(hover)
-                            ctx.strokeStyle = "#6607C160"
-                            ctx.lineWidth = 1
-                            ctx.beginPath()
-                            ctx.moveTo(hx, 0)
-                            ctx.lineTo(hx, plotH)
-                            ctx.stroke()
-                            ctx.beginPath()
-                            ctx.arc(hx, hy, 3.5, 0, Math.PI * 2)
-                            ctx.fillStyle = String(Theme.accent)
-                            ctx.fill()
-                        }
+                    Text {
+                        required property var modelData
+                        x: modelData.align === 0 ? 2 : (modelData.align === 2 ? dailyPlot.width - width - 2 : modelData.x - width / 2)
+                        y: dailyPlot.height - 14
+                        text: modelData.label
+                        color: Theme.textTertiary
+                        font.pixelSize: 10
                     }
                 }
 
@@ -281,18 +286,37 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.NoButton
-                    onPositionChanged: reportContent.dailyHoverIndex = reportContent.seriesIndexAt(mouse.x, width, dailyCanvas.series.length)
+                    onPositionChanged: reportContent.dailyHoverIndex = reportContent.seriesIndexAt(mouse.x, width, dailyPlot.series.length)
                     onExited: reportContent.dailyHoverIndex = -1
                 }
 
                 Rectangle {
+                    x: dailyPlot.pointX(reportContent.dailyHoverIndex) - 0.5
+                    y: 0
+                    width: 1
+                    height: dailyPlot.plotHeight
+                    color: "#6607C160"
+                    visible: reportContent.dailyHoverIndex >= 0 && reportContent.dailyHoverIndex < dailyPlot.series.length
+                }
+
+                Rectangle {
+                    x: dailyPlot.pointX(reportContent.dailyHoverIndex) - 3.5
+                    y: dailyPlot.pointY(reportContent.dailyHoverIndex) - 3.5
+                    width: 7
+                    height: 7
+                    radius: 3.5
+                    color: Theme.accent
+                    visible: reportContent.dailyHoverIndex >= 0 && reportContent.dailyHoverIndex < dailyPlot.series.length
+                }
+
+                Rectangle {
                     id: dailyTip
-                    readonly property var item: reportContent.dailyHoverIndex >= 0 && reportContent.dailyHoverIndex < dailyCanvas.series.length ? dailyCanvas.series[reportContent.dailyHoverIndex] : null
-                    visible: dailyTip.item !== null && dailyCanvas.series.length > 0
+                    readonly property var item: reportContent.dailyHoverIndex >= 0 && reportContent.dailyHoverIndex < dailyPlot.series.length ? dailyPlot.series[reportContent.dailyHoverIndex] : null
+                    visible: dailyTip.item !== null && dailyPlot.series.length > 0
                     width: dailyTipColumn.implicitWidth + 16
                     height: dailyTipColumn.implicitHeight + 10
-                    x: Math.max(2, Math.min(dailyPlot.width - width - 2, dailyCanvas.pointX(reportContent.dailyHoverIndex) - width / 2))
-                    y: Math.max(2, dailyCanvas.pointY(reportContent.dailyHoverIndex) - height - 10)
+                    x: Math.max(2, Math.min(dailyPlot.width - width - 2, dailyPlot.pointX(reportContent.dailyHoverIndex) - width / 2))
+                    y: Math.max(2, dailyPlot.pointY(reportContent.dailyHoverIndex) - height - 10)
                     radius: 6
                     color: "#DD19191A"
                     z: 10
@@ -369,84 +393,73 @@ ColumnLayout {
                 id: hourPlot
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                property real axisHeight: 16
+                property var series: reportContent.hourItems
+                property int peakHour: reportContent.hasReport ? (Number(reportContent.report.peakHour) || 0) : -1
+                readonly property real plotHeight: Math.max(1, height - axisHeight)
 
-                Canvas {
-                    id: hourCanvas
-                    anchors.fill: parent
-                    property real axisHeight: 16
-                    property var series: reportContent.hourItems
-                    property int peakHour: reportContent.hasReport ? (Number(reportContent.report.peakHour) || 0) : -1
-                    property int hoverIndex: reportContent.hourHoverIndex
+                function peakValue() {
+                    var values = series.map(function(item) { return Number(item.count) || 0 })
+                    return reportContent.maxValue(values)
+                }
 
-                    onSeriesChanged: requestPaint()
-                    onPeakHourChanged: requestPaint()
-                    onHoverIndexChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
+                function slotWidth() {
+                    return width / 24
+                }
 
-                    function plotHeight() {
-                        return Math.max(1, height - axisHeight)
+                function barWidth() {
+                    return Math.max(2, slotWidth() - 3)
+                }
+
+                function barHeight(index) {
+                    var item = series[index]
+                    if (item === undefined)
+                        return 0
+                    return ((Number(item.count) || 0) / peakValue()) * Math.max(1, plotHeight - 8)
+                }
+
+                function barX(index) {
+                    return index * slotWidth() + (slotWidth() - barWidth()) / 2
+                }
+
+                function pointY(index) {
+                    return plotHeight - barHeight(index)
+                }
+
+                Rectangle {
+                    x: 0
+                    y: hourPlot.plotHeight - 0.5
+                    width: hourPlot.width
+                    height: 1
+                    color: Theme.hairline
+                    visible: hourPlot.series.length === 24
+                }
+
+                Repeater {
+                    objectName: "hourBars"
+                    model: hourPlot.series.length === 24 ? hourPlot.series : []
+
+                    Rectangle {
+                        required property var modelData
+                        required property int index
+                        x: hourPlot.barX(index)
+                        y: hourPlot.plotHeight - hourPlot.barHeight(index)
+                        width: hourPlot.barWidth()
+                        height: Math.max(1, hourPlot.barHeight(index))
+                        color: index === reportContent.hourHoverIndex ? "#5907C160" : (index === hourPlot.peakHour ? Theme.accent : Theme.disabledBackground)
                     }
+                }
 
-                    function peakValue() {
-                        var values = series.map(function(item) { return Number(item.count) || 0 })
-                        return reportContent.maxValue(values)
-                    }
+                Repeater {
+                    model: [0, 6, 12, 18, 23]
 
-                    function slotWidth() {
-                        return width / 24
-                    }
-
-                    function pointY(index) {
-                        var item = series[index]
-                        if (item === undefined)
-                            return plotHeight()
-                        var peak = peakValue()
-                        var barHeight = ((Number(item.count) || 0) / peak) * Math.max(1, plotHeight() - 8)
-                        return plotHeight() - barHeight
-                    }
-
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        ctx.clearRect(0, 0, width, height)
-                        if (series.length !== 24 || width <= 0 || height <= 0)
-                            return
-                        var values = series.map(function(item) { return Number(item.count) || 0 })
-                        var peak = reportContent.maxValue(values)
-                        var plotH = plotHeight()
-                        var slot = slotWidth()
-                        var barWidth = Math.max(2, slot - 3)
-                        for (var i = 0; i < 24; ++i) {
-                            var barHeight = (values[i] / peak) * Math.max(1, plotH - 8)
-                            var x = i * slot + (slot - barWidth) / 2
-                            ctx.fillStyle = i === hoverIndex ? "#5907C160" : (i === peakHour ? String(Theme.accent) : String(Theme.disabledBackground))
-                            ctx.fillRect(x, plotH - barHeight, barWidth, Math.max(1, barHeight))
-                        }
-                        ctx.strokeStyle = String(Theme.hairline)
-                        ctx.lineWidth = 1
-                        ctx.beginPath()
-                        ctx.moveTo(0, plotH - 0.5)
-                        ctx.lineTo(width, plotH - 0.5)
-                        ctx.stroke()
-                        ctx.fillStyle = String(Theme.textTertiary)
-                        ctx.font = "10px sans-serif"
-                        ctx.textBaseline = "middle"
-                        var ticks = [0, 6, 12, 18, 23]
-                        for (var t = 0; t < ticks.length; ++t) {
-                            var hour = ticks[t]
-                            var tx = (hour + 0.5) * slot
-                            var align = "center"
-                            if (hour === 0) {
-                                align = "left"
-                                tx = 2
-                            } else if (hour === 23) {
-                                align = "right"
-                                tx = width - 2
-                            }
-                            ctx.textAlign = align
-                            ctx.fillText(hour + ":00", tx, height - 5)
-                        }
+                    Text {
+                        required property int modelData
+                        x: modelData === 0 ? 2 : (modelData === 23 ? hourPlot.width - width - 2 : (modelData + 0.5) * hourPlot.slotWidth() - width / 2)
+                        y: hourPlot.height - 14
+                        text: modelData + ":00"
+                        color: Theme.textTertiary
+                        font.pixelSize: 10
                     }
                 }
 
@@ -460,12 +473,12 @@ ColumnLayout {
 
                 Rectangle {
                     id: hourTip
-                    readonly property var item: reportContent.hourHoverIndex >= 0 && reportContent.hourHoverIndex < hourCanvas.series.length ? hourCanvas.series[reportContent.hourHoverIndex] : null
+                    readonly property var item: reportContent.hourHoverIndex >= 0 && reportContent.hourHoverIndex < hourPlot.series.length ? hourPlot.series[reportContent.hourHoverIndex] : null
                     visible: hourTip.item !== null
                     width: hourTipColumn.implicitWidth + 16
                     height: hourTipColumn.implicitHeight + 10
-                    x: Math.max(2, Math.min(hourPlot.width - width - 2, (reportContent.hourHoverIndex + 0.5) * hourCanvas.slotWidth() - width / 2))
-                    y: Math.max(2, hourCanvas.pointY(reportContent.hourHoverIndex) - height - 10)
+                    x: Math.max(2, Math.min(hourPlot.width - width - 2, (reportContent.hourHoverIndex + 0.5) * hourPlot.slotWidth() - width / 2))
+                    y: Math.max(2, hourPlot.pointY(reportContent.hourHoverIndex) - height - 10)
                     radius: 6
                     color: "#DD19191A"
                     z: 10
@@ -640,13 +653,25 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 210
                 property var keywordItems: reportContent.keywordItems
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onKeywordItemsChanged: requestPaint()
-                onVisibleChanged: {
-                    if (visible)
-                        requestPaint()
+                onWidthChanged: {
+                    reportContent.wordCloudPainted = false
+                    requestPaint()
                 }
+                onHeightChanged: {
+                    reportContent.wordCloudPainted = false
+                    requestPaint()
+                }
+                onKeywordItemsChanged: {
+                    reportContent.wordCloudPainted = false
+                    requestPaint()
+                }
+                onVisibleChanged: {
+                    if (visible) {
+                        reportContent.wordCloudPainted = false
+                        requestPaint()
+                    }
+                }
+                onPainted: reportContent.wordCloudPainted = true
 
                 onPaint: {
                     var ctx = getContext("2d")

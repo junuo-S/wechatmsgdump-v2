@@ -10,6 +10,7 @@ Rectangle {
     property var view: null
     property var imageExporter: null
     property real shellRadius: 0
+    property real windowMargin: 0
     property int scope: 2
     property int rangeDays: 0
     property bool includeKeywords: true
@@ -34,7 +35,6 @@ Rectangle {
     property string shareMessage: ""
     property bool shareMessageIsError: false
     property int shareCaptureAttempts: 0
-    property string shareGeneratedAt: ""
 
     readonly property var report: view !== null ? view.analyticsReport : ({})
     readonly property bool busy: view !== null && view.analyticsBusy
@@ -225,7 +225,6 @@ Rectangle {
         page.shareMessage = ""
         page.shareMessageIsError = false
         page.shareCaptureAttempts = 0
-        page.shareGeneratedAt = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm")
         page.shareDialogOpen = true
         shareDialog.open()
         shareCaptureTimer.restart()
@@ -234,7 +233,14 @@ Rectangle {
     function captureSharePreview() {
         if (!page.shareDialogOpen || page.imageExporter === null)
             return
-        if (shareCaptureCard.height <= 0 || shareCaptureCard.width <= 0) {
+        if (page.includeKeywords && page.keywordItems.length > 0 && !reportContent.wordCloudPainted) {
+            reportContent.requestWordCloudRepaint()
+            if (++page.shareCaptureAttempts < 40) {
+                shareCaptureTimer.restart()
+                return
+            }
+        }
+        if (reportSurface.height <= 0 || reportSurface.width <= 0) {
             if (++page.shareCaptureAttempts < 20) {
                 shareCaptureTimer.restart()
                 return
@@ -252,7 +258,9 @@ Rectangle {
             page.shareMessageIsError = true
             return
         }
-        page.imageExporter.capture(shareCaptureCard, Qt.size(720, Math.ceil(shareCaptureCard.height)))
+        var targetWidth = Math.max(960, Math.ceil(reportSurface.width))
+        var targetHeight = Math.ceil(reportSurface.height * targetWidth / reportSurface.width)
+        page.imageExporter.capture(reportSurface, Qt.size(targetWidth, targetHeight))
     }
 
     function finishShareClose() {
@@ -1498,61 +1506,42 @@ Rectangle {
             anchors.fill: parent
             clip: true
             contentWidth: width
-            contentHeight: contentColumn.implicitHeight + 32
+            contentHeight: reportSurface.height
             visible: page.reportHasData
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            ColumnLayout {
-                id: contentColumn
-                objectName: "analyticsContent"
-                width: scroller.width - 40
-                x: 20
-                y: 4
-                spacing: 14
+            Rectangle {
+                id: reportSurface
+                objectName: "analyticsReportSurface"
+                width: scroller.width
+                height: contentColumn.implicitHeight + 32
+                color: page.color
 
-                AnalyticsReportContent {
-                    id: reportContent
-                    Layout.fillWidth: true
-                    report: page.report
-                    hasReport: page.hasReport
-                    includeKeywords: page.includeKeywords
-                    view: page.view
-                    dailySeries: page.dailySeries
-                    hourItems: page.hourItems
-                    keywordItems: page.keywordItems
-                    onConversationRequested: function(talker) {
-                        page.conversationRequested(talker)
+                ColumnLayout {
+                    id: contentColumn
+                    objectName: "analyticsContent"
+                    width: parent.width - 40
+                    x: 20
+                    y: 4
+                    spacing: 14
+
+                    AnalyticsReportContent {
+                        id: reportContent
+                        Layout.fillWidth: true
+                        report: page.report
+                        hasReport: page.hasReport
+                        includeKeywords: page.includeKeywords
+                        view: page.view
+                        dailySeries: page.dailySeries
+                        hourItems: page.hourItems
+                        keywordItems: page.keywordItems
+                        onConversationRequested: function(talker) {
+                            page.conversationRequested(talker)
+                        }
                     }
                 }
             }
-        }
-    }
-
-    Rectangle {
-        id: shareCaptureHost
-        objectName: "shareCaptureHost"
-        x: -20000
-        y: 0
-        width: 720
-        height: shareCaptureCard.height
-        color: "transparent"
-        enabled: false
-        visible: page.shareDialogOpen
-
-        AnalyticsShareCard {
-            id: shareCaptureCard
-            width: parent.width
-            report: page.report
-            hasReport: page.hasReport
-            includeKeywords: page.includeKeywords
-            view: page.view
-            dailySeries: page.dailySeries
-            hourItems: page.hourItems
-            keywordItems: page.keywordItems
-            scopeText: page.scopeLabel(page.scope)
-            rangeText: page.rangeSummary()
-            generatedAtText: page.shareGeneratedAt
         }
     }
 
@@ -1582,6 +1571,8 @@ Rectangle {
     AnalyticsShareDialog {
         id: shareDialog
         objectName: "shareDialog"
+        shellRadius: page.shellRadius
+        windowMargin: page.windowMargin
         imageSource: page.shareImageUrl
         busy: page.shareBusy
         hasImage: page.shareHasImage

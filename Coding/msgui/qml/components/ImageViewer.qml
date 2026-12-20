@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
-
 import "../js/imageviewermath.js" as ViewerMath
 import "../theme"
 
@@ -9,45 +7,44 @@ Rectangle {
     id: root
     objectName: "imageViewer"
     property url imageSource: ""
-    property bool maximized: false
     property string placeholderText: ""
     property string errorText: ""
     property real scale: 1
     property bool autoFit: true
     readonly property bool imageReady: viewerImage.status === Image.Ready
-    signal closeRequested()
-    signal maximizeRequested()
     implicitWidth: 640
     implicitHeight: 420
     color: Theme.chatBackground
     radius: Theme.radiusSmall
     clip: true
 
+    function canFit() {
+        return viewerImage.status === Image.Ready
+            && viewerImage.implicitWidth > 0
+            && viewerImage.implicitHeight > 0
+            && flick.width > 0
+            && flick.height > 0
+    }
+
     function applyFit() {
-        if (!imageReady || width <= 0)
+        if (!canFit())
             return
-        scale = ViewerMath.fitWidth(viewerImage.implicitWidth, width)
+        autoFit = true
+        scale = ViewerMath.fitContain(viewerImage.implicitWidth, viewerImage.implicitHeight, flick.width, flick.height, 16)
         flick.contentX = 0
         flick.contentY = 0
     }
 
     function resetView() {
         autoFit = true
-        if (imageReady)
+        if (canFit())
             applyFit()
-    }
-
-    function actualSize() {
-        if (!imageReady)
-            return
-        autoFit = false
-        scale = 1
-        flick.contentX = 0
-        flick.contentY = 0
+        else
+            scale = 1
     }
 
     function zoomBy(factor, pointerX, pointerY) {
-        if (!imageReady)
+        if (viewerImage.status !== Image.Ready)
             return
         var oldScale = scale
         var newScale = ViewerMath.clampScale(oldScale * factor)
@@ -63,16 +60,21 @@ Rectangle {
     }
 
     function zoomIn() {
-        zoomBy(1.25, width / 2, height / 2)
+        zoomBy(1.25, flick.width / 2, flick.height / 2)
     }
 
     function zoomOut() {
-        zoomBy(1 / 1.25, width / 2, height / 2)
+        zoomBy(1 / 1.25, flick.width / 2, flick.height / 2)
     }
 
     onWidthChanged: {
         if (autoFit)
-            applyFit()
+            Qt.callLater(applyFit)
+    }
+
+    onHeightChanged: {
+        if (autoFit)
+            Qt.callLater(applyFit)
     }
 
     onImageSourceChanged: {
@@ -80,160 +82,77 @@ Rectangle {
         scale = 1
         flick.contentX = 0
         flick.contentY = 0
-        if (imageReady)
-            applyFit()
+        Qt.callLater(applyFit)
     }
 
-    ColumnLayout {
+    Flickable {
+        id: flick
+        objectName: "viewerFlick"
         anchors.fill: parent
-        spacing: 0
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 38
-            color: Theme.cardBackground
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 6
-
-                ActionButton {
-                    objectName: "viewerZoomOut"
-                    label: "−"
-                    primary: false
-                    fontSize: 16
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 28
-                    enabled: root.imageReady
-                    onClicked: root.zoomOut()
-                }
-
-                Text {
-                    objectName: "viewerZoomLabel"
-                    Layout.preferredWidth: 52
-                    horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("%1%").arg(Math.round(root.scale * 100))
-                    color: Theme.textSecondary
-                    font.pixelSize: Theme.fontSmall
-                }
-
-                ActionButton {
-                    objectName: "viewerZoomIn"
-                    label: "+"
-                    primary: false
-                    fontSize: 16
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 28
-                    enabled: root.imageReady
-                    onClicked: root.zoomIn()
-                }
-
-                ActionButton {
-                    objectName: "viewerFitWidth"
-                    label: qsTr("Fit width")
-                    primary: false
-                    fontSize: Theme.fontSmall
-                    Layout.preferredWidth: 84
-                    Layout.preferredHeight: 28
-                    enabled: root.imageReady
-                    onClicked: root.resetView()
-                }
-
-                ActionButton {
-                    objectName: "viewerActualSize"
-                    label: "1:1"
-                    primary: false
-                    fontSize: Theme.fontSmall
-                    Layout.preferredWidth: 44
-                    Layout.preferredHeight: 28
-                    enabled: root.imageReady
-                    onClicked: root.actualSize()
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                IconButton {
-                    objectName: "viewerMaximizeButton"
-                    source: root.maximized ? "qrc:/icons/ic_restore.svg" : "qrc:/icons/ic_maximize.svg"
-                    iconSize: 18
-                    boxSize: 30
-                    onClicked: root.maximizeRequested()
-                }
-            }
+        clip: true
+        contentWidth: Math.max(width, viewerImage.width)
+        contentHeight: Math.max(height, viewerImage.height)
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: root.imageReady
+        onWidthChanged: {
+            if (root.autoFit)
+                Qt.callLater(root.applyFit)
+        }
+        onHeightChanged: {
+            if (root.autoFit)
+                Qt.callLater(root.applyFit)
         }
 
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+        Image {
+            id: viewerImage
+            objectName: "viewerImage"
+            source: root.imageSource
+            width: Math.max(0, implicitWidth * root.scale)
+            height: Math.max(0, implicitHeight * root.scale)
+            x: Math.max(0, (flick.width - width) / 2)
+            y: Math.max(0, (flick.height - height) / 2)
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            cache: false
 
-            Flickable {
-                id: flick
-                objectName: "viewerFlick"
-                anchors.fill: parent
-                clip: true
-                contentWidth: Math.max(width, viewerImage.width)
-                contentHeight: Math.max(height, viewerImage.height)
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: root.imageReady
-
-                Image {
-                    id: viewerImage
-                    objectName: "viewerImage"
-                    source: root.imageSource
-                    width: Math.max(0, implicitWidth * root.scale)
-                    height: Math.max(0, implicitHeight * root.scale)
-                    x: Math.max(0, (flick.width - width) / 2)
-                    y: Math.max(0, (flick.height - height) / 2)
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    cache: false
-
-                    onStatusChanged: {
-                        if (status === Image.Ready && root.autoFit)
-                            root.applyFit()
-                    }
-
-                    onImplicitWidthChanged: {
-                        if (status === Image.Ready && root.autoFit)
-                            root.applyFit()
-                    }
-                }
+            onStatusChanged: {
+                if (status === Image.Ready && root.autoFit)
+                    Qt.callLater(root.applyFit)
             }
-
-            Text {
-                objectName: "viewerPlaceholder"
-                anchors.centerIn: parent
-                width: Math.min(parent.width - 40, 480)
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                visible: !root.imageReady
-                text: root.errorText.length > 0 ? root.errorText : root.placeholderText
-                color: root.errorText.length > 0 ? Theme.danger : Theme.textSecondary
-                font.pixelSize: Theme.fontSmall
+            onImplicitWidthChanged: {
+                if (status === Image.Ready && root.autoFit)
+                    Qt.callLater(root.applyFit)
+            }
+            onImplicitHeightChanged: {
+                if (status === Image.Ready && root.autoFit)
+                    Qt.callLater(root.applyFit)
             }
         }
+    }
+
+    Text {
+        objectName: "viewerPlaceholder"
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 40, 480)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        visible: !root.imageReady
+        text: root.errorText.length > 0 ? root.errorText : root.placeholderText
+        color: root.errorText.length > 0 ? Theme.danger : Theme.textSecondary
+        font.pixelSize: Theme.fontSmall
     }
 
     WheelHandler {
         acceptedModifiers: Qt.NoModifier
         onWheel: function(event) {
-            if (!root.imageReady)
+            if (viewerImage.status !== Image.Ready)
                 return
             var delta = event.angleDelta.y
             if (delta === 0)
                 return
-            var point = flick.mapFromItem(root, event.position.x, event.position.y)
+            var point = flick.mapFromItem(root, event.x, event.y)
             root.zoomBy(delta > 0 ? 1.15 : 1 / 1.15, point.x, point.y)
             event.accepted = true
         }
-    }
-
-    TapHandler {
-        acceptedButtons: Qt.LeftButton
-        onDoubleTapped: root.resetView()
     }
 }

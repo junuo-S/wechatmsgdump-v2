@@ -44,6 +44,9 @@ TestCase {
         property url imageUrl: ""
         property string errorKey: "none"
         property int captureCount: 0
+        property int captureWidth: 0
+        property int captureHeight: 0
+        property var captureItem: null
         property int copyCount: 0
         property string savedUrl: ""
         property bool captureSucceeds: true
@@ -54,6 +57,9 @@ TestCase {
 
         function capture(item, targetSize) {
             captureCount += 1
+            captureWidth = targetSize.width
+            captureHeight = targetSize.height
+            captureItem = item
             busy = true
             if (captureSucceeds) {
                 hasImage = true
@@ -97,6 +103,9 @@ TestCase {
 
         function reset() {
             captureCount = 0
+            captureWidth = 0
+            captureHeight = 0
+            captureItem = null
             copyCount = 0
             savedUrl = ""
             captureSucceeds = true
@@ -190,6 +199,8 @@ TestCase {
         page.pickTarget = "from"
         page.pickYear = 2024
         page.pickMonth = 1
+        page.windowMargin = 0
+        page.shellRadius = 0
         exporterStub.reset()
         page.shareMessage = ""
         page.shareMessageIsError = false
@@ -725,6 +736,14 @@ TestCase {
         compare(byName(page, "keywordsCard") !== null, true)
         compare(byName(page, "topCard") !== null, true)
         compare(byName(page, "wordCloud") !== null, true)
+        var dailyShape = byName(page, "dailyActivityShape")
+        verify(dailyShape !== null)
+        compare(dailyShape.visible, true)
+        verify(dailyShape.width > 0)
+        verify(dailyShape.height > 0)
+        var hourBars = byName(page, "hourBars")
+        verify(hourBars !== null)
+        compare(hourBars.count, 24)
         compare(page.report.keywordsTruncated, false)
     }
 
@@ -869,6 +888,8 @@ TestCase {
         stub.analyticsReport = reportWithDays()
         page.scope = 2
         page.rangeDays = 30
+        page.windowMargin = 24
+        page.shellRadius = 8
         wait(0)
         var button = byName(page, "shareButton")
         verify(button !== null)
@@ -878,40 +899,66 @@ TestCase {
 
         compare(page.shareDialogOpen, true)
         compare(exporterStub.captureCount, 1)
+        compare(exporterStub.captureWidth, 960)
+        verify(exporterStub.captureHeight > exporterStub.captureWidth)
+        verify(exporterStub.captureItem !== null)
+        compare(exporterStub.captureItem.objectName, "analyticsReportSurface")
+        compare(byName(page, "shareCaptureHost"), null)
         var dialog = byName(page, "shareDialog")
         verify(dialog !== null)
         compare(dialog.opened, true)
         compare(dialog.maximized, false)
+        compare(dialog.x, 24)
+        compare(dialog.y, 24)
+        compare(dialog.width, dialog.parent.width - 48)
+        compare(dialog.height, dialog.parent.height - 48)
         var dialogContent = dialog.contentItem
         verify(dialogContent !== null)
+        var dialogScrim = byName(dialogContent, "shareDialogScrim")
+        verify(dialogScrim !== null)
+        compare(dialogScrim.width, dialog.width)
+        compare(dialogScrim.height, dialog.height)
+        compare(dialogScrim.radius, 8)
+        var panel = byName(dialogContent, "shareDialogPanel")
+        verify(panel !== null)
         var viewer = byName(dialogContent, "imageViewer")
         verify(viewer !== null)
         tryCompare(viewer, "imageReady", true)
         wait(0)
         compare(page.shareHasImage, true)
 
-        viewer.resetView()
-        wait(0)
+        var flick = byName(dialogContent, "viewerFlick")
+        var viewerImage = byName(dialogContent, "viewerImage")
+        verify(flick !== null)
+        verify(viewerImage !== null)
+        verify(viewerImage.width <= flick.width)
+        verify(viewerImage.height <= flick.height)
         var initialScale = viewer.scale
         verify(initialScale > 0)
-        viewer.zoomIn()
+        compare(byName(dialogContent, "viewerFitWidth"), null)
+        compare(byName(dialogContent, "viewerActualSize"), null)
+        var zoomInButton = byName(dialogContent, "viewerZoomIn")
+        var zoomOutButton = byName(dialogContent, "viewerZoomOut")
+        verify(zoomInButton !== null)
+        verify(zoomOutButton !== null)
+        mouseClick(zoomInButton)
         wait(0)
         verify(viewer.scale > initialScale)
-        viewer.zoomOut()
+        mouseClick(zoomOutButton)
         wait(0)
         verify(Math.abs(viewer.scale - initialScale) < 0.001)
-        viewer.zoomOut()
+        var wheelScale = viewer.scale
+        mouseWheel(flick, flick.width / 2, flick.height / 2, 0, 120, Qt.NoButton, Qt.NoModifier, 0)
         wait(0)
-        verify(viewer.scale < initialScale)
-        viewer.resetView()
-        wait(0)
-        compare(viewer.scale, initialScale)
+        verify(viewer.scale > wheelScale)
 
         var maximizeButton = byName(dialogContent, "viewerMaximizeButton")
         verify(maximizeButton !== null)
         mouseClick(maximizeButton)
         wait(0)
         compare(dialog.maximized, true)
+        compare(panel.width, dialog.width)
+        compare(panel.height, dialog.height)
         mouseClick(maximizeButton)
         wait(0)
         compare(dialog.maximized, false)

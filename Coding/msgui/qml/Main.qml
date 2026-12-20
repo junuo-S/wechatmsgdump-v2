@@ -236,6 +236,7 @@ ApplicationWindow {
                 view: view
                 imageExporter: reportImageExporter
                 shellRadius: window.maximized ? 0 : Theme.radiusWindow
+                windowMargin: window.maximized ? 0 : Theme.windowMargin
                 onBack: window.leaveViewer()
             }
 

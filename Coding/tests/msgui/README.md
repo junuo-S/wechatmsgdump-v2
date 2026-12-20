@@ -14,7 +14,7 @@
 ctest --test-dir build-debug -R msgui --output-on-failure
 
 # 单独跑 QML 用例（可加 -functions 只列用例名）
-build-debug/output/bin/msgui_qml_tests.exe -input Coding/tests/msgui/qml
+build-debug/output/bin/msgui_qml_tests.exe -input Coding/tests/msgui/qml/test_analytics.qml
 
 # 打开真实库并截图，详细参数见 ../tools/README.md 的 ui_smoke.ps1
 ./Coding/tests/tools/ui_smoke.ps1 -Db $env:WECHATMSGDUMP_VIEW_DB -WaitReady -OpenFirst -Screenshot "$env:TEMP\\viewer.png"

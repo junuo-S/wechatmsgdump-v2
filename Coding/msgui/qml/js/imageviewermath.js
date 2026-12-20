@@ -10,12 +10,17 @@ function clampScale(value) {
     return Math.max(minimumScale, Math.min(maximumScale, number))
 }
 
-function fitWidth(imageWidth, viewportWidth) {
-    var image = Number(imageWidth)
-    var viewport = Number(viewportWidth)
-    if (!(image > 0) || !(viewport > 0))
+function fitContain(imageWidth, imageHeight, viewportWidth, viewportHeight, inset) {
+    var imageW = Number(imageWidth)
+    var imageH = Number(imageHeight)
+    var viewportW = Number(viewportWidth)
+    var viewportH = Number(viewportHeight)
+    var margin = Math.max(0, Number(inset) || 0)
+    if (!(imageW > 0) || !(imageH > 0) || !(viewportW > 0) || !(viewportH > 0))
         return 1
-    return clampScale(viewport / image)
+    var availableW = Math.max(1, viewportW - margin * 2)
+    var availableH = Math.max(1, viewportH - margin * 2)
+    return clampScale(Math.min(availableW / imageW, availableH / imageH))
 }
 
 function zoomOffset(contentX, contentY, pointerX, pointerY, oldScale, newScale) {
