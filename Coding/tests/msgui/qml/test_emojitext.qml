@@ -54,6 +54,7 @@ TestCase {
         ], 20)
         verify(html.indexOf("a&lt;&amp;&quot;<br/> b") >= 0)
         verify(html.indexOf('<img src="qrc:/emoji/wechat/classic/001.png" width="20" height="20"') >= 0)
+        verify(html.indexOf('align="top"') >= 0)
         compare(EmojiHtml.richText([], 20), "")
     }
 

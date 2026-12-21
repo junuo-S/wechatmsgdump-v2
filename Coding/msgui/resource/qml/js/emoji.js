@@ -28,8 +28,12 @@ function richText(segments, emojiPixelSize) {
         if (!segment || segment.text === undefined || segment.text === null)
             continue
         if (segment.kind === "emoji" && segment.asset) {
+            // Qt's middle alignment centers the inline image on the font
+            // baseline, which leaves it visibly low beside CJK glyphs. Top
+            // alignment shares the line's top edge and visually centers the
+            // emoji with the shorter text.
             html += '<img src="' + escapeHtml(segment.asset) + '" width="' + size +
-                    '" height="' + size + '" align="middle" />'
+                    '" height="' + size + '" align="top" />'
             continue
         }
         var escaped = escapeHtml(normalizeNewlines(segment.text)).replace(/\n/g, "<br/>")
