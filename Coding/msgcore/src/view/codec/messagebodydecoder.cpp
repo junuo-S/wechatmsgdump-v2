@@ -1,5 +1,6 @@
 #include "view/codec/messagebodydecoder.h"
 
+#include "emoji/emoji_text.h"
 #include "junuobase/qt.h"
 
 #include "view/codec/appmessagexml.h"
@@ -230,5 +231,7 @@ JMessageType JMessageBodyDecoder::decode(const JMessageBodyInput &input, JViewCo
 		FillAppMessage(payload, type, content, input.senderUserName);
 		break;
 	}
+	content->textSegments = JEmojiText::split(content->text);
+	content->quoteSegments = JEmojiText::split(content->quoteText);
 	return type;
 }

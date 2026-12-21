@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "core_types.h"
+#include "emoji/emoji_types.h"
 
 namespace JViewLimits
 {
@@ -68,6 +69,7 @@ enum class JContactCategory : std::uint16_t
 struct JViewContent
 {
 	QString text;
+	QList<JEmojiSegment> textSegments;
 	QString title;
 	QString description;
 	QString url;
@@ -76,6 +78,7 @@ struct JViewContent
 	QString fileExt;
 	QString quoteSender;
 	QString quoteText;
+	QList<JEmojiSegment> quoteSegments;
 	QString summary;
 	QString amount;
 	QString note;
@@ -111,6 +114,7 @@ struct JViewConversation
 	QString talker;
 	QString name;
 	QString preview;
+	QList<JEmojiSegment> previewSegments;
 	std::int64_t lastTime = 0;
 	std::int32_t unreadCount = 0;
 	std::int32_t messageCount = 0;
@@ -227,6 +231,8 @@ struct JViewAnalyticsRequest
 	std::int64_t toTime = 0;
 	bool includeKeywords = false;
 	std::uint32_t keywordLimit = 0;
+	bool includeEmojis = false;
+	std::uint32_t emojiLimit = 0;
 	std::uint32_t topConversationLimit = 0;
 	std::shared_ptr<std::atomic<bool>> cancelToken;
 };
@@ -268,6 +274,14 @@ struct JViewAnalyticsKeyword
 	std::int64_t count = 0;
 };
 
+struct JViewAnalyticsEmoji
+{
+	QString label;
+	std::int64_t count = 0;
+	QString emojiId;
+	QString emojiAsset;
+};
+
 struct JViewAnalyticsReport
 {
 	bool conversationScope = false;
@@ -290,6 +304,8 @@ struct JViewAnalyticsReport
 	bool sentAvailable = true;
 	bool keywordsAvailable = false;
 	bool keywordsTruncated = false;
+	bool emojisAvailable = false;
+	bool emojisTruncated = false;
 	bool partial = false;
 	std::uint32_t failedTables = 0;
 	std::uint32_t scannedTables = 0;
@@ -300,4 +316,5 @@ struct JViewAnalyticsReport
 	QList<JViewAnalyticsTypeCount> types;
 	QList<JViewAnalyticsConversation> topConversations;
 	QList<JViewAnalyticsKeyword> keywords;
+	QList<JViewAnalyticsEmoji> emojis;
 };

@@ -12,11 +12,16 @@ $syntheticFixtureFiles = @(
     'Coding/tests/msgcore/decrypt/reader_test.cpp',
     'Coding/tests/msgcore/decrypt/decryptor_test.cpp',
     'Coding/tests/msgcore/integration/real_decrypt_test.cpp',
-    'Coding/tests/msgcore/view/viewcodec_test.cpp'
+    'Coding/tests/msgcore/view/viewcodec_test.cpp',
+    'Coding/tests/msgui/qml/test_emojitext.qml'
+)
+$checksumManifestFiles = @(
+    'Coding/msgcore/resource/emoji/checksums.sha256'
 )
 $binaryExtensions = @('.png', '.jpg', '.jpeg', '.ico', '.pdf', '.zip', '.7z', '.gz', '.exe', '.dll', '.pdb', '.lib', '.obj', '.pyc')
 $artifactPattern = '^(build|build-debug|build-release|build-demo|keys|decrypted|out)/|\.(db|db-wal|db-shm|wal|material|kvdb|kvdb-wal|mmkv)$|(^|/)integration_result\.txt$|(^|/)run_integration\.flag$'
 $hexPattern = '(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?:[0-9a-fA-F]{8}){0,3}(?![0-9a-fA-F])'
+$digestLinePattern = '^[0-9a-fA-F]{64}  .+$'
 $accountPattern = 'wxid_[0-9A-Za-z]{6,}'
 $profilePattern = '[A-Za-z]:[\\/]+(?:[^\\/\r\n"'']+[\\/])*(?:Users|用户)[\\/]'
 $accountDirectoryPattern = '[A-Za-z]:[\\/]+(?:[^\\/\r\n"'']+[\\/])*xwechat_files(?![A-Za-z0-9_])'
@@ -44,6 +49,10 @@ foreach ($relativeFile in $relativeFiles)
     {
         $line = $lines[$index]
         $lineNumber = $index + 1
+        if (($checksumManifestFiles -contains $relativeFile) -and ($line -match $digestLinePattern))
+        {
+            continue
+        }
         foreach ($match in [regex]::Matches($line, $hexPattern))
         {
             if ($allowedHex -contains $match.Value)

@@ -3,6 +3,8 @@ junuo_sources(
     ../include/core_events.h
     ../include/core_interface.h
     ../include/core_types.h
+    ../include/emoji/emoji_text.h
+    ../include/emoji/emoji_types.h
     ../include/hook_protocol.h
     ../include/view_interface.h
     ../include/view_grouping.h
@@ -57,6 +59,7 @@ junuo_sources(
     src/decrypt/processreader/wechatprocessreaderv3.h
     src/decrypt/processreader/wechatprocessreaderv4.cpp
     src/decrypt/processreader/wechatprocessreaderv4.h
+    src/emoji/emoji_text.cpp
     src/main.cpp
     src/runtime/event_hub.cpp
     src/runtime/event_hub.h
@@ -66,6 +69,8 @@ junuo_sources(
     src/view/analytics/analyticscollector.h
     src/view/analytics/analyticsschema.cpp
     src/view/analytics/analyticsschema.h
+    src/view/analytics/emojiextractor.cpp
+    src/view/analytics/emojiextractor.h
     src/view/analytics/keywordextractor.cpp
     src/view/analytics/keywordextractor.h
     src/view/codec/appmessagexml.cpp

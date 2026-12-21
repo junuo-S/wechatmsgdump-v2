@@ -30,6 +30,14 @@ TestCase {
     }
 
     Component {
+        id: elidedComponent
+        EmojiElidedText {
+            width: 120
+            emojiPixelSize: 14
+        }
+    }
+
+    Component {
         id: bubbleComponent
         MessageBubble {
             width: 420
@@ -56,6 +64,73 @@ TestCase {
         verify(html.indexOf('<img src="qrc:/emoji/wechat/classic/001.png" width="20" height="20"') >= 0)
         verify(html.indexOf('align="top"') >= 0)
         compare(EmojiHtml.richText([], 20), "")
+    }
+
+    function test_styledTextEscapesTextWithoutUnsupportedSpan() {
+        var html = EmojiHtml.styledText([
+            { kind: "text", text: 'a<&"\n b\tc' },
+            { kind: "emoji", id: "wechat.classic.001", asset: "qrc:/emoji/wechat/classic/001.png", text: "[微笑]" }
+        ], 14)
+        compare(html.indexOf("<span"), -1)
+        verify(html.indexOf("a&lt;&amp;&quot;<br/>&nbsp;b&nbsp;&nbsp;&nbsp;&nbsp;c") >= 0)
+        verify(html.indexOf('<img src="qrc:/emoji/wechat/classic/001.png" width="14" height="14"') >= 0)
+        compare(EmojiHtml.styledText([], 14), "")
+    }
+
+    function test_emojiSegmentKeepsCatalogIdentityForEmoji() {
+        var emoji = EmojiHtml.emojiSegment({
+            label: "[微笑]",
+            count: 3,
+            emojiId: "wechat.classic.001",
+            emojiAsset: "qrc:/emoji/wechat/classic/001.png"
+        })
+        compare(emoji.kind, "emoji")
+        compare(emoji.text, "[微笑]")
+        compare(emoji.id, "wechat.classic.001")
+        compare(emoji.asset, "qrc:/emoji/wechat/classic/001.png")
+
+        var plain = EmojiHtml.emojiSegment({ label: "hello", count: 3 })
+        compare(plain.kind, "text")
+        compare(plain.text, "hello")
+        compare(EmojiHtml.emojiSegment(null).text, "")
+    }
+
+    function test_displayNameRemovesAliasBrackets() {
+        compare(EmojiHtml.displayName("[微笑]"), "微笑")
+        compare(EmojiHtml.displayName("hello"), "hello")
+        compare(EmojiHtml.displayName(""), "")
+        compare(EmojiHtml.displayName(null), "")
+    }
+
+    function test_elidedPreviewRendersEmojiWithElisionSupport() {
+        var preview = createTemporaryObject(elidedComponent, testCase, {
+            segments: [
+                { kind: "text", text: "A" },
+                { kind: "emoji", id: "wechat.classic.001", asset: "qrc:/emoji/wechat/classic/001.png", text: "[微笑]" },
+                { kind: "text", text: " a longer preview which must be truncated" }
+            ],
+            fallbackText: "fallback"
+        })
+        verify(preview !== null)
+        compare(preview.textFormat, Text.StyledText)
+        compare(preview.elide, Text.ElideRight)
+        compare(preview.maximumLineCount, 1)
+        compare(preview.lineCount, 1)
+        verify(preview.text.indexOf('<img src="qrc:/emoji/wechat/classic/001.png" width="14" height="14"') >= 0)
+        verify(preview.implicitWidth > preview.width)
+        verify(preview.truncated)
+        waitForRendering(preview)
+        wait(50)
+        var image = grabImage(preview)
+        var colored = 0
+        for (var y = 0; y < image.height; ++y) {
+            for (var x = 0; x < image.width; ++x) {
+                var color = image.pixel(x, y)
+                if (Math.abs(color.r - color.b) > 0.05 || Math.abs(color.g - color.b) > 0.05)
+                    ++colored
+            }
+        }
+        verify(colored > 20)
     }
 
     function test_displayOffsetsAndRawSelectionMapping() {

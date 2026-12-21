@@ -9,8 +9,6 @@ junuo_sources(
     src/bridge/core_client.h
     src/bridge/view_client.cpp
     src/bridge/view_client.h
-    src/emoji/emoji_text.cpp
-    src/emoji/emoji_text.h
     src/export/imageclipboard.cpp
     src/export/imageclipboard.h
     src/export/imageexport.cpp

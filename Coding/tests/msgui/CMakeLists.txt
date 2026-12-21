@@ -62,19 +62,6 @@ target_compile_definitions(msgui_report_image_tests PRIVATE
 add_test(NAME msgui_report_image_tests COMMAND msgui_report_image_tests)
 junuo_test_environment(msgui_report_image_tests OFFSCREEN)
 
-junuo_package(msgui_emoji_tests CONSOLE)
-junuo_sources(
-    emoji/emoji_text_test.cpp
-    ../../msgui/src/emoji/emoji_text.cpp
-    ../../msgui/src/emoji/emoji_text.h
-)
-junuo_include_directories(../../msgui/src)
-junuo_use_packages(Qt6Core Qt6Test)
-junuo_depends_on(msgcore)
-junuo_target_warnings()
-add_test(NAME msgui_emoji_tests COMMAND msgui_emoji_tests)
-junuo_test_environment(msgui_emoji_tests OFFSCREEN)
-
 # Real window-manager coverage for the window-state round trip (maximize ->
 # minimize -> taskbar restore). It runs on the Windows platform plugin instead
 # of offscreen, since the regression lives in the native window state.

@@ -371,7 +371,7 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	session.addBindValue(QStringLiteral("alice"));
 	session.addBindValue(2);
 	session.addBindValue(0);
-	session.addBindValue(QStringLiteral("hello v4"));
+	session.addBindValue(QStringLiteral("hello v4\n[Blush]"));
 	session.addBindValue(1700000400);
 	session.addBindValue(1700000400);
 	session.addBindValue(1);
@@ -420,7 +420,7 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	message.addBindValue(1700000000);
 	message.addBindValue(static_cast<qlonglong>(1));
 	message.addBindValue(1);
-	message.addBindValue(QStringLiteral("hello v4"));
+	message.addBindValue(QStringLiteral("hello v4 [Blush] [微笑]"));
 	message.addBindValue(QVariant(QMetaType(QMetaType::QByteArray)));
 	message.addBindValue(0);
 	message.exec();
@@ -428,7 +428,7 @@ QString JViewFixture:: CreateV4Database(const QString &directory)
 	message.bindValue(1, 5002);
 	message.bindValue(2, 1700000100);
 	message.bindValue(4, 4);
-	message.bindValue(5, QStringLiteral("my reply"));
+	message.bindValue(5, QStringLiteral("my reply [旺柴] [旺柴]"));
 	message.exec();
 	message.bindValue(0, 3);
 	message.bindValue(1, 5003);

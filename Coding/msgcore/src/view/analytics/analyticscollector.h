@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 
+#include "view/analytics/emojiextractor.h"
 #include "view/analytics/keywordextractor.h"
 #include "view_types.h"
 
@@ -23,6 +24,7 @@ public:
 	void addType(std::uint32_t rawType, std::uint32_t subType, std::int64_t count);
 
 	JKeywordExtractor &keywords();
+	JEmojiExtractor &emojis();
 
 	void finish(JViewAnalyticsReport *report);
 
@@ -43,6 +45,7 @@ private:
 	std::array<QPair<std::int64_t, std::int64_t>, 24> m_hours{};
 	QHash<quint64, std::int64_t> m_types;
 	JKeywordExtractor m_keywords;
+	JEmojiExtractor m_emojis;
 
 	QString m_currentTalker;
 	bool m_inConversation = false;

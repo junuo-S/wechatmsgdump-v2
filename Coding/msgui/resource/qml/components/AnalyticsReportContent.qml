@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 
 import "../js/analyticsformat.js" as AnalyticsFormat
+import "../js/emoji.js" as EmojiHtml
 import "../theme"
 
 ColumnLayout {
@@ -12,10 +13,12 @@ ColumnLayout {
     property var report: ({})
     property bool hasReport: false
     property bool includeKeywords: false
+    property bool includeEmojis: false
     property var view: null
     property var dailySeries: []
     property var hourItems: []
     property var keywordItems: []
+    property var emojiItems: []
     property int dailyHoverIndex: -1
     property int hourHoverIndex: -1
     property bool wordCloudPainted: false
@@ -24,6 +27,12 @@ ColumnLayout {
 
     function formatCount(value) {
         return AnalyticsFormat.formatCount(value)
+    }
+
+    function emojiTooltip(emoji) {
+        if (!emoji)
+            return ""
+        return qsTr("%1, %2 times").arg(EmojiHtml.displayName(emoji.label), reportContent.formatCount(emoji.count))
     }
 
     function completenessWarning() {
@@ -160,6 +169,16 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: reportContent.hasReport && reportContent.includeKeywords && reportContent.report.keywordsAvailable !== true
         text: qsTr("Keyword statistics could not be read for this report.")
+        color: Theme.textSecondary
+        font.pixelSize: Theme.fontSmall
+        wrapMode: Text.WordWrap
+    }
+
+    Text {
+        objectName: "emojisUnavailableWarning"
+        Layout.fillWidth: true
+        visible: reportContent.hasReport && reportContent.includeEmojis && reportContent.report.emojisAvailable !== true
+        text: qsTr("Emoji statistics could not be read for this report.")
         color: Theme.textSecondary
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.WordWrap
@@ -654,6 +673,7 @@ ColumnLayout {
 
                         Text {
                             id: wordLabel
+                            objectName: "keywordLabel"
                             anchors.centerIn: parent
                             text: modelData.word
                             textFormat: Text.PlainText
@@ -766,6 +786,81 @@ ColumnLayout {
                         ctx.textBaseline = "top"
                         ctx.fillStyle = entry.color
                         ctx.fillText(entry.word, entry.x, entry.y)
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        objectName: "emojisCard"
+        Layout.fillWidth: true
+        Layout.preferredHeight: emojiColumn.implicitHeight + 28
+        radius: Theme.radiusCard
+        color: Theme.cardBackground
+        visible: reportContent.hasReport && reportContent.includeEmojis && reportContent.report.emojisAvailable === true && reportContent.emojiItems.length > 0
+
+        ColumnLayout {
+            id: emojiColumn
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Text {
+                    text: qsTr("High-frequency emojis")
+                    color: Theme.textPrimary
+                    font.pixelSize: Theme.fontBody
+                    font.bold: true
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    objectName: "emojisPartialNotice"
+                    visible: reportContent.hasReport && reportContent.report.emojisTruncated === true
+                    text: qsTr("partial scan")
+                    color: Theme.textTertiary
+                    font.pixelSize: Theme.fontTiny
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Repeater {
+                    model: reportContent.emojiItems.slice(0, 40)
+
+                    Rectangle {
+                        required property var modelData
+                        objectName: "emojiChip"
+                        height: 26
+                        width: emojiLabel.implicitWidth + 18
+                        radius: 13
+                        color: Theme.panelBackground
+
+                        EmojiRichText {
+                            id: emojiLabel
+                            objectName: "emojiLabel"
+                            anchors.centerIn: parent
+                            segments: modelData && modelData.emojiAsset ? [EmojiHtml.emojiSegment(modelData)] : []
+                            fallbackText: modelData && modelData.label !== undefined && modelData.label !== null ? String(modelData.label) : ""
+                            emojiPixelSize: 17
+                        }
+
+                        ClickArea {
+                            objectName: "emojiTooltipTrigger"
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            keyboardFocusable: false
+                            accessibleRole: Accessible.NoRole
+                            readonly property string tooltipText: reportContent.emojiTooltip(modelData)
+                            ToolTip.visible: containsMouse
+                            ToolTip.text: tooltipText
+                        }
                     }
                 }
             }

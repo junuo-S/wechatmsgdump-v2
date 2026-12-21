@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+#include "emoji/emoji_text.h"
+
 static constexpr int gs_minAsciiLength = 2;
 static constexpr int gs_maxAsciiLength = 20;
 static constexpr int gs_minCjkLength = 2;
@@ -215,6 +217,21 @@ JKeywordExtractor::JKeywordExtractor(std::size_t maxKeys)
 void JKeywordExtractor::feed(const QString &text)
 {
 	m_chars += text.size();
+	if (!text.contains(QLatin1Char('[')))
+	{
+		feedPlainText(text);
+		return;
+	}
+	const QList<JEmojiSegment> segments = JEmojiText::split(text);
+	for (const JEmojiSegment &segment : segments)
+	{
+		if (!segment.isEmoji() && !segment.text.isEmpty())
+			feedPlainText(segment.text);
+	}
+}
+
+void JKeywordExtractor::feedPlainText(const QString &text)
+{
 	QString ascii;
 	QString cjk;
 	const auto flushAscii = [this, &ascii]() {

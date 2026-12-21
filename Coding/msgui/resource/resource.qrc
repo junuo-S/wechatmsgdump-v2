@@ -10,6 +10,7 @@
         <file>qml/components/ClickArea.qml</file>
         <file>qml/components/ContactProfile.qml</file>
         <file>qml/components/DetailsPanel.qml</file>
+        <file>qml/components/EmojiElidedText.qml</file>
         <file>qml/components/EmojiRichText.qml</file>
         <file>qml/components/EmojiTextEdit.qml</file>
         <file>qml/components/IconButton.qml</file>

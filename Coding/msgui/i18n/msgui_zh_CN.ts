@@ -359,12 +359,24 @@
         <translation>高频词</translation>
     </message>
     <message>
+        <source>High-frequency emojis</source>
+        <translation>高频表情</translation>
+    </message>
+    <message>
+        <source>Emoji statistics could not be read for this report.</source>
+        <translation>该报告的表情统计读取失败。</translation>
+    </message>
+    <message>
         <source>partial scan</source>
         <translation>部分扫描</translation>
     </message>
     <message>
         <source>%1 occurrences</source>
         <translation>%1 次</translation>
+    </message>
+    <message>
+        <source>%1, %2 times</source>
+        <translation>%1，%2次</translation>
     </message>
     <message>
         <source>Word cloud</source>

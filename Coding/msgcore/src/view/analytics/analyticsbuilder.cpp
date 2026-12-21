@@ -141,6 +141,7 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	result.toTime = request.toTime;
 	result.sentAvailable = schema.sentAvailable;
 	result.keywordsAvailable = request.includeKeywords && !schema.textColumn.isEmpty();
+	result.emojisAvailable = request.includeEmojis && !schema.textColumn.isEmpty();
 	QList<JAnalyticsTarget> targets;
 	QSet<QString> seenTargets;
 	for (const QPair<QString, QString> &item : wanted)
@@ -283,17 +284,22 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 		if (failIfCancelled())
 			return false;
 
-		if (request.includeKeywords && !schema.textColumn.isEmpty())
+		const bool collectKeywords = request.includeKeywords && !schema.textColumn.isEmpty();
+		const bool collectEmojis = request.includeEmojis && !schema.textColumn.isEmpty();
+		if (collectKeywords || collectEmojis)
 		{
 			const QString compressedSelect = schema.compressedColumn.isEmpty() ? QStringLiteral("NULL") : schema.compressedColumn;
 			const QString compressionTypeSelect = schema.compressionTypeColumn.isEmpty() ? QStringLiteral("0") : schema.compressionTypeColumn;
-			const QString keywordSql = QStringLiteral("SELECT %1, %2, %3 FROM %4 WHERE %5 AND %6")
+			const QString textSql = QStringLiteral("SELECT %1, %2, %3 FROM %4 WHERE %5 AND %6")
 				.arg(schema.textColumn, compressedSelect, compressionTypeSelect, tableName, schema.textExpression(), whereClause);
-			QSqlQuery keywordQuery(database);
-			if (!ExecQuery(keywordQuery, keywordSql, target.talker, target.filterByTalker, &queryError))
+			QSqlQuery textQuery(database);
+			if (!ExecQuery(textQuery, textSql, target.talker, target.filterByTalker, &queryError))
 			{
-				JUNUOLOG_WARN("analytics keyword query failed on {}: {}", target.table.toStdString(), queryError.toStdString());
-				result.keywordsAvailable = false;
+				JUNUOLOG_WARN("analytics text query failed on {}: {}", target.table.toStdString(), queryError.toStdString());
+				if (collectKeywords)
+					result.keywordsAvailable = false;
+				if (collectEmojis)
+					result.emojisAvailable = false;
 				targetFailed = true;
 			}
 			else
@@ -301,27 +307,30 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 				if (failIfCancelled())
 					return false;
 				std::int64_t rowIndex = 0;
-				while (keywordQuery.next())
+				while (textQuery.next())
 				{
 					++rowIndex;
 					if (rowIndex > gs_keywordRowLimit)
 					{
-						result.keywordsTruncated = true;
-						JUNUOLOG_INFO("analytics keywords reached the scan limit of {} rows on {}", gs_keywordRowLimit, target.table.toStdString());
+						if (collectKeywords)
+							result.keywordsTruncated = true;
+						if (collectEmojis)
+							result.emojisTruncated = true;
+						JUNUOLOG_INFO("analytics text scan reached the limit of {} rows on {}", gs_keywordRowLimit, target.table.toStdString());
 						break;
 					}
 					if ((rowIndex % gs_progressLogRows) == 0)
 					{
-						JUNUOLOG_INFO("analytics keywords scanned {} rows on {}", rowIndex, target.table.toStdString());
+						JUNUOLOG_INFO("analytics text scan processed {} rows on {}", rowIndex, target.table.toStdString());
 					}
 					if ((rowIndex % gs_cancelCheckRows) == 0 && failIfCancelled())
 						return false;
 					QString decodeError;
 					QString text;
 					if (schema.singleTable)
-						text = JPayloadDecoder::decodeV3(keywordQuery.value(0).toString(), keywordQuery.value(1).toByteArray(), &decodeError);
+						text = JPayloadDecoder::decodeV3(textQuery.value(0).toString(), textQuery.value(1).toByteArray(), &decodeError);
 					else
-						text = JPayloadDecoder::decodeV4(keywordQuery.value(0), keywordQuery.value(1), keywordQuery.value(2).toInt(), &decodeError);
+						text = JPayloadDecoder::decodeV4(textQuery.value(0), textQuery.value(1), textQuery.value(2).toInt(), &decodeError);
 					if (!decodeError.isEmpty())
 					{
 						++result.skippedRows;
@@ -329,6 +338,10 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 					}
 					text = text.trimmed();
 					if (text.isEmpty())
+						continue;
+					if (collectEmojis)
+						collector.emojis().feed(text);
+					if (!collectKeywords)
 						continue;
 					if (text.contains(QLatin1Char('<')) || text.contains(QLatin1String("wxid_")))
 						continue;
@@ -350,6 +363,8 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	const bool sentAvailable = result.sentAvailable;
 	const bool keywordsAvailable = result.keywordsAvailable;
 	const bool keywordsTruncated = result.keywordsTruncated;
+	const bool emojisAvailable = result.emojisAvailable;
+	const bool emojisTruncated = result.emojisTruncated;
 	const bool partial = result.partial;
 	const std::uint32_t failedTables = result.failedTables;
 	collector.finish(&result);
@@ -359,6 +374,8 @@ bool JAnalyticsBuilder::build(JDatabaseParser &databaseParser, const JViewAnalyt
 	result.sentAvailable = sentAvailable;
 	result.keywordsAvailable = keywordsAvailable;
 	result.keywordsTruncated = result.keywordsTruncated || keywordsTruncated;
+	result.emojisAvailable = emojisAvailable;
+	result.emojisTruncated = result.emojisTruncated || emojisTruncated;
 	result.partial = partial;
 	result.failedTables = failedTables;
 	*report = result;

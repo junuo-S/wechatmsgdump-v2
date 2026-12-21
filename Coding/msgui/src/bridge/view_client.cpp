@@ -1,7 +1,6 @@
 #include "view_client.h"
 
 #include "view_grouping.h"
-#include "emoji/emoji_text.h"
 
 #include "avatar_image_provider.h"
 
@@ -29,10 +28,9 @@ static QString singleLine(const QString &text)
 	return result;
 }
 
-static QVariantList emojiSegmentsToVariant(const QString &text)
+static QVariantList emojiSegmentsToVariant(const QList<JEmojiSegment> &segments)
 {
 	QVariantList result;
-	const QList<JEmojiSegment> segments = JEmojiText::split(text);
 	result.reserve(segments.size());
 	for (const JEmojiSegment &segment : segments)
 	{
@@ -57,7 +55,7 @@ static QVariantMap contentToVariant(const JViewContent &content)
 {
 	QVariantMap map;
 	map.insert(QStringLiteral("text"), content.text);
-	map.insert(QStringLiteral("textSegments"), emojiSegmentsToVariant(content.text));
+	map.insert(QStringLiteral("textSegments"), emojiSegmentsToVariant(content.textSegments));
 	map.insert(QStringLiteral("title"), content.title);
 	map.insert(QStringLiteral("description"), content.description);
 	map.insert(QStringLiteral("url"), content.url);
@@ -66,7 +64,7 @@ static QVariantMap contentToVariant(const JViewContent &content)
 	map.insert(QStringLiteral("fileExt"), content.fileExt);
 	map.insert(QStringLiteral("quoteSender"), content.quoteSender);
 	map.insert(QStringLiteral("quoteText"), content.quoteText);
-	map.insert(QStringLiteral("quoteSegments"), emojiSegmentsToVariant(content.quoteText));
+	map.insert(QStringLiteral("quoteSegments"), emojiSegmentsToVariant(content.quoteSegments));
 	map.insert(QStringLiteral("summary"), content.summary);
 	map.insert(QStringLiteral("amount"), content.amount);
 	map.insert(QStringLiteral("note"), content.note);
@@ -110,7 +108,8 @@ static QVariantMap conversationToVariant(const JViewConversation &conversation)
 	QVariantMap map;
 	map.insert(QStringLiteral("talker"), conversation.talker);
 	map.insert(QStringLiteral("name"), conversation.name);
-	map.insert(QStringLiteral("preview"), singleLine(conversation.preview));
+	map.insert(QStringLiteral("preview"), conversation.preview);
+	map.insert(QStringLiteral("previewSegments"), emojiSegmentsToVariant(conversation.previewSegments));
 	map.insert(QStringLiteral("lastTime"), conversation.lastTime);
 	map.insert(QStringLiteral("timeText"), moment.toString(QStringLiteral("MM-dd HH:mm")));
 	map.insert(QStringLiteral("unreadCount"), conversation.unreadCount);
@@ -193,6 +192,8 @@ static QVariantMap analyticsReportToVariant(const JViewAnalyticsReport &report)
 	map.insert(QStringLiteral("sentAvailable"), report.sentAvailable);
 	map.insert(QStringLiteral("keywordsAvailable"), report.keywordsAvailable);
 	map.insert(QStringLiteral("keywordsTruncated"), report.keywordsTruncated);
+	map.insert(QStringLiteral("emojisAvailable"), report.emojisAvailable);
+	map.insert(QStringLiteral("emojisTruncated"), report.emojisTruncated);
 	map.insert(QStringLiteral("partial"), report.partial);
 	map.insert(QStringLiteral("failedTables"), static_cast<int>(report.failedTables));
 	map.insert(QStringLiteral("scannedTables"), static_cast<int>(report.scannedTables));
@@ -256,6 +257,18 @@ static QVariantMap analyticsReportToVariant(const JViewAnalyticsReport &report)
 		keywords.append(item);
 	}
 	map.insert(QStringLiteral("keywords"), keywords);
+	QVariantList emojis;
+	emojis.reserve(report.emojis.size());
+	for (const JViewAnalyticsEmoji &emoji : report.emojis)
+	{
+		QVariantMap item;
+		item.insert(QStringLiteral("label"), emoji.label);
+		item.insert(QStringLiteral("count"), emoji.count);
+		item.insert(QStringLiteral("emojiId"), emoji.emojiId);
+		item.insert(QStringLiteral("emojiAsset"), emoji.emojiAsset);
+		emojis.append(item);
+	}
+	map.insert(QStringLiteral("emojis"), emojis);
 	return map;
 }
 
@@ -1134,6 +1147,8 @@ void JViewClient::buildAnalytics(const QVariantMap &request)
 	analyticsRequest.toTime = request.value(QStringLiteral("toTime")).toLongLong();
 	analyticsRequest.includeKeywords = request.value(QStringLiteral("includeKeywords"), true).toBool();
 	analyticsRequest.keywordLimit = static_cast<std::uint32_t>(request.value(QStringLiteral("keywordLimit"), 50).toInt());
+	analyticsRequest.includeEmojis = request.value(QStringLiteral("includeEmojis"), true).toBool();
+	analyticsRequest.emojiLimit = static_cast<std::uint32_t>(request.value(QStringLiteral("emojiLimit"), 50).toInt());
 	analyticsRequest.topConversationLimit = static_cast<std::uint32_t>(request.value(QStringLiteral("topLimit"), 20).toInt());
 	const int scope = request.value(QStringLiteral("scope"), 0).toInt();
 	QList<JViewConversation> items;
@@ -1180,9 +1195,9 @@ void JViewClient::buildAnalytics(const QVariantMap &request)
 	m_analyticsBusy = true;
 	m_analyticsError.clear();
 	emit analyticsChanged();
-	JUNUOLOG_INFO("analytics requested: scope={}, talkers={}, from={}, to={}, keywords={}", scope,
+	JUNUOLOG_INFO("analytics requested: scope={}, talkers={}, from={}, to={}, keywords={}, emojis={}", scope,
 		static_cast<int>(analyticsRequest.talkers.size()), analyticsRequest.fromTime, analyticsRequest.toTime,
-		analyticsRequest.includeKeywords);
+		analyticsRequest.includeKeywords, analyticsRequest.includeEmojis);
 	post([this, analyticsRequest, items, generation]() {
 		JViewAnalyticsReport report;
 		QString errorMessage;
@@ -1197,10 +1212,11 @@ void JViewClient::buildAnalytics(const QVariantMap &request)
 				m_analyticsError = errorMessage;
 			else
 				m_analyticsReport = variant;
-			JUNUOLOG_INFO("analytics finished: built={}, total={}, conversations={}, keywords={}",
+			JUNUOLOG_INFO("analytics finished: built={}, total={}, conversations={}, keywords={}, emojis={}",
 				built, variant.value(QStringLiteral("total")).toLongLong(),
 				static_cast<int>(variant.value(QStringLiteral("topConversations")).toList().size()),
-				static_cast<int>(variant.value(QStringLiteral("keywords")).toList().size()));
+				static_cast<int>(variant.value(QStringLiteral("keywords")).toList().size()),
+				static_cast<int>(variant.value(QStringLiteral("emojis")).toList().size()));
 			emit analyticsChanged();
 		}, Qt::QueuedConnection);
 	});

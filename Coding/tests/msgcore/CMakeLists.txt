@@ -11,11 +11,13 @@ junuo_add_test_module(msgcore
     decrypt/reader_test.cpp
     decrypt/rungate_test.cpp
     decrypt/wechat4wal_test.cpp
+    emoji/emoji_text_test.cpp
     entry/com_entry_test.cpp
     entry/export_test.cpp
     runtime/event_hub_test.cpp
     view/chatroomroster_test.cpp
     view/contactgrouping_test.cpp
+    view/emoji_extractor_test.cpp
     view/personinfo_test.cpp
     view/view_analytics_test.cpp
     view/view_real_group_test.cpp

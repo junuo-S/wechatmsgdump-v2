@@ -5,6 +5,7 @@
 
 #include "junuobase/qt.h"
 
+#include "emoji/emoji_text.h"
 #include "view/codec/appmessagexml.h"
 #include "view/codec/messagebodydecoder.h"
 #include "view/codec/payloaddecoder.h"
@@ -186,4 +187,46 @@ TEST(JViewCodecTest, DecodesQuotedFieldsOneLayer)
 	EXPECT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Quote);
 	EXPECT_EQ(content.quoteSender, QStringLiteral("Alice & Bob"));
 	EXPECT_EQ(content.quoteText, QStringLiteral("Tom & Jerry"));
+}
+
+TEST(JViewCodecTest, DecodesEmojiTextSegments)
+{
+	const JEmojiAsset *asset = JEmojiCatalog::instance().find(QStringLiteral("[Blush]"));
+	ASSERT_NE(asset, nullptr);
+	JMessageBodyInput input;
+	input.rawType = 1;
+	input.payload = QStringLiteral("morning [Blush]!");
+	JViewContent content;
+	ASSERT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Text);
+	EXPECT_EQ(content.text, QStringLiteral("morning [Blush]!"));
+	ASSERT_EQ(content.textSegments.size(), 3);
+	EXPECT_FALSE(content.textSegments.at(0).isEmoji());
+	EXPECT_EQ(content.textSegments.at(0).text, QStringLiteral("morning "));
+	EXPECT_TRUE(content.textSegments.at(1).isEmoji());
+	EXPECT_EQ(content.textSegments.at(1).text, QStringLiteral("[Blush]"));
+	EXPECT_EQ(content.textSegments.at(1).id, asset->id);
+	EXPECT_EQ(content.textSegments.at(1).asset, asset->asset);
+	EXPECT_FALSE(content.textSegments.at(2).isEmoji());
+	EXPECT_EQ(content.textSegments.at(2).text, QStringLiteral("!"));
+}
+
+TEST(JViewCodecTest, DecodesEmojiQuoteSegments)
+{
+	const QString xml = QStringLiteral("<msg><appmsg><title>reply body</title><type>57</type>"
+		"<refermsg><displayname>Alice</displayname><content>alice01:\nquoted [Blush]</content></refermsg>"
+		"</appmsg></msg>");
+	JMessageBodyInput input;
+	input.rawType = 49;
+	input.rawSubType = 57;
+	input.payload = xml;
+	input.isGroup = true;
+	input.senderUserName = QStringLiteral("alice01");
+	JViewContent content;
+	ASSERT_EQ(JMessageBodyDecoder::decode(input, &content), JMessageType::Quote);
+	EXPECT_EQ(content.quoteText, QStringLiteral("quoted [Blush]"));
+	ASSERT_EQ(content.quoteSegments.size(), 2);
+	EXPECT_FALSE(content.quoteSegments.at(0).isEmoji());
+	EXPECT_EQ(content.quoteSegments.at(0).text, QStringLiteral("quoted "));
+	EXPECT_TRUE(content.quoteSegments.at(1).isEmoji());
+	EXPECT_EQ(content.quoteSegments.at(1).text, QStringLiteral("[Blush]"));
 }

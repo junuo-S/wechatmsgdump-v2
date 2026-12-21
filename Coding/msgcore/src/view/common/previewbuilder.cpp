@@ -9,6 +9,15 @@ static QString Prefixed(const QString &prefix, const QString &value, int maxLeng
 	return prefix + QStringLiteral(" ") + junuo::qt::text::Truncate(value, maxLength);
 }
 
+QString JPreviewBuilder::singleLine(const QString &text)
+{
+	QString result = text;
+	result.replace(QLatin1Char('\r'), QLatin1Char(' '));
+	result.replace(QLatin1Char('\n'), QLatin1Char(' '));
+	result.replace(QLatin1Char('\t'), QLatin1Char(' '));
+	return result;
+}
+
 QString JPreviewBuilder::build(const JViewMessage &message, int maxLength)
 {
 	const JViewContent &content = message.content;

@@ -9,12 +9,15 @@
 #include "view/common/messageclassifier.h"
 
 static constexpr std::uint32_t gs_defaultKeywordLimit = 20;
+static constexpr std::uint32_t gs_defaultEmojiLimit = 20;
 static constexpr std::uint32_t gs_defaultTopConversationLimit = 10;
 static constexpr std::size_t gs_keywordTableCapacity = 50000;
+static constexpr std::size_t gs_emojiTableCapacity = 4096;
 
 JAnalyticsCollector::JAnalyticsCollector(const JViewAnalyticsRequest &request)
 	: m_request(request)
 	, m_keywords(gs_keywordTableCapacity)
+	, m_emojis(gs_emojiTableCapacity)
 {
 }
 
@@ -75,6 +78,11 @@ void JAnalyticsCollector::addType(std::uint32_t rawType, std::uint32_t subType, 
 JKeywordExtractor &JAnalyticsCollector::keywords()
 {
 	return m_keywords;
+}
+
+JEmojiExtractor &JAnalyticsCollector::emojis()
+{
+	return m_emojis;
 }
 
 static std::int64_t DayStartEpoch(const QString &day)
@@ -222,6 +230,9 @@ void JAnalyticsCollector::finish(JViewAnalyticsReport *report)
 	const std::uint32_t keywordLimit = m_request.keywordLimit == 0 ? gs_defaultKeywordLimit : m_request.keywordLimit;
 	result.keywords = m_keywords.top(keywordLimit);
 	result.keywordsTruncated = m_keywords.truncated();
+	const std::uint32_t emojiLimit = m_request.emojiLimit == 0 ? gs_defaultEmojiLimit : m_request.emojiLimit;
+	result.emojis = m_emojis.top(emojiLimit);
+	result.emojisTruncated = m_emojis.truncated();
 	result.textChars = m_keywords.chars();
 	*report = result;
 }

@@ -18,7 +18,7 @@ function plainSegment(text) {
     return { kind: "text", text: text !== undefined && text !== null ? String(text) : "" }
 }
 
-function richText(segments, emojiPixelSize) {
+function buildMarkup(segments, emojiPixelSize, styledText) {
     if (!segments || segments.length === 0)
         return ""
     var size = Math.max(8, Math.round(emojiPixelSize || 20))
@@ -37,11 +37,48 @@ function richText(segments, emojiPixelSize) {
             continue
         }
         var escaped = escapeHtml(normalizeNewlines(segment.text)).replace(/\n/g, "<br/>")
-        // pre-wrap lets Qt preserve consecutive spaces and tabs without
-        // turning ordinary spaces into non-breaking ones, so wrapping works.
-        html += '<span style="white-space: pre-wrap;">' + escaped + "</span>"
+        if (styledText) {
+            // Text.StyledText cannot elide RichText. Its HTML subset also has no
+            // CSS white-space support, so keep spaces visible explicitly.
+            html += escaped.replace(/ /g, "&nbsp;").replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;")
+        } else {
+            // pre-wrap lets Qt preserve consecutive spaces and tabs without
+            // turning ordinary spaces into non-breaking ones, so wrapping works.
+            html += '<span style="white-space: pre-wrap;">' + escaped + "</span>"
+        }
     }
     return html
+}
+
+function richText(segments, emojiPixelSize) {
+    return buildMarkup(segments, emojiPixelSize, false)
+}
+
+// StyledText keeps single-line elision available while still embedding emoji
+// images. It is intended for compact previews, not editable text or wrapping.
+function styledText(segments, emojiPixelSize) {
+    return buildMarkup(segments, emojiPixelSize, true)
+}
+
+function emojiSegment(emoji) {
+    if (!emoji)
+        return plainSegment("")
+    var label = emoji.label !== undefined && emoji.label !== null ? String(emoji.label) : ""
+    if (!label || !emoji.emojiAsset)
+        return plainSegment(label)
+    return {
+        kind: "emoji",
+        text: label,
+        id: emoji.emojiId ? String(emoji.emojiId) : "",
+        asset: String(emoji.emojiAsset)
+    }
+}
+
+function displayName(label) {
+    var text = label !== undefined && label !== null ? String(label) : ""
+    if (text.length >= 2 && text.charAt(0) === "[" && text.charAt(text.length - 1) === "]")
+        return text.substring(1, text.length - 1)
+    return text
 }
 
 function displaySegmentLength(segment) {

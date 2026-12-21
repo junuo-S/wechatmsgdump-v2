@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QList>
 #include <QSqlDatabase>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 
@@ -45,6 +46,16 @@ static bool HasKeyword(const JViewAnalyticsReport &report, const QString &word)
 			return true;
 	}
 	return false;
+}
+
+static const JViewAnalyticsEmoji *FindEmoji(const JViewAnalyticsReport &report, const QString &label)
+{
+	for (const JViewAnalyticsEmoji &emoji : report.emojis)
+	{
+		if (emoji.label == label)
+			return &emoji;
+	}
+	return nullptr;
 }
 
 static std::int64_t HourTotal(const JViewAnalyticsReport &report)
@@ -97,6 +108,42 @@ TEST(ViewAnalytics, KeywordExtractorDropsFillerAndBoundaryFragments)
 	EXPECT_FALSE(has(QStringLiteral("怎么办")));
 	EXPECT_FALSE(has(QStringLiteral("我们")));
 	EXPECT_FALSE(has(QStringLiteral("哈哈")));
+}
+
+TEST(ViewAnalytics, KeywordExtractorSkipsCatalogEmojiAliases)
+{
+	JKeywordExtractor extractor;
+	const QString text = QStringLiteral("生日快乐[旺柴]！生日快乐[微笑]");
+	extractor.feed(text);
+	const QList<JViewAnalyticsKeyword> keywords = extractor.top(30);
+	bool hasLongerWord = false;
+	bool hasEmojiAlias = false;
+	for (const JViewAnalyticsKeyword &keyword : keywords)
+	{
+		if (keyword.word == QStringLiteral("生日快乐"))
+		{
+			hasLongerWord = true;
+			EXPECT_EQ(keyword.count, 2);
+		}
+		if (keyword.word == QStringLiteral("旺柴") || keyword.word == QStringLiteral("微笑"))
+			hasEmojiAlias = true;
+	}
+	EXPECT_TRUE(hasLongerWord);
+	EXPECT_FALSE(hasEmojiAlias);
+	EXPECT_EQ(extractor.chars(), text.size());
+	JKeywordExtractor separated;
+	separated.feed(QStringLiteral("生日[旺柴]快乐"));
+	for (const JViewAnalyticsKeyword &keyword : separated.top(30))
+		EXPECT_NE(keyword.word, QStringLiteral("生日快乐"));
+	JKeywordExtractor unknown;
+	unknown.feed(QStringLiteral("hello [abcd]"));
+	bool hasUnknownAliasText = false;
+	for (const JViewAnalyticsKeyword &keyword : unknown.top(10))
+	{
+		if (keyword.word == QStringLiteral("abcd"))
+			hasUnknownAliasText = true;
+	}
+	EXPECT_TRUE(hasUnknownAliasText);
 }
 
 TEST(ViewAnalytics, ConversationScopeV39)
@@ -175,6 +222,8 @@ TEST(ViewAnalytics, GlobalScopeV39)
 	EXPECT_EQ(report.topConversations.first().count, 6);
 	EXPECT_EQ(report.topConversations.first().displayName, QStringLiteral("Alice"));
 	EXPECT_FALSE(report.keywordsAvailable);
+	EXPECT_FALSE(report.emojisAvailable);
+	EXPECT_TRUE(report.emojis.isEmpty());
 	manager->closeDatabase();
 }
 
@@ -258,6 +307,95 @@ TEST(ViewAnalytics, ConversationScopeV4)
 	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
 	EXPECT_EQ(report.total, 2);
 	EXPECT_EQ(report.sent, 0);
+	manager->closeDatabase();
+}
+
+TEST(ViewAnalytics, EmojisV4)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/wmd-analytics-emojis-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	JViewAnalyticsRequest request;
+	request.conversationScope = true;
+	request.talker = QStringLiteral("alice");
+	request.includeEmojis = true;
+	request.emojiLimit = 10;
+	JViewAnalyticsReport report;
+	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
+	EXPECT_TRUE(report.emojisAvailable);
+	EXPECT_FALSE(report.keywordsAvailable);
+	EXPECT_TRUE(report.keywords.isEmpty());
+	ASSERT_EQ(report.emojis.size(), 3);
+	EXPECT_EQ(report.emojis.at(0).label, QStringLiteral("[旺柴]"));
+	const JViewAnalyticsEmoji *chai = FindEmoji(report, QStringLiteral("[旺柴]"));
+	ASSERT_NE(chai, nullptr);
+	EXPECT_EQ(chai->count, 2);
+	EXPECT_FALSE(chai->emojiId.isEmpty());
+	EXPECT_TRUE(chai->emojiAsset.startsWith(QStringLiteral("qrc:/emoji/")));
+	const JViewAnalyticsEmoji *blush = FindEmoji(report, QStringLiteral("[Blush]"));
+	ASSERT_NE(blush, nullptr);
+	EXPECT_EQ(blush->count, 1);
+	const JViewAnalyticsEmoji *smile = FindEmoji(report, QStringLiteral("[微笑]"));
+	ASSERT_NE(smile, nullptr);
+	EXPECT_EQ(smile->count, 1);
+	request.emojiLimit = 1;
+	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
+	ASSERT_EQ(report.emojis.size(), 1);
+	EXPECT_EQ(report.emojis.first().label, QStringLiteral("[旺柴]"));
+	manager->closeDatabase();
+}
+
+TEST(ViewAnalytics, EmojiScanDoesNotApplyKeywordTextFilters)
+{
+	QTemporaryDir directory(QDir::currentPath() + QStringLiteral("/wmd-analytics-emoji-text-XXXXXX"));
+	ASSERT_TRUE(directory.isValid());
+	const QString path = JViewFixture::CreateV4Database(directory.path());
+	ASSERT_FALSE(path.isEmpty());
+	const QString table = QStringLiteral("Msg_")
+		+ QString::fromLatin1(QCryptographicHash::hash(QByteArrayLiteral("alice"), QCryptographicHash::Md5).toHex());
+	const QString connectionName = QStringLiteral("wmd_fixture_emoji_text");
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+		database.setDatabaseName(path);
+		ASSERT_TRUE(database.open());
+		QSqlQuery message(database);
+		message.prepare(QStringLiteral("UPDATE %1 SET message_content = ?, compress_content = NULL, "
+			"WCDB_CT_message_content = 0 WHERE local_id = 2").arg(table));
+		const QString text = QStringLiteral("<rich> ") + QString(5000, QLatin1Char('a')) + QStringLiteral(" [微笑]");
+		message.addBindValue(text);
+		ASSERT_TRUE(message.exec()) << message.lastError().text().toStdString();
+		database.close();
+	}
+	QSqlDatabase::removeDatabase(connectionName);
+	IJWeChatDBViewManager *manager = ViewManager();
+	ASSERT_NE(manager, nullptr);
+	JViewDatabaseInfo info;
+	QString errorMessage;
+	ASSERT_TRUE(manager->openDatabase(path, &info, &errorMessage)) << errorMessage.toStdString();
+	JViewAnalyticsRequest request;
+	request.conversationScope = true;
+	request.talker = QStringLiteral("alice");
+	request.includeKeywords = true;
+	request.includeEmojis = true;
+	request.keywordLimit = 10;
+	request.emojiLimit = 10;
+	JViewAnalyticsReport report;
+	ASSERT_TRUE(manager->buildAnalytics(request, {}, &report, &errorMessage)) << errorMessage.toStdString();
+	EXPECT_TRUE(report.keywordsAvailable);
+	EXPECT_TRUE(report.emojisAvailable);
+	EXPECT_TRUE(HasKeyword(report, QStringLiteral("hello")));
+	EXPECT_FALSE(HasKeyword(report, QStringLiteral("微笑")));
+	EXPECT_FALSE(HasKeyword(report, QStringLiteral("旺柴")));
+	EXPECT_FALSE(HasKeyword(report, QStringLiteral("blush")));
+	const JViewAnalyticsEmoji *smile = FindEmoji(report, QStringLiteral("[微笑]"));
+	ASSERT_NE(smile, nullptr);
+	EXPECT_EQ(smile->count, 2);
 	manager->closeDatabase();
 }
 

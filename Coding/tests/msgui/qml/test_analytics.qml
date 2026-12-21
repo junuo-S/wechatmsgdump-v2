@@ -149,6 +149,9 @@ TestCase {
             keywords: [{ word: "hello", count: 50 }, { word: "world", count: 12 }],
             keywordsAvailable: true,
             keywordsTruncated: false,
+            emojis: [],
+            emojisAvailable: true,
+            emojisTruncated: false,
             topConversations: [{ talker: "wxid_alice", name: "Alice", count: 70, share: 0.58 }]
         })
     }
@@ -184,6 +187,7 @@ TestCase {
         page.scope = 2
         page.rangeDays = 0
         page.includeKeywords = true
+        page.includeEmojis = true
         page.customFrom = ""
         page.customTo = ""
         page.customOpen = false
@@ -345,8 +349,19 @@ TestCase {
         compare(stub.requests[0].scope, 2)
         compare(stub.requests[0].includeKeywords, true)
         compare(stub.requests[0].keywordLimit, 60)
+        compare(stub.requests[0].includeEmojis, true)
+        compare(stub.requests[0].emojiLimit, 60)
         compare(stub.requests[0].hasOwnProperty("fromTime"), false)
         compare(stub.requests[0].hasOwnProperty("toTime"), false)
+    }
+
+    function test_requestRefreshCanDisableEmojis() {
+        stub.requests = []
+        page.includeEmojis = false
+        page.requestRefresh()
+        compare(stub.requests.length, 1)
+        compare(stub.requests[0].includeEmojis, false)
+        compare(stub.requests[0].emojiLimit, 60)
     }
 
     function test_requestRefreshPresetRangeSetsFromTime() {
@@ -747,6 +762,88 @@ TestCase {
         compare(page.report.keywordsTruncated, false)
     }
 
+    function emojiReport() {
+        var report = reportWithDays()
+        report.emojis = [
+            { label: "[旺柴]", count: 33, emojiId: "wechat.classic.001",
+              emojiAsset: "qrc:/emoji/wechat/classic/001.png" },
+            { label: "[微笑]", count: 7, emojiId: "wechat.classic.002",
+              emojiAsset: "qrc:/emoji/wechat/classic/002.png" }
+        ]
+        return report
+    }
+
+    function test_emojiCardRendersCatalogEmoji() {
+        stub.analyticsReport = emojiReport()
+        wait(50)
+        compare(page.emojiItems.length, 2)
+        var card = byName(page, "emojisCard")
+        verify(card !== null)
+        compare(card.visible, true)
+        var label = byName(page, "emojiLabel")
+        verify(label !== null)
+        compare(label.effectiveSegments.length, 1)
+        compare(label.effectiveSegments[0].kind, "emoji")
+        compare(label.effectiveSegments[0].asset, "qrc:/emoji/wechat/classic/001.png")
+        verify(label.text.indexOf('<img src="qrc:/emoji/wechat/classic/001.png" width="17" height="17"') >= 0)
+        verify(label.implicitWidth >= 17)
+        var chip = byName(page, "emojiChip")
+        verify(chip !== null)
+        compare(chip.width, label.implicitWidth + 18)
+        var trigger = byName(page, "emojiTooltipTrigger")
+        verify(trigger !== null)
+        compare(trigger.hoverEnabled, true)
+        compare(trigger.tooltipText, "旺柴, 33 times")
+        var content = byName(page, "analyticsReportContent")
+        verify(content !== null)
+        compare(content.emojiTooltip(page.emojiItems[1]), "微笑, 7 times")
+        var keyword = byName(page, "keywordLabel")
+        verify(keyword !== null)
+        compare(keyword.textFormat, Text.PlainText)
+        compare(keyword.text.indexOf("<img"), -1)
+        compare(keyword.text, "hello")
+        compare(byName(page, "keywordsCard").visible, true)
+        compare(byName(page, "wordCloud").visible, true)
+    }
+
+    function test_emojiCardHiddenWhenUnavailable() {
+        var report = emojiReport()
+        report.emojisAvailable = false
+        stub.analyticsReport = report
+        wait(50)
+        var card = byName(page, "emojisCard")
+        verify(card !== null)
+        compare(card.visible, false)
+        var warning = byName(page, "emojisUnavailableWarning")
+        verify(warning !== null)
+        compare(warning.visible, true)
+    }
+
+    function test_emojiCardHiddenWhenOptedOut() {
+        page.includeEmojis = false
+        stub.analyticsReport = emojiReport()
+        wait(50)
+        compare(byName(page, "emojisCard").visible, false)
+        compare(byName(page, "emojisUnavailableWarning").visible, false)
+    }
+
+    function test_emojiCardShowsPartialScanNotice() {
+        var report = emojiReport()
+        report.emojisTruncated = true
+        stub.analyticsReport = report
+        wait(50)
+        var notice = byName(page, "emojisPartialNotice")
+        verify(notice !== null)
+        compare(notice.visible, true)
+    }
+
+    function test_emptyEmojiReportShowsNoCardOrWarning() {
+        stub.analyticsReport = reportWithDays()
+        wait(50)
+        compare(byName(page, "emojisCard").visible, false)
+        compare(byName(page, "emojisUnavailableWarning").visible, false)
+    }
+
     function test_emptyReportShowsEmptyState() {
         stub.analyticsReport = ({
             talker: "wxid_alice",
@@ -758,6 +855,9 @@ TestCase {
             keywords: [],
             keywordsAvailable: false,
             keywordsTruncated: false,
+            emojis: [],
+            emojisAvailable: false,
+            emojisTruncated: false,
             topConversations: []
         })
         wait(0)

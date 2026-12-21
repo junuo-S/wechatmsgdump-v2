@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "emoji/emoji_text.h"
+#include "view/common/previewbuilder.h"
 #include "view/database/viewlocator.h"
 #include "junuolog/junuolog.h"
 
@@ -118,6 +120,11 @@ bool JWeChatDBViewManager::conversationsCached(JDatabaseParser *databaseParser, 
 			return false;
 		if (databaseParser->isCancelled())
 			return false;
+		for (JViewConversation &conversation : loaded)
+		{
+			conversation.preview = JPreviewBuilder::singleLine(conversation.preview);
+			conversation.previewSegments = JEmojiText::split(conversation.preview);
+		}
 		m_conversations = loaded;
 		m_conversationsLoaded = true;
 		JUNUOLOG_DEBUG("loaded {} conversations", static_cast<int>(loaded.size()));

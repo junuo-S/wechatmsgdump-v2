@@ -1,4 +1,4 @@
-#include "emoji_text.h"
+#include "emoji/emoji_text.h"
 
 #include <QByteArray>
 #include <QFile>
@@ -36,7 +36,7 @@ bool validImagePath(const QString &image)
 		image.endsWith(QStringLiteral(".png")) && QFile::exists(QString(ResourcePrefix) + image);
 }
 
-} // namespace
+}
 
 JEmojiCatalog::JEmojiCatalog()
 {
@@ -59,7 +59,6 @@ JEmojiCatalog::JEmojiCatalog()
 		m_error = QStringLiteral("emoji catalog has no records");
 		return;
 	}
-
 	struct PendingAliases
 	{
 		int index = -1;
@@ -68,7 +67,6 @@ JEmojiCatalog::JEmojiCatalog()
 	};
 	QVector<PendingAliases> pending;
 	pending.reserve(records.size());
-
 	for (const QJsonValue &value : records)
 	{
 		const QJsonObject record = value.toObject();
@@ -113,9 +111,6 @@ JEmojiCatalog::JEmojiCatalog()
 		m_entries.append(JEmojiAsset{id, image, QString::fromLatin1(AssetUrlPrefix) + image});
 		pending.append(std::move(aliases));
 	}
-
-	// Resolve only after m_entries is complete: pointers are never stored in
-	// the map and a reallocation cannot invalidate an alias target.
 	for (const PendingAliases &record : pending)
 	{
 		for (const QString &token : record.aliases)
@@ -147,7 +142,6 @@ QList<JEmojiSegment> JEmojiText::split(const QString &text)
 	QList<JEmojiSegment> segments;
 	if (text.isEmpty())
 		return segments;
-
 	const JEmojiCatalog &catalog = JEmojiCatalog::instance();
 	qsizetype plainStart = 0;
 	qsizetype index = 0;

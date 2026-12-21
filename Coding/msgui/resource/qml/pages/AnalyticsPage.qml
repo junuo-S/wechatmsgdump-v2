@@ -14,6 +14,7 @@ Rectangle {
     property int scope: 2
     property int rangeDays: 0
     property bool includeKeywords: true
+    property bool includeEmojis: true
     property var selection: []
     property var draftSelection: []
     property string customFrom: ""
@@ -45,6 +46,7 @@ Rectangle {
     readonly property bool emptyStateVisible: !page.busy && page.errorText.length === 0
         && (!page.selectionReady || !page.hasReport || !page.reportHasData)
     readonly property var keywordItems: page.hasReport && page.report.keywords !== undefined && page.report.keywords !== null ? page.report.keywords : []
+    readonly property var emojiItems: page.hasReport && page.report.emojis !== undefined && page.report.emojis !== null ? page.report.emojis : []
     readonly property var dailySeries: page.hasReport && page.report.days !== undefined ? page.bucketDays(page.report.days, 160) : []
     readonly property var hourItems: page.hasReport && page.report.hours !== undefined && page.report.hours.length === 24 ? page.report.hours : []
     readonly property bool shareBusy: page.imageExporter !== null && page.imageExporter.busy === true
@@ -449,7 +451,8 @@ Rectangle {
     function requestRefresh() {
         if (view === null)
             return
-        var payload = { scope: page.scope, includeKeywords: page.includeKeywords, keywordLimit: 60, topLimit: 20 }
+        var payload = { scope: page.scope, includeKeywords: page.includeKeywords, keywordLimit: 60,
+                        includeEmojis: page.includeEmojis, emojiLimit: 60, topLimit: 20 }
         if (page.rangeDays > 0) {
             payload.fromTime = Math.round(Date.now() / 1000) - page.rangeDays * 86400
         } else if (page.rangeDays < 0) {
@@ -1567,10 +1570,12 @@ Rectangle {
                         report: page.report
                         hasReport: page.hasReport
                         includeKeywords: page.includeKeywords
+                        includeEmojis: page.includeEmojis
                         view: page.view
                         dailySeries: page.dailySeries
                         hourItems: page.hourItems
                         keywordItems: page.keywordItems
+                        emojiItems: page.emojiItems
                         onConversationRequested: function(talker) {
                             page.conversationRequested(talker)
                         }

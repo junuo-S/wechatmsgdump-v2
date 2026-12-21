@@ -23,6 +23,7 @@ public:
 
 private:
 	void addToken(const QString &token, bool cjk);
+	void feedPlainText(const QString &text);
 
 	QHash<QString, std::int64_t> m_asciiCounts;
 	QHash<QString, std::int64_t> m_cjkCounts2;

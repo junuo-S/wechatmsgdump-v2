@@ -644,19 +644,18 @@ Item {
                             font.pixelSize: 10
                         }
 
-                        Text {
+                        EmojiElidedText {
                             anchors.left: rowAvatar.right
                             anchors.leftMargin: 10
                             anchors.right: parent.right
                             anchors.rightMargin: 74
                             anchors.top: rowName.bottom
                             anchors.topMargin: 3
-                            text: modelData.preview
-                            textFormat: Text.PlainText
+                            segments: modelData.previewSegments
+                            fallbackText: modelData.preview
+                            emojiPixelSize: 14
                             color: parent.secondaryText
                             font.pixelSize: 11
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
                         }
 
                         Text {
