@@ -8,7 +8,7 @@
 #include <atomic>
 #include <cstdint>
 
-#include "view_types.h"
+#include "core_types.h"
 #include "view/analytics/analyticsschema.h"
 #include "view/database/sqliteconnection.h"
 #include "view/service/namedirectory.h"

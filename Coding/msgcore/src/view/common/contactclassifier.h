@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-#include "view_types.h"
+#include "core_types.h"
 
 class JContactClassifier
 {

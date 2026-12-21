@@ -5,7 +5,8 @@
 #include <QString>
 
 #include "core_interface.h"
-#include "view_interface.h"
+#include "core_interface.h"
+#include "../support/coreaccess.h"
 
 TEST(ViewIntegrationTest, ReadsRealDatabase)
 {
@@ -14,11 +15,7 @@ TEST(ViewIntegrationTest, ReadsRealDatabase)
 	const QString path = qEnvironmentVariable("WECHATMSGDUMP_VIEW_DB");
 	if (path.isEmpty())
 		GTEST_SKIP() << "需要 WECHATMSGDUMP_VIEW_DB";
-	ComPtr<IJCoreEntry> entry(GetCoreEntry());
-	ASSERT_NE(entry, nullptr);
-	const ComPtr<IJCoreApplication> application(entry->getCoreApplication());
-	ASSERT_NE(application, nullptr);
-	ComPtr<IJWeChatDBViewManager> manager(application->getViewManager());
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;

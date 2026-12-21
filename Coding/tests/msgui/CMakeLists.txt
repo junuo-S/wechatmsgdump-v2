@@ -5,6 +5,19 @@ junuo_depends_on(msgui)
 add_test(NAME msgui_smoke COMMAND msgui_smoke --self-test)
 junuo_test_environment(msgui_smoke OFFSCREEN)
 
+junuo_package(msgui_core_library_tests CONSOLE)
+junuo_sources(
+    core/core_module_test.cpp
+    ../../msgui/src/core/core_module.cpp
+    ../../msgui/src/core/core_module.h
+)
+junuo_include_directories(../../msgui/src ../../include)
+junuo_use_packages(Qt6Core gtest)
+junuo_target_warnings()
+junuo_depends_on(msgcore)
+add_test(NAME msgui_core_library_tests COMMAND msgui_core_library_tests)
+junuo_test_environment(msgui_core_library_tests)
+
 junuo_package(msgui_qml_tests CONSOLE)
 junuo_sources(qml/quick_test_main.cpp)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6QuickTest)
@@ -13,6 +26,7 @@ junuo_depends_on(msgui)
 set(MSGUI_QML_TEST_FILES
     qml/test_analytics.qml
     qml/test_contactprofile.qml
+    qml/test_decryptpage.qml
     qml/test_detailspanel.qml
     qml/test_emojitext.qml
     qml/test_personcard.qml

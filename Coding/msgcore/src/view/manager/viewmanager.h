@@ -5,7 +5,7 @@
 #include <mutex>
 
 #include "base/com_base.h"
-#include "view_interface.h"
+#include "core_interface.h"
 #include "view/service/viewdataset.h"
 
 class JWeChatDBViewManager : public IJWeChatDBViewManager

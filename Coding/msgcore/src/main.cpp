@@ -6,13 +6,9 @@ static IJCoreEntry *CreateEntry()
 {
 	try
 	{
-		static IJCoreEntry *entry = []()
-		{
-			ComPtr<IJCoreEntry> value;
-			value.Attach(JUNUO_COM_NEW(JCoreEntry));
-			return value.Detach();
-		}();
-		return entry;
+		ComPtr<IJCoreEntry> entry;
+		entry.Attach(JUNUO_COM_NEW(JCoreEntry));
+		return entry.Detach();
 	}
 	catch (...)
 	{
@@ -20,7 +16,7 @@ static IJCoreEntry *CreateEntry()
 	}
 }
 
-extern "C" MSG_CORE_API IJCoreEntry *GetCoreEntry()
+extern "C" IJCoreEntry *GetCoreEntry()
 {
 	__try
 	{

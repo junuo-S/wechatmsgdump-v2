@@ -4,12 +4,10 @@
 #include <QSet>
 #include <QString>
 
-#include "view_grouping.h"
-#include "view_types.h"
+#include "../support/coreaccess.h"
+#include "core_types.h"
 
-namespace
-{
-JViewContact MakeContact(const char *userName, const char *name, JContactCategory category, bool hasChatHistory)
+static JViewContact MakeContact(const char *userName, const char *name, JContactCategory category, bool hasChatHistory)
 {
 	JViewContact contact;
 	contact.userName = QString::fromLatin1(userName);
@@ -19,7 +17,7 @@ JViewContact MakeContact(const char *userName, const char *name, JContactCategor
 	return contact;
 }
 
-QList<JViewContact> SampleContacts()
+static QList<JViewContact> SampleContacts()
 {
 	return {
 		MakeContact("alice", "Alice", JContactCategory::Friend, true),
@@ -29,13 +27,22 @@ QList<JViewContact> SampleContacts()
 		MakeContact("gh_news", "News", JContactCategory::OfficialAccount, true),
 	};
 }
-}
 
-TEST(JContactGroupingTest, GroupsByCategoryAndHistory)
+class JViewContactGroupingTest : public testing::Test
 {
-	QList<JViewContactRow> rows;
-	ASSERT_TRUE(JContactGrouping::buildRows(SampleContacts(), QString(), JContactGrouping::allCategories,
-		QSet<QString>(), &rows));
+protected:
+	void SetUp() override
+	{
+		m_presenter = JTestCore::ViewPresenter();
+		ASSERT_NE(m_presenter, nullptr);
+	}
+
+	ComPtr<IJViewPresenter> m_presenter;
+};
+
+TEST_F(JViewContactGroupingTest, GroupsByCategoryAndHistory)
+{
+	const QList<JViewContactRow> rows = m_presenter->buildContactRows(SampleContacts(), QString(), JViewAllContactCategories, QSet<QString>());
 	ASSERT_EQ(rows.size(), 9);
 	EXPECT_TRUE(rows.at(0).header);
 	EXPECT_EQ(rows.at(0).category, JContactCategory::Friend);
@@ -54,39 +61,33 @@ TEST(JContactGroupingTest, GroupsByCategoryAndHistory)
 	EXPECT_EQ(rows.at(8).contact.userName, QStringLiteral("dan"));
 }
 
-TEST(JContactGroupingTest, FiltersByCategory)
+TEST_F(JViewContactGroupingTest, FiltersByCategory)
 {
-	QList<JViewContactRow> rows;
-	ASSERT_TRUE(JContactGrouping::buildRows(SampleContacts(), QString(),
-		static_cast<std::int32_t>(JContactCategory::Friend), QSet<QString>(), &rows));
+	const QList<JViewContactRow> rows = m_presenter->buildContactRows(SampleContacts(), {}, static_cast<std::int32_t>(JContactCategory::Friend), {});
 	ASSERT_EQ(rows.size(), 5);
 	for (const JViewContactRow &row : rows)
 		EXPECT_EQ(row.category, JContactCategory::Friend);
 }
 
-TEST(JContactGroupingTest, MatchesQueryAgainstUserNamesAndRemarks)
+TEST_F(JViewContactGroupingTest, MatchesQueryAgainstUserNamesAndRemarks)
 {
 	QList<JViewContact> contacts = SampleContacts();
 	contacts[0].remark = QStringLiteral("Partner");
-	QList<JViewContactRow> rows;
-	ASSERT_TRUE(JContactGrouping::buildRows(contacts, QStringLiteral("partner"), JContactGrouping::allCategories,
-		QSet<QString>(), &rows));
+	const QList<JViewContactRow> rows = m_presenter->buildContactRows(contacts, QStringLiteral("partner"), JViewAllContactCategories, QSet<QString>());
 	ASSERT_EQ(rows.size(), 2);
 	EXPECT_TRUE(rows.at(0).header);
 	EXPECT_EQ(rows.at(0).count, 1);
 	EXPECT_EQ(rows.at(1).contact.userName, QStringLiteral("alice"));
-	ASSERT_TRUE(JContactGrouping::buildRows(contacts, QStringLiteral("gh_new"), JContactGrouping::allCategories,
-		QSet<QString>(), &rows));
-	ASSERT_EQ(rows.size(), 2);
-	EXPECT_EQ(rows.at(1).contact.userName, QStringLiteral("gh_news"));
+	const QList<JViewContactRow> matches = m_presenter->buildContactRows(contacts, QStringLiteral("gh_new"), JViewAllContactCategories, QSet<QString>());
+	ASSERT_EQ(matches.size(), 2);
+	EXPECT_EQ(matches.at(1).contact.userName, QStringLiteral("gh_news"));
 }
 
-TEST(JContactGroupingTest, HidesContactsOfCollapsedGroups)
+TEST_F(JViewContactGroupingTest, HidesContactsOfCollapsedGroups)
 {
 	QSet<QString> collapsed;
-	collapsed.insert(JContactGrouping::groupKey(JContactCategory::Friend, true));
-	QList<JViewContactRow> rows;
-	ASSERT_TRUE(JContactGrouping::buildRows(SampleContacts(), QString(), JContactGrouping::allCategories, collapsed, &rows));
+	collapsed.insert(m_presenter->makeGroupKey(JContactCategory::Friend, true));
+	const QList<JViewContactRow> rows = m_presenter->buildContactRows(SampleContacts(), QString(), JViewAllContactCategories, collapsed);
 	ASSERT_EQ(rows.size(), 7);
 	EXPECT_TRUE(rows.at(0).header);
 	EXPECT_TRUE(rows.at(0).collapsed);
@@ -97,11 +98,12 @@ TEST(JContactGroupingTest, HidesContactsOfCollapsedGroups)
 	EXPECT_EQ(rows.at(2).contact.userName, QStringLiteral("bob"));
 }
 
-TEST(JContactGroupingTest, SummarizesCategories)
+TEST_F(JViewContactGroupingTest, SummarizesCategories)
 {
-	QList<JViewContactCategoryStat> stats;
-	JContactGrouping::summarize(SampleContacts(), &stats);
-	ASSERT_EQ(stats.size(), JContactGrouping::categoryOrder().size());
+	const QList<JViewContactCategoryStat> stats = m_presenter->summarizeContacts(SampleContacts());
+	ASSERT_EQ(stats.size(), 7);
+	EXPECT_EQ(stats.first().category, JContactCategory::Friend);
+	EXPECT_EQ(stats.last().category, JContactCategory::Unknown);
 	std::int32_t total = 0;
 	std::int32_t withHistory = 0;
 	for (const JViewContactCategoryStat &stat : stats)
@@ -114,8 +116,8 @@ TEST(JContactGroupingTest, SummarizesCategories)
 	EXPECT_EQ(withHistory, 3);
 }
 
-TEST(JContactGroupingTest, RejectsNullOutput)
+TEST_F(JViewContactGroupingTest, MakesGroupKeysPerCategoryAndHistory)
 {
-	EXPECT_FALSE(JContactGrouping::buildRows(SampleContacts(), QString(), JContactGrouping::allCategories,
-		QSet<QString>(), nullptr));
+	EXPECT_NE(m_presenter->makeGroupKey(JContactCategory::Friend, true), m_presenter->makeGroupKey(JContactCategory::Friend, false));
+	EXPECT_EQ(m_presenter->makeGroupKey(JContactCategory::Friend, true), QStringLiteral("1:1"));
 }

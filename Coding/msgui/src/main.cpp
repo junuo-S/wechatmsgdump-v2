@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -24,8 +25,9 @@
 #include <string_view>
 
 #include "bridge/avatar_image_provider.h"
-#include "bridge/core_client.h"
-#include "bridge/view_client.h"
+#include "bridge/decrypt_controller.h"
+#include "bridge/viewer_controller.h"
+#include "core/core_module.h"
 #include "export/reportimageexporter.h"
 #include "window/window_controller.h"
 #include "junuolog/junuolog.h"
@@ -105,12 +107,8 @@ static int RunApplication(int argc, char **argv)
 		}
 		if (translated)
 			application.installTranslator(&translator);
-		qmlRegisterType<JCoreClient>("WeChatMsgDump", 1, 0, "CoreClient");
-		qmlRegisterType<JViewClient>("WeChatMsgDump", 1, 0, "ViewClient");
 		qmlRegisterType<JWindowController>("WeChatMsgDump", 1, 0, "WindowController");
 		qmlRegisterType<JReportImageExporter>("WeChatMsgDump", 1, 0, "ReportImageExporter");
-		QQmlApplicationEngine engine;
-		engine.addImageProvider(QStringLiteral("wmdavatar"), new JAvatarImageProvider());
 		QString databasePath;
 		QString screenshotPath;
 		bool waitReady = false;
@@ -177,6 +175,17 @@ static int RunApplication(int argc, char **argv)
 		    "arguments: db='{}', waitReady={}, selfTest={}, openFirst={}, openIndex={}, search={}, contacts={}, contactIndex={}, person={}, screenshot='{}'",
 		    databasePath, waitReady, selfTest, openFirst, openIndex, !searchKeyword.isEmpty(), contactsMode, contactIndex, !personName.isEmpty(),
 		    screenshotPath);
+		JCoreModule coreModule(applicationDirectory.absoluteFilePath(QStringLiteral("msgcore.dll")));
+		if (coreModule.load())
+			JUNUOLOG_INFO_M("msgui", "core module loaded: version='{}'", coreModule.version().toStdString());
+		else
+			JUNUOLOG_ERROR_M("msgui", "the core module failed to load: {}", coreModule.errorString().toStdString());
+		JDecryptController decryptController(coreModule.decryptManager(), coreModule.version());
+		JViewerController viewerController(coreModule.viewManager(), coreModule.viewPresenter());
+		QQmlApplicationEngine engine;
+		engine.addImageProvider(QStringLiteral("wmdavatar"), new JAvatarImageProvider());
+		engine.rootContext()->setContextProperty(QStringLiteral("decrypt"), &decryptController);
+		engine.rootContext()->setContextProperty(QStringLiteral("viewer"), &viewerController);
 		engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 		JUNUOLOG_DEBUG_M("msgui", "QML loaded: rootObjects={}", static_cast<int>(engine.rootObjects().size()));
 		if (engine.rootObjects().isEmpty())
@@ -204,8 +213,7 @@ static int RunApplication(int argc, char **argv)
 			pumpEvents(20000, [root]() { return root->property("viewerState").toString() == QStringLiteral("ready"); });
 		if ((openFirst || openIndex >= 0) && !databasePath.isEmpty())
 		{
-			JViewClient *viewClient = root->findChild<JViewClient *>();
-			pumpEvents(20000, [viewClient]() { return viewClient != nullptr && !viewClient->databasePath().isEmpty(); });
+			pumpEvents(20000, [&viewerController]() { return !viewerController.databasePath().isEmpty(); });
 			if (openIndex >= 0)
 				QMetaObject::invokeMethod(root, "openConversationAt", Q_ARG(QVariant, openIndex));
 			else
@@ -214,15 +222,8 @@ static int RunApplication(int argc, char **argv)
 		}
 		if (analyticsEnabled && !databasePath.isEmpty())
 		{
-			JViewClient *client = root->findChild<JViewClient *>();
-			if (client == nullptr)
-			{
-				std::fputs("analytics failed: the view client is unavailable\n", stderr);
-				JUNUOLOG_ERROR_M("msgui", "analytics failed: the view client is unavailable");
-				return 10;
-			}
 			QVariantMap request;
-			pumpEvents(20000, [client]() { return !client->databasePath().isEmpty(); });
+			pumpEvents(20000, [&viewerController]() { return !viewerController.databasePath().isEmpty(); });
 			request.insert(QStringLiteral("scope"), analyticsScope);
 			if (analyticsScope == 1)
 			{
@@ -234,24 +235,24 @@ static int RunApplication(int argc, char **argv)
 			if (analyticsDays > 0)
 				request.insert(QStringLiteral("fromTime"),
 				    QDateTime::currentSecsSinceEpoch() - static_cast<qint64>(analyticsDays) * 86400);
-			client->buildAnalytics(request);
-			pumpEvents(300000, [client]() { return !client->analyticsBusy(); });
-			if (client->analyticsBusy())
+			viewerController.buildAnalytics(request);
+			pumpEvents(300000, [&viewerController]() { return !viewerController.analyticsBusy(); });
+			if (viewerController.analyticsBusy())
 			{
-				client->cancelAnalytics();
-				pumpEvents(20000, [client]() { return !client->analyticsBusy(); });
+				viewerController.cancelAnalytics();
+				pumpEvents(20000, [&viewerController]() { return !viewerController.analyticsBusy(); });
 				std::fputs("analytics failed: the report timed out\n", stderr);
 				JUNUOLOG_ERROR_M("msgui", "analytics failed: the report timed out");
 				return 12;
 			}
-			if (!client->analyticsError().isEmpty())
+			if (!viewerController.analyticsError().isEmpty())
 			{
-				std::fprintf(stderr, "analytics failed: %s\n", qUtf8Printable(client->analyticsError()));
-				JUNUOLOG_ERROR_M("msgui", "analytics failed: {}", client->analyticsError().toStdString());
+				std::fprintf(stderr, "analytics failed: %s\n", qUtf8Printable(viewerController.analyticsError()));
+				JUNUOLOG_ERROR_M("msgui", "analytics failed: {}", viewerController.analyticsError().toStdString());
 				return 10;
 			}
 			const QByteArray json =
-			    QJsonDocument(QJsonObject::fromVariantMap(client->analyticsReport())).toJson(QJsonDocument::Indented);
+			    QJsonDocument(QJsonObject::fromVariantMap(viewerController.analyticsReport())).toJson(QJsonDocument::Indented);
 			std::fputs(json.constData(), stdout);
 			std::fflush(stdout);
 			if (!analyticsJsonPath.isEmpty())
@@ -295,18 +296,16 @@ static int RunApplication(int argc, char **argv)
 		}
 		if (analyticsView && !databasePath.isEmpty())
 		{
-			JViewClient *analyticsClient = root->findChild<JViewClient *>();
-			pumpEvents(20000, [analyticsClient]() { return analyticsClient != nullptr && !analyticsClient->databasePath().isEmpty(); });
+			pumpEvents(20000, [&viewerController]() { return !viewerController.databasePath().isEmpty(); });
 			QMetaObject::invokeMethod(
 			    root, "showAnalyticsFromOutside", Q_ARG(QVariant, analyticsScope), Q_ARG(QVariant, analyticsDays),
 			    Q_ARG(QVariant, QVariant(analyticsTalkers)));
 			const bool expectsReport = analyticsScope == 2 || !analyticsTalkers.isEmpty();
-			pumpEvents(expectsReport ? 180000 : 8000, [analyticsClient]() {
-				return analyticsClient != nullptr && !analyticsClient->analyticsBusy()
-				    && !analyticsClient->analyticsReport().isEmpty();
+			pumpEvents(expectsReport ? 180000 : 8000, [&viewerController]() {
+				return !viewerController.analyticsBusy() && !viewerController.analyticsReport().isEmpty();
 			});
-			if (analyticsClient != nullptr && analyticsClient->analyticsBusy())
-				analyticsClient->cancelAnalytics();
+			if (viewerController.analyticsBusy())
+				viewerController.cancelAnalytics();
 			pumpEvents(2000, {});
 		}
 		if (!screenshotPath.isEmpty())
@@ -322,6 +321,22 @@ static int RunApplication(int argc, char **argv)
 			{
 				JUNUOLOG_ERROR_M("msgui", "self-test failed: the viewer is not registered");
 				return 5;
+			}
+			QObject *decryptPage = root->findChild<QObject *>(QStringLiteral("decryptPage"));
+			if (decryptPage == nullptr)
+			{
+				JUNUOLOG_ERROR_M("msgui", "self-test failed: the decrypt page is missing");
+				return 13;
+			}
+			if (decryptPage->property("decryptController").value<QObject *>() != &decryptController)
+			{
+				JUNUOLOG_ERROR_M("msgui", "self-test failed: the decrypt controller is not connected to the decrypt page");
+				return 14;
+			}
+			if (decryptPage->property("view").value<QObject *>() != &viewerController)
+			{
+				JUNUOLOG_ERROR_M("msgui", "self-test failed: the viewer controller is not connected to the decrypt page");
+				return 15;
 			}
 			JUNUOLOG_INFO_M("msgui", "self-test passed");
 			return 0;

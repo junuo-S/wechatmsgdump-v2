@@ -600,7 +600,7 @@
     </message>
 </context>
 <context>
-    <name>JCoreClient</name>
+    <name>JDecryptController</name>
     <message>
         <source>Core manager is not available</source>
         <translation>核心管理器不可用</translation>

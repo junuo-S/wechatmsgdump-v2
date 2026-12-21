@@ -9,6 +9,7 @@
 #include <QString>
 
 #include "core_interface.h"
+#include "../support/coreaccess.h"
 
 class JWaitObserver final : public IJCoreObserver
 {
@@ -114,11 +115,7 @@ TEST(WeChatDecryptIntegration, DecryptsRunningWeChat39)
 	if (!QFile::exists(QDir::currentPath() + QStringLiteral("/run_integration.flag")))
 		GTEST_SKIP() << "Create run_integration.flag to run against a live WeChat client";
 	QFile::remove(ResultPath());
-	ComPtr<IJCoreEntry> entry(GetCoreEntry());
-	ASSERT_NE(entry, nullptr);
-	const ComPtr<IJCoreApplication> application(entry->getCoreApplication());
-	ASSERT_NE(application, nullptr);
-	const ComPtr<IJWeChatDBDecryptManager> manager(application->getDecryptManager());
+	const ComPtr<IJWeChatDBDecryptManager> manager = JTestCore::DecryptManager();
 	ASSERT_NE(manager, nullptr);
 	JWaitObserver observer;
 	manager->attachObserver(&observer);

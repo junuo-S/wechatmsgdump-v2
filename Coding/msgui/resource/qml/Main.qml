@@ -28,17 +28,17 @@ ApplicationWindow {
     property bool viewerMode: false
     property bool quitting: false
     property bool maximized: visibility === Window.Maximized
-    readonly property string coreVersion: core.version
-    readonly property bool viewerRegistered: view !== null
-    readonly property string viewerState: view !== null ? view.state : "idle"
-    readonly property int messageCount: view !== null ? view.messageCount : 0
-    readonly property int memberCount: view !== null ? view.members.length : 0
+    readonly property string coreVersion: decrypt.version
+    readonly property bool viewerRegistered: viewer !== null
+    readonly property string viewerState: viewer !== null ? viewer.state : "idle"
+    readonly property int messageCount: viewer !== null ? viewer.messageCount : 0
+    readonly property int memberCount: viewer !== null ? viewer.members.length : 0
 
     function openDatabasePath(path) {
         if (path === undefined || path === null || path.length === 0)
             return
         window.viewerMode = true
-        view.openDatabase(path)
+        viewer.openDatabase(path)
     }
 
     function applyModeSize(toViewer) {
@@ -72,21 +72,21 @@ ApplicationWindow {
     }
 
     function openFirstConversation() {
-        if (view === null || view.conversations.length === 0)
+        if (viewer === null || viewer.conversations.length === 0)
             return
         window.viewerMode = true
-        view.selectConversation(view.conversations[0].talker)
+        viewer.selectConversation(viewer.conversations[0].talker)
     }
 
     function openConversationAt(index) {
-        if (view === null || index < 0 || index >= view.conversations.length)
+        if (viewer === null || index < 0 || index >= viewer.conversations.length)
             return
         window.viewerMode = true
-        view.selectConversation(view.conversations[index].talker)
+        viewer.selectConversation(viewer.conversations[index].talker)
     }
 
     function searchFromOutside(keyword, currentChat) {
-        if (view === null || keyword.length === 0)
+        if (viewer === null || keyword.length === 0)
             return
         window.viewerMode = true
         viewerPage.searchFromOutside(keyword, currentChat === true)
@@ -99,28 +99,28 @@ ApplicationWindow {
     }
 
     function showContactsFromOutside() {
-        if (view === null)
+        if (viewer === null)
             return
         window.viewerMode = true
         viewerPage.showContactsFromOutside()
     }
 
     function openContactAtFromOutside(index) {
-        if (view === null)
+        if (viewer === null)
             return
         window.viewerMode = true
         viewerPage.openContactAtFromOutside(index)
     }
 
     function openPersonCardFromOutside(userName, fallbackName) {
-        if (view === null || userName === undefined || userName === null || userName.length === 0)
+        if (viewer === null || userName === undefined || userName === null || userName.length === 0)
             return
         window.viewerMode = true
         viewerPage.openPersonCardFromOutside(userName, fallbackName === undefined ? "" : fallbackName)
     }
 
     function showAnalyticsFromOutside(scope, rangeDays, talkers) {
-        if (view === null)
+        if (viewer === null)
             return
         window.viewerMode = true
         viewerPage.showAnalyticsFromOutside(scope, rangeDays, talkers)
@@ -128,8 +128,8 @@ ApplicationWindow {
 
     function leaveViewer() {
         window.viewerMode = false
-        if (view !== null)
-            view.closeDatabase()
+        if (viewer !== null)
+            viewer.closeDatabase()
     }
 
     onViewerModeChanged: window.applyModeSize(viewerMode)
@@ -139,9 +139,9 @@ ApplicationWindow {
             return
         close.accepted = false
         window.quitting = true
-        view.closeDatabase()
-        if (core.busy) {
-            core.cancelDecrypt()
+        viewer.closeDatabase()
+        if (decrypt.busy) {
+            decrypt.cancelDecrypt()
             quitTimer.start()
         } else {
             Qt.quit()
@@ -156,11 +156,16 @@ ApplicationWindow {
     }
 
     Connections {
-        target: core
+        target: decrypt
 
         function onBusyChanged() {
-            if (!core.busy && window.quitting)
+            if (!decrypt.busy && window.quitting)
                 Qt.quit()
+        }
+
+        function onEnvironmentChanged() {
+            if (decrypt.wxid.length > 0)
+                viewer.probeExisting(decrypt.wxid)
         }
     }
 
@@ -219,10 +224,11 @@ ApplicationWindow {
 
             DecryptPage {
                 id: decryptPage
+                objectName: "decryptPage"
                 anchors.fill: parent
                 visible: !window.viewerMode
-                core: core
-                view: view
+                decryptController: decrypt
+                view: viewer
                 shellRadius: window.maximized ? 0 : Theme.radiusWindow
                 onOpenViewer: function(path) {
                     window.openDatabasePath(path)
@@ -233,7 +239,7 @@ ApplicationWindow {
                 id: viewerPage
                 anchors.fill: parent
                 visible: window.viewerMode
-                view: view
+                view: viewer
                 imageExporter: reportImageExporter
                 shellRadius: window.maximized ? 0 : Theme.radiusWindow
                 windowMargin: window.maximized ? 0 : Theme.windowMargin
@@ -348,19 +354,6 @@ ApplicationWindow {
         }
     }
 
-    CoreClient {
-        id: core
-
-        onEnvironmentChanged: {
-            if (core.wxid.length > 0)
-                view.probeExisting(core.wxid)
-        }
-    }
-
-    ViewClient {
-        id: view
-    }
-
     ReportImageExporter {
         id: reportImageExporter
     }
@@ -371,8 +364,8 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        core.readWeChatProcess()
-        view.probeExisting("")
+        decrypt.readWeChatProcess()
+        viewer.probeExisting("")
         window.applyModeSize(false)
     }
 }

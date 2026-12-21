@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "base/com_base.h"
 #include "core_interface.h"

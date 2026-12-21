@@ -6,10 +6,6 @@ junuo_sources(
     ../include/emoji/emoji_text.h
     ../include/emoji/emoji_types.h
     ../include/hook_protocol.h
-    ../include/view_interface.h
-    ../include/view_grouping.h
-    ../include/view_personinfo.h
-    ../include/view_types.h
     resource/resource.qrc
     ../include/hook_ipc.cpp
     src/base/com_base.h
@@ -103,6 +99,8 @@ junuo_sources(
     src/view/parser/parserv3.h
     src/view/parser/parserv4.cpp
     src/view/parser/parserv4.h
+    src/view/presenter/viewpresenter.cpp
+    src/view/presenter/viewpresenter.h
     src/view/service/namedirectory.cpp
     src/view/service/namedirectory.h
     src/view/service/viewdataset.cpp
@@ -111,7 +109,7 @@ junuo_sources(
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core OpenSSL Qt6Sql)
 junuo_link_packages(junuolog junuobase psapi advapi32 Version)
-junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}" MSG_CORE_STATIC)
+junuo_compile_definitions(WECHATMSGDUMP_VERSION="${PROJECT_VERSION}")
 junuo_target_warnings()
 
 junuo_package(msgcore SHARED)

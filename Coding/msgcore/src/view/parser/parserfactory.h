@@ -3,7 +3,7 @@
 #include <functional>
 #include <memory>
 
-#include "view_types.h"
+#include "core_types.h"
 #include "view/database/sqliteconnection.h"
 #include "view/parser/databaseparser.h"
 

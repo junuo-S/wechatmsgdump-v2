@@ -30,7 +30,7 @@ C++20 + Qt 6，界面与核心通过 COM 接口解耦，同时支持微信 3.x �
 ```text
 Coding/
 ├─ app/          # wechatmsgdump.exe：WinMain + 管理员清单，加载 msgui.dll
-├─ msgui/        # msgui.dll：QML 界面、JCoreClient/JViewClient 桥接、头像 Provider、i18n
+├─ msgui/        # msgui.dll：QML 界面、JDecryptController/JViewerController 桥接、头像 Provider、i18n
 ├─ msgcore/      # msgcore.dll：核心 —— decrypt（解密）与 view（查阅）两大子系统
 │  ├─ decrypt/   #   环境定位、进程读取、注入、hook、密钥匹配、解密、WAL、合并
 │  ├─ view/      #   库定位、Schema 探测、3.9/4.x 解析器、消息解码、数据集
@@ -58,14 +58,23 @@ flowchart LR
     A["wechatmsgdump.exe<br/>WinMain · 管理员权限"] -->|MsgMainExec| U
     subgraph U["msgui.dll"]
         QML["QML：Main / DecryptPage / ViewerPage"]
-        BR["JCoreClient / JViewClient<br/>Qt 属性与信号"]
+        BR["JDecryptController / JViewerController<br/>Qt 属性与信号"]
+        QM["JCoreModule<br/>QLibrary + GetCoreEntry"]
         QML --> BR
+        QM -.->|注入 COM 接口| BR
     end
     subgraph C["msgcore.dll"]
+        CE["JCoreEntry<br/>唯一入口 IJCoreEntry"]
+        APP["JCoreApplication<br/>IJCoreApplication"]
         DM["解密管理<br/>JWeChatDBDecryptManager"]
         PL["流水线 JPipeline"]
         VM["查阅管理<br/>JWeChatDBViewManager"]
         VD["视图数据层<br/>JViewDataset + JParserV3/V4"]
+        VP["视图展示器<br/>JViewPresenter"]
+        CE --> APP
+        APP --> DM
+        APP --> VM
+        APP --> VP
         DM --> PL
         VM --> VD
     end
@@ -75,8 +84,10 @@ flowchart LR
     OUT[("merged_db.db")]
     LIB[["junuobase · junuolog · Qt6 · OpenSSL · lz4 · zstd"]]
 
+    QM -->|QLibrary 动态加载| CE
     BR -->|COM| DM
     BR -->|COM| VM
+    BR -->|COM| VP
     PL -->|3.x 读密钥| WX
     PL -->|4.x 注入| HK
     HK -.->|写入密钥日志| PL
@@ -87,6 +98,10 @@ flowchart LR
     C --- LIB
     U --- LIB
 ```
+
+`msgui.dll` 不链接 `msgcore`：`JCoreModule` 通过 `QLibrary` 加载 `msgcore.dll`，解析唯一入口
+`GetCoreEntry` 取得 `IJCoreEntry`，再经 `IJCoreApplication` 获取解密 manager、查阅 manager 与
+视图 presenter。每次调用 `GetCoreEntry` 都返回独立的入口与应用实例，不共享全局单例。
 
 ### 解密流程类图
 

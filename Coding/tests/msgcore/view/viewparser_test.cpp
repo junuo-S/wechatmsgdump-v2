@@ -9,21 +9,9 @@
 #include <QTemporaryDir>
 
 #include "core_interface.h"
-#include "view_grouping.h"
-#include "view_interface.h"
-#include "view_types.h"
+#include "core_types.h"
 #include "viewfixture.h"
-
-static IJWeChatDBViewManager *ViewManager()
-{
-	IJCoreEntry *entry = GetCoreEntry();
-	if (entry == nullptr)
-		return nullptr;
-	IJCoreApplication *application = entry->getCoreApplication();
-	if (application == nullptr)
-		return nullptr;
-	return application->getViewManager();
-}
+#include "../support/coreaccess.h"
 
 static const JViewMessage *FindMessage(const QList<JViewMessage> &messages, std::int64_t localId)
 {
@@ -45,7 +33,7 @@ static const JViewConversation *FindConversation(const QList<JViewConversation> 
 	return nullptr;
 }
 
-static QList<JViewMessage> LoadAll(IJWeChatDBViewManager *manager, const QString &talker)
+static QList<JViewMessage> LoadAll(const ComPtr<IJWeChatDBViewManager> &manager, const QString &talker)
 {
 	QList<JViewMessage> messages;
 	JViewMessageQuery query;
@@ -83,7 +71,7 @@ TEST(JViewParserTest, OpensV39Fixture)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -113,7 +101,7 @@ TEST(JViewParserTest, ReadsV39Messages)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -157,7 +145,7 @@ TEST(JViewParserTest, ReadsV39GroupAndSearch)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -207,7 +195,7 @@ TEST(JViewParserTest, SearchesCompressedV39Content)
 		database.close();
 	}
 	QSqlDatabase::removeDatabase(connectionName);
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -226,7 +214,7 @@ TEST(JViewParserTest, OpensV4Fixture)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -260,7 +248,7 @@ TEST(JViewParserTest, ReadsV4Messages)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -332,7 +320,7 @@ TEST(JViewParserTest, SearchesCompressedV4Content)
 		database.close();
 	}
 	QSqlDatabase::removeDatabase(connectionName);
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -354,7 +342,7 @@ TEST(JViewParserTest, SortsV4SearchHitsGloballyAndAppliesLimit)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -388,7 +376,7 @@ TEST(JViewParserTest, FailsV4SearchWhenAMessageTableIsUnreadable)
 		database.close();
 	}
 	QSqlDatabase::removeDatabase(connectionName);
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -405,7 +393,7 @@ TEST(JViewParserTest, ReadsV4GroupMembersFromRoomBuffer)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -435,7 +423,7 @@ TEST(JViewParserTest, AlignsV39GroupDisplayNames)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -455,7 +443,7 @@ TEST(JViewParserTest, ClassifiesV39Contacts)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -500,7 +488,7 @@ TEST(JViewParserTest, ClassifiesV4Contacts)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -539,8 +527,10 @@ TEST(JViewParserTest, ClassifiesV4Contacts)
 	const JViewContact *flagStranger = FindContact(contacts, QStringLiteral("flag_stranger"));
 	ASSERT_NE(flagStranger, nullptr);
 	EXPECT_EQ(flagStranger->category, JContactCategory::Stranger);
-	QList<JViewContactRow> rows;
-	ASSERT_TRUE(JContactGrouping::buildRows(contacts, QString(), JContactGrouping::allCategories, QSet<QString>(), &rows));
+	const ComPtr<IJViewPresenter> presenter = JTestCore::ViewPresenter();
+	ASSERT_NE(presenter, nullptr);
+	const QSet<QString> collapsedGroups;
+	const QList<JViewContactRow> rows = presenter->buildContactRows(contacts, QString(), JViewAllContactCategories, collapsedGroups);
 	std::int32_t visible = 0;
 	for (const JViewContactRow &row : rows)
 	{
@@ -553,7 +543,7 @@ TEST(JViewParserTest, ClassifiesV4Contacts)
 
 static void ExpectQueryLimits(const QString &path)
 {
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;

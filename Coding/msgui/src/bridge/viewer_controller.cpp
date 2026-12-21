@@ -1,6 +1,4 @@
-#include "view_client.h"
-
-#include "view_grouping.h"
+#include "viewer_controller.h"
 
 #include "avatar_image_provider.h"
 
@@ -15,9 +13,8 @@
 #include <exception>
 
 #include "junuolog/junuolog.h"
-#include "view_personinfo.h"
 
-JUNUOLOG_MODULE("msgui.view");
+JUNUOLOG_MODULE("msgui.viewer");
 
 static QString singleLine(const QString &text)
 {
@@ -272,8 +269,10 @@ static QVariantMap analyticsReportToVariant(const JViewAnalyticsReport &report)
 	return map;
 }
 
-JViewClient::JViewClient(QObject *parent)
-	: QObject(parent)
+JViewerController::JViewerController(const ComPtr<IJWeChatDBViewManager> &manager, const ComPtr<IJViewPresenter> &presenter, QObject *parent)
+    : QObject(parent)
+    , m_manager(manager)
+    , m_presenter(presenter)
 {
 	m_taskHost = new QObject();
 	m_taskHost->moveToThread(&m_taskThread);
@@ -286,17 +285,15 @@ JViewClient::JViewClient(QObject *parent)
 		++m_avatarRevision;
 		emit avatarRevisionChanged();
 	});
-	IJCoreEntry *entry = GetCoreEntry();
-	IJCoreApplication *application = entry != nullptr ? entry->getCoreApplication() : nullptr;
-	if (application != nullptr)
-		m_manager = application->getViewManager();
 	if (m_manager == nullptr)
 		JUNUOLOG_ERROR("the database view manager is unavailable");
 	else
 		JUNUOLOG_DEBUG("database view manager resolved");
+	if (m_presenter == nullptr)
+		JUNUOLOG_ERROR("the view presenter is unavailable");
 }
 
-JViewClient::~JViewClient()
+JViewerController::~JViewerController()
 {
 	m_shuttingDown.store(true);
 	++m_generation;
@@ -315,146 +312,146 @@ JViewClient::~JViewClient()
 	JAvatarImageProvider::clear();
 }
 
-QString JViewClient::state() const
+QString JViewerController::state() const
 {
 	return m_state;
 }
 
-bool JViewClient::detected() const
+bool JViewerController::detected() const
 {
 	return m_detected;
 }
 
-QString JViewClient::detectedPath() const
+QString JViewerController::detectedPath() const
 {
 	return m_detectedPath;
 }
 
-QString JViewClient::detectedSource() const
+QString JViewerController::detectedSource() const
 {
 	return m_detectedSource;
 }
 
-QString JViewClient::databasePath() const
+QString JViewerController::databasePath() const
 {
 	return m_databasePath;
 }
 
-QString JViewClient::versionLabel() const
+QString JViewerController::versionLabel() const
 {
 	return m_versionLabel;
 }
 
-QString JViewClient::selfName() const
+QString JViewerController::selfName() const
 {
 	return m_selfName;
 }
 
-QString JViewClient::selfTalker() const
+QString JViewerController::selfTalker() const
 {
 	return m_selfTalker;
 }
 
-QVariantList JViewClient::conversations() const
+QVariantList JViewerController::conversations() const
 {
 	return m_conversations;
 }
 
-QVariantList JViewClient::contacts() const
+QVariantList JViewerController::contacts() const
 {
 	return m_contacts;
 }
 
-QVariantList JViewClient::contactSummary() const
+QVariantList JViewerController::contactSummary() const
 {
 	return m_contactSummary;
 }
 
-int JViewClient::contactRevision() const
+int JViewerController::contactRevision() const
 {
 	return m_contactRevision;
 }
 
-QVariantList JViewClient::members() const
+QVariantList JViewerController::members() const
 {
 	return m_members;
 }
 
-QVariantList JViewClient::messages() const
+QVariantList JViewerController::messages() const
 {
 	return m_messages;
 }
 
-QString JViewClient::currentTalker() const
+QString JViewerController::currentTalker() const
 {
 	return m_currentTalker;
 }
 
-QString JViewClient::currentTitle() const
+QString JViewerController::currentTitle() const
 {
 	return m_currentTitle;
 }
 
-int JViewClient::currentKind() const
+int JViewerController::currentKind() const
 {
 	return m_currentKind;
 }
 
-int JViewClient::messageCount() const
+int JViewerController::messageCount() const
 {
 	return m_messageCount;
 }
 
-bool JViewClient::hasOlder() const
+bool JViewerController::hasOlder() const
 {
 	return m_hasOlder;
 }
 
-bool JViewClient::loading() const
+bool JViewerController::loading() const
 {
 	return m_loading;
 }
 
-QVariantList JViewClient::searchResults() const
+QVariantList JViewerController::searchResults() const
 {
 	return m_searchResults;
 }
 
-bool JViewClient::searching() const
+bool JViewerController::searching() const
 {
 	return m_searching;
 }
 
-QString JViewClient::errorText() const
+QString JViewerController::errorText() const
 {
 	return m_errorText;
 }
 
-int JViewClient::avatarRevision() const
+int JViewerController::avatarRevision() const
 {
 	return m_avatarRevision;
 }
-qint64 JViewClient::focusLocalId() const
+qint64 JViewerController::focusLocalId() const
 {
 	return m_focusLocalId;
 }
 
-bool JViewClient::analyticsBusy() const
+bool JViewerController::analyticsBusy() const
 {
 	return m_analyticsBusy;
 }
 
-QVariantMap JViewClient::analyticsReport() const
+QVariantMap JViewerController::analyticsReport() const
 {
 	return m_analyticsReport;
 }
 
-QString JViewClient::analyticsError() const
+QString JViewerController::analyticsError() const
 {
 	return m_analyticsError;
 }
 
-void JViewClient::post(const std::function<void()> &task)
+void JViewerController::post(const std::function<void()> &task)
 {
 	QMetaObject::invokeMethod(m_taskHost, [this, task]() {
 		if (m_shuttingDown.load())
@@ -474,7 +471,7 @@ void JViewClient::post(const std::function<void()> &task)
 	}, Qt::QueuedConnection);
 }
 
-void JViewClient::reportTaskFailure(const QString &message)
+void JViewerController::reportTaskFailure(const QString &message)
 {
 	const QString detail = message.isEmpty() ? QStringLiteral("未知错误") : message;
 	QMetaObject::invokeMethod(this, [this, detail]() {
@@ -500,7 +497,7 @@ void JViewClient::reportTaskFailure(const QString &message)
 	}, Qt::QueuedConnection);
 }
 
-void JViewClient::setState(const QString &state)
+void JViewerController::setState(const QString &state)
 {
 	if (m_state == state)
 		return;
@@ -508,13 +505,13 @@ void JViewClient::setState(const QString &state)
 	emit stateChanged();
 }
 
-void JViewClient::setError(const QString &message)
+void JViewerController::setError(const QString &message)
 {
 	m_errorText = message;
 	emit errorChanged();
 }
 
-void JViewClient::setMessageCount(int count)
+void JViewerController::setMessageCount(int count)
 {
 	if (m_messageCount == count)
 		return;
@@ -522,7 +519,7 @@ void JViewClient::setMessageCount(int count)
 	emit messageCountChanged();
 }
 
-void JViewClient::setHasOlder(bool hasOlder)
+void JViewerController::setHasOlder(bool hasOlder)
 {
 	if (m_hasOlder == hasOlder)
 		return;
@@ -530,7 +527,7 @@ void JViewClient::setHasOlder(bool hasOlder)
 	emit hasOlderChanged();
 }
 
-void JViewClient::setFocusLocalId(qint64 localId)
+void JViewerController::setFocusLocalId(qint64 localId)
 {
 	if (m_focusLocalId == localId)
 		return;
@@ -538,12 +535,12 @@ void JViewClient::setFocusLocalId(qint64 localId)
 	emit focusChanged();
 }
 
-void JViewClient::consumeFocus()
+void JViewerController::consumeFocus()
 {
 	setFocusLocalId(0);
 }
 
-void JViewClient::resetConversation()
+void JViewerController::resetConversation()
 {
 	m_messages.clear();
 	m_currentTalker.clear();
@@ -564,7 +561,7 @@ void JViewClient::resetConversation()
 	emit conversationChanged();
 }
 
-void JViewClient::probeExisting(const QString &wxidHint)
+void JViewerController::probeExisting(const QString &wxidHint)
 {
 	if (m_manager == nullptr)
 	{
@@ -596,7 +593,7 @@ void JViewClient::probeExisting(const QString &wxidHint)
 	});
 }
 
-bool JViewClient::openDatabase(const QString &path)
+bool JViewerController::openDatabase(const QString &path)
 {
 	if (m_manager == nullptr)
 	{
@@ -661,7 +658,8 @@ bool JViewClient::openDatabase(const QString &path)
 			if (m_manager->getContacts(&contactItems, &contactError))
 			{
 				QList<JViewContactCategoryStat> stats;
-				JContactGrouping::summarize(contactItems, &stats);
+				if (m_presenter != nullptr)
+					stats = m_presenter->summarizeContacts(contactItems);
 				contactSummary.reserve(stats.size());
 				for (const JViewContactCategoryStat &stat : stats)
 				{
@@ -705,9 +703,10 @@ bool JViewClient::openDatabase(const QString &path)
 			m_contactSummary = contactSummary;
 			m_contactItems = contactItems;
 			m_selfTalker = selfTalker;
-			m_selfName = selfTalker.isEmpty()
-			    ? QString()
-			    : JPersonInfoBuilder::build(selfTalker, contactFor(selfTalker), selfTalker, true, false).displayName;
+			if (selfTalker.isEmpty() || m_presenter == nullptr)
+				m_selfName.clear();
+			else
+				m_selfName = m_presenter->describePerson(selfTalker, contactFor(selfTalker), selfTalker, true, false).displayName;
 			m_collapsedContactGroups.clear();
 			++m_contactRevision;
 			emit contactRevisionChanged();
@@ -734,7 +733,7 @@ bool JViewClient::openDatabase(const QString &path)
 	return true;
 }
 
-void JViewClient::closeDatabase()
+void JViewerController::closeDatabase()
 {
 	if (m_manager == nullptr)
 		return;
@@ -781,7 +780,7 @@ void JViewClient::closeDatabase()
 	setState(QStringLiteral("idle"));
 }
 
-void JViewClient::selectConversation(const QString &talker)
+void JViewerController::selectConversation(const QString &talker)
 {
 	if (m_manager == nullptr || talker.isEmpty())
 		return;
@@ -846,7 +845,7 @@ void JViewClient::selectConversation(const QString &talker)
 	});
 }
 
-void JViewClient::loadOlder()
+void JViewerController::loadOlder()
 {
 	if (m_manager == nullptr || m_currentTalker.isEmpty() || !m_hasOlder || m_loading)
 		return;
@@ -897,7 +896,7 @@ void JViewClient::loadOlder()
 	});
 }
 
-void JViewClient::loadAround(qint64 createTime, qint64 localId)
+void JViewerController::loadAround(qint64 createTime, qint64 localId)
 {
 	if (m_manager == nullptr || m_currentTalker.isEmpty())
 		return;
@@ -938,7 +937,7 @@ void JViewClient::loadAround(qint64 createTime, qint64 localId)
 	});
 }
 
-void JViewClient::search(const QString &keyword, const QString &talker)
+void JViewerController::search(const QString &keyword, const QString &talker)
 {
 	if (m_manager == nullptr)
 		return;
@@ -984,7 +983,7 @@ void JViewClient::search(const QString &keyword, const QString &talker)
 	});
 }
 
-void JViewClient::clearSearch()
+void JViewerController::clearSearch()
 {
 	++m_searchToken;
 	m_searching = false;
@@ -992,7 +991,7 @@ void JViewClient::clearSearch()
 	emit searchChanged();
 }
 
-void JViewClient::requestAvatar(const QString &userName)
+void JViewerController::requestAvatar(const QString &userName)
 {
 	if (m_manager == nullptr || userName.isEmpty())
 		return;
@@ -1022,7 +1021,7 @@ void JViewClient::requestAvatar(const QString &userName)
 	});
 }
 
-void JViewClient::loadMembers(const QString &room)
+void JViewerController::loadMembers(const QString &room)
 {
 	if (m_manager == nullptr || room.isEmpty())
 		return;
@@ -1053,11 +1052,11 @@ void JViewClient::loadMembers(const QString &room)
 	});
 }
 
-QVariantList JViewClient::contactRows(const QString &query, int categoryFilter) const
+QVariantList JViewerController::contactRows(const QString &query, int categoryFilter) const
 {
-	QList<JViewContactRow> rows;
-	if (!JContactGrouping::buildRows(m_contactItems, query, categoryFilter, m_collapsedContactGroups, &rows))
+	if (m_presenter == nullptr)
 		return QVariantList();
+	const QList<JViewContactRow> rows = m_presenter->buildContactRows(m_contactItems, query, categoryFilter, m_collapsedContactGroups);
 	QVariantList list;
 	list.reserve(rows.size());
 	for (const JViewContactRow &row : rows)
@@ -1068,20 +1067,22 @@ QVariantList JViewClient::contactRows(const QString &query, int categoryFilter) 
 		map.insert(QStringLiteral("hasChatHistory"), row.hasChatHistory);
 		map.insert(QStringLiteral("count"), row.count);
 		map.insert(QStringLiteral("collapsed"), row.collapsed);
-		map.insert(QStringLiteral("groupKey"), JContactGrouping::groupKey(row.category, row.hasChatHistory));
+		map.insert(QStringLiteral("groupKey"), m_presenter->makeGroupKey(row.category, row.hasChatHistory));
 		map.insert(QStringLiteral("contact"), contactToVariant(row.header ? JViewContact() : row.contact));
 		list.append(map);
 	}
 	return list;
 }
 
-QVariantMap JViewClient::personInfo(const QString &userName, const QString &fallbackName) const
+QVariantMap JViewerController::personInfo(const QString &userName, const QString &fallbackName) const
 {
+	if (m_presenter == nullptr)
+		return QVariantMap();
 	const JViewContact contact = contactFor(userName);
 	const QString talker = !contact.userName.isEmpty() ? contact.userName : userName;
 	const QVariantMap conversation = conversationFor(talker);
 	const bool isSelf = !userName.isEmpty() && userName == m_selfTalker;
-	const JViewPersonInfo info = JPersonInfoBuilder::build(userName, contact, fallbackName, isSelf, !conversation.isEmpty());
+	const JViewPersonInfo info = m_presenter->describePerson(userName, contact, fallbackName, isSelf, !conversation.isEmpty());
 	QVariantMap map = personInfoToVariant(info);
 	map.insert(QStringLiteral("hasConversation"), !conversation.isEmpty());
 	map.insert(QStringLiteral("messageCount"), conversation.value(QStringLiteral("messageCount")));
@@ -1091,7 +1092,7 @@ QVariantMap JViewClient::personInfo(const QString &userName, const QString &fall
 	return map;
 }
 
-JViewContact JViewClient::contactFor(const QString &userName) const
+JViewContact JViewerController::contactFor(const QString &userName) const
 {
 	if (userName.isEmpty())
 		return JViewContact();
@@ -1103,7 +1104,7 @@ JViewContact JViewClient::contactFor(const QString &userName) const
 	return JViewContact();
 }
 
-QVariantMap JViewClient::conversationFor(const QString &talker) const
+QVariantMap JViewerController::conversationFor(const QString &talker) const
 {
 	if (talker.isEmpty())
 		return QVariantMap();
@@ -1116,7 +1117,7 @@ QVariantMap JViewClient::conversationFor(const QString &talker) const
 	return QVariantMap();
 }
 
-void JViewClient::toggleContactGroup(const QString &groupKey)
+void JViewerController::toggleContactGroup(const QString &groupKey)
 {
 	if (groupKey.isEmpty())
 		return;
@@ -1128,7 +1129,7 @@ void JViewClient::toggleContactGroup(const QString &groupKey)
 	emit contactRevisionChanged();
 }
 
-void JViewClient::buildAnalytics(const QVariantMap &request)
+void JViewerController::buildAnalytics(const QVariantMap &request)
 {
 	if (m_manager == nullptr)
 	{
@@ -1222,7 +1223,7 @@ void JViewClient::buildAnalytics(const QVariantMap &request)
 	});
 }
 
-void JViewClient::cancelAnalytics()
+void JViewerController::cancelAnalytics()
 {
 	if (m_manager == nullptr || !m_analyticsBusy || m_analyticsCancel == nullptr)
 		return;

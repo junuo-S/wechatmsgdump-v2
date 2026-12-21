@@ -1,39 +1,26 @@
-#include "bridge/core_client.h"
+#include "bridge/decrypt_controller.h"
 
 #include <QMetaObject>
 
 #include "core_events.h"
 #include "junuolog/junuolog.h"
 
-JUNUOLOG_MODULE("msgui.core");
+JUNUOLOG_MODULE("msgui.decrypt");
 
-JCoreClient::JCoreClient(QObject *parent)
+JDecryptController::JDecryptController(const ComPtr<IJWeChatDBDecryptManager> &manager, const QString &version, QObject *parent)
     : QObject(parent)
+    , m_manager(manager)
+    , m_version(version)
 {
 	m_taskHost = new QObject();
 	m_taskHost->moveToThread(&m_taskThread);
 	m_taskThread.start();
-	ComPtr<IJCoreEntry> entry(GetCoreEntry());
-	if (!entry)
-	{
-		JUNUOLOG_ERROR("GetCoreEntry() returned a null entry");
-		return;
-	}
-	const ComPtr<IJCoreApplication> application = entry->getCoreApplication();
-	if (!application)
-	{
-		JUNUOLOG_ERROR("the core application is not available");
-		return;
-	}
-	const char *versionText = application->getVersion();
-	m_version = versionText ? QString::fromUtf8(versionText) : QString();
-	m_manager = application->getDecryptManager();
 	if (m_manager)
 		m_manager->attachObserver(this);
-	JUNUOLOG_INFO("core entry resolved: version='{}', manager={}", m_version.toStdString(), m_manager != nullptr);
+	JUNUOLOG_INFO("core client initialized: version='{}', manager={}", m_version.toStdString(), m_manager != nullptr);
 }
 
-JCoreClient::~JCoreClient()
+JDecryptController::~JDecryptController()
 {
 	JUNUOLOG_DEBUG("core client is being destroyed");
 	if (m_manager)
@@ -44,57 +31,57 @@ JCoreClient::~JCoreClient()
 	m_taskHost = nullptr;
 }
 
-QString JCoreClient::version() const
+QString JDecryptController::version() const
 {
 	return m_version;
 }
 
-QString JCoreClient::wxid() const
+QString JDecryptController::wxid() const
 {
 	return m_wxid;
 }
 
-QString JCoreClient::versionText() const
+QString JDecryptController::versionText() const
 {
 	return m_versionText;
 }
 
-QString JCoreClient::installPath() const
+QString JDecryptController::installPath() const
 {
 	return m_installPath;
 }
 
-QString JCoreClient::dataPath() const
+QString JDecryptController::dataPath() const
 {
 	return m_dataPath;
 }
 
-qulonglong JCoreClient::processId() const
+qulonglong JDecryptController::processId() const
 {
 	return m_processId;
 }
 
-bool JCoreClient::environmentReady() const
+bool JDecryptController::environmentReady() const
 {
 	return !m_wxid.isEmpty() || !m_versionText.isEmpty();
 }
 
-bool JCoreClient::busy() const
+bool JDecryptController::busy() const
 {
 	return m_busy;
 }
 
-double JCoreClient::progress() const
+double JDecryptController::progress() const
 {
 	return m_progress;
 }
 
-QString JCoreClient::stageText() const
+QString JDecryptController::stageText() const
 {
 	return m_stageText;
 }
 
-bool JCoreClient::readWeChatProcess()
+bool JDecryptController::readWeChatProcess()
 {
 	if (!m_manager)
 	{
@@ -122,7 +109,7 @@ bool JCoreClient::readWeChatProcess()
 	return true;
 }
 
-void JCoreClient::finishEnvironmentRead(bool detected)
+void JDecryptController::finishEnvironmentRead(bool detected)
 {
 	m_busy = false;
 	emit busyChanged();
@@ -135,7 +122,7 @@ void JCoreClient::finishEnvironmentRead(bool detected)
 		JUNUOLOG_INFO("the WeChat environment was detected");
 }
 
-bool JCoreClient::startDecrypt()
+bool JDecryptController::startDecrypt()
 {
 	if (!m_manager)
 	{
@@ -173,7 +160,7 @@ bool JCoreClient::startDecrypt()
 	return true;
 }
 
-void JCoreClient::finishStartDecrypt(bool started)
+void JDecryptController::finishStartDecrypt(bool started)
 {
 	if (!started)
 	{
@@ -185,7 +172,7 @@ void JCoreClient::finishStartDecrypt(bool started)
 		JUNUOLOG_INFO("the core accepted the decrypt request");
 }
 
-void JCoreClient::refreshBusyState()
+void JDecryptController::refreshBusyState()
 {
 	if (!m_busy || !m_manager)
 		return;
@@ -196,7 +183,7 @@ void JCoreClient::refreshBusyState()
 	emit busyChanged();
 }
 
-void JCoreClient::cancelDecrypt()
+void JDecryptController::cancelDecrypt()
 {
 	if (!m_manager)
 	{
@@ -207,7 +194,7 @@ void JCoreClient::cancelDecrypt()
 	m_manager->cancel();
 }
 
-void JCoreClient::applyAccount(const AccountInfo &account)
+void JDecryptController::applyAccount(const AccountInfo &account)
 {
 	m_wxid = account.wxid;
 	m_versionText = account.versionText;
@@ -219,7 +206,7 @@ void JCoreClient::applyAccount(const AccountInfo &account)
 	emit environmentChanged();
 }
 
-void JCoreClient::applyStage(DecryptStage stage, StageSubType subType, int done, int total, const QString &message)
+void JDecryptController::applyStage(DecryptStage stage, StageSubType subType, int done, int total, const QString &message)
 {
 	JUNUOLOG_DEBUG("stage update: stage={}, subType={}, done={}, total={}, message='{}'", static_cast<int>(stage), static_cast<int>(subType), done, total,
 	               message.toStdString());
@@ -243,7 +230,7 @@ void JCoreClient::applyStage(DecryptStage stage, StageSubType subType, int done,
 	emit stageChanged();
 }
 
-bool JCoreClient::onCoreEvent(IJCoreEvent *event)
+bool JDecryptController::onCoreEvent(IJCoreEvent *event)
 {
 	if (!event)
 		return false;

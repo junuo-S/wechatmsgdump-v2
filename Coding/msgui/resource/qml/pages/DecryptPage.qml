@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import WeChatMsgDump 1.0
 import "../components"
 import "../theme"
 
@@ -14,7 +13,7 @@ import "../theme"
 // All behaviour is unchanged from the original page.
 Item {
     id: page
-    property var core
+    property var decryptController
     property var view
     // Outer window corner radius; 0 while maximized. Only the full-bleed page
     // surface rounds its corners — cards stay inset and never touch them.
@@ -42,11 +41,11 @@ Item {
         page.resultSuccess = false
         page.resultMessage = ""
         page.resultPath = ""
-        page.core.startDecrypt()
+        page.decryptController.startDecrypt()
     }
 
     Connections {
-        target: page.core
+        target: page.decryptController
 
         function onSucceeded(outputPath, done, total) {
             page.resultSuccess = true
@@ -54,7 +53,7 @@ Item {
             page.resultPath = outputPath
             page.resultVisible = true
             if (page.view)
-                page.view.probeExisting(page.core.wxid)
+                page.view.probeExisting(page.decryptController.wxid)
         }
 
         function onFailed(message) {
@@ -107,7 +106,7 @@ Item {
                         width: 8
                         height: 8
                         radius: 4
-                        color: page.core.wxid.length > 0 ? Theme.accent : Theme.disabledText
+                        color: page.decryptController.wxid.length > 0 ? Theme.accent : Theme.disabledText
                     }
 
                     Text {
@@ -125,10 +124,10 @@ Item {
                         iconSize: 16
                         hoverColor: Theme.listBackground
                         source: "qrc:/icons/ic_refresh.svg"
-                        opacity: page.core.busy ? 0.4 : 1.0
+                        opacity: page.decryptController.busy ? 0.4 : 1.0
                         onClicked: {
-                            if (!page.core.busy)
-                                page.core.readWeChatProcess()
+                            if (!page.decryptController.busy)
+                                page.decryptController.readWeChatProcess()
                         }
                     }
                 }
@@ -159,7 +158,7 @@ Item {
                             Text { text: qsTr("WeChat Version"); color: Theme.textSecondary; font.pixelSize: 10 }
                             Text {
                                 Layout.fillWidth: true
-                                text: page.core.versionText.length > 0 ? page.core.versionText : "—"
+                                text: page.decryptController.versionText.length > 0 ? page.decryptController.versionText : "—"
                                 color: Theme.textRegular
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
@@ -181,8 +180,8 @@ Item {
                             Text { text: qsTr("Account"); color: Theme.textSecondary; font.pixelSize: 10 }
                             Text {
                                 Layout.fillWidth: true
-                                text: page.core.wxid.length > 0 ? page.core.wxid : qsTr("Not signed in")
-                                color: page.core.wxid.length > 0 ? Theme.textRegular : Theme.textSecondary
+                                text: page.decryptController.wxid.length > 0 ? page.decryptController.wxid : qsTr("Not signed in")
+                                color: page.decryptController.wxid.length > 0 ? Theme.textRegular : Theme.textSecondary
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
                             }
@@ -203,7 +202,7 @@ Item {
                             Text { text: qsTr("Data Directory"); color: Theme.textSecondary; font.pixelSize: 10 }
                             Text {
                                 Layout.fillWidth: true
-                                text: page.core.dataPath.length > 0 ? page.core.dataPath : "—"
+                                text: page.decryptController.dataPath.length > 0 ? page.decryptController.dataPath : "—"
                                 color: Theme.textRegular
                                 font.pixelSize: 12
                                 elide: Text.ElideMiddle
@@ -225,7 +224,7 @@ Item {
                             Text { text: qsTr("Install Path"); color: Theme.textSecondary; font.pixelSize: 10 }
                             Text {
                                 Layout.fillWidth: true
-                                text: page.core.installPath.length > 0 ? page.core.installPath : "—"
+                                text: page.decryptController.installPath.length > 0 ? page.decryptController.installPath : "—"
                                 color: Theme.textRegular
                                 font.pixelSize: 12
                                 elide: Text.ElideMiddle
@@ -331,7 +330,7 @@ Item {
                                 implicitHeight: 36
                                 fontSize: 12
                                 label: qsTr("Start Browsing")
-                                enabled: !page.core.busy
+                                enabled: !page.decryptController.busy
                                 onClicked: page.openViewer(page.detectedPath)
                             }
 
@@ -341,13 +340,13 @@ Item {
                                 fontSize: 12
                                 primary: false
                                 label: qsTr("Change Database")
-                                enabled: !page.core.busy
+                                enabled: !page.decryptController.busy
                                 onClicked: databaseDialog.open()
                             }
 
                             Text {
                                 text: qsTr("Detect Again")
-                                color: (page.probing || page.core.busy) ? Theme.disabledText : Theme.accent
+                                color: (page.probing || page.decryptController.busy) ? Theme.disabledText : Theme.accent
                                 font.pixelSize: 11
 
                                 ClickArea {
@@ -355,10 +354,10 @@ Item {
                                     anchors.fill: parent
                                     anchors.margins: -6
                                     cursorShape: Qt.PointingHandCursor
-                                    enabled: !page.probing && !page.core.busy
+                                    enabled: !page.probing && !page.decryptController.busy
                                     onClicked: {
                                         if (page.view)
-                                            page.view.probeExisting(page.core.wxid)
+                                            page.view.probeExisting(page.decryptController.wxid)
                                     }
                                 }
                             }
@@ -414,13 +413,13 @@ Item {
                                 implicitHeight: 34
                                 fontSize: 12
                                 label: qsTr("Select Database File")
-                                enabled: !page.core.busy
+                                enabled: !page.decryptController.busy
                                 onClicked: databaseDialog.open()
                             }
 
                             Text {
                                 text: qsTr("Detect Again")
-                                color: (page.probing || page.core.busy) ? Theme.disabledText : Theme.accent
+                                color: (page.probing || page.decryptController.busy) ? Theme.disabledText : Theme.accent
                                 font.pixelSize: 11
 
                                 ClickArea {
@@ -428,10 +427,10 @@ Item {
                                     anchors.fill: parent
                                     anchors.margins: -6
                                     cursorShape: Qt.PointingHandCursor
-                                    enabled: !page.probing && !page.core.busy
+                                    enabled: !page.probing && !page.decryptController.busy
                                     onClicked: {
                                         if (page.view)
-                                            page.view.probeExisting(page.core.wxid)
+                                            page.view.probeExisting(page.decryptController.wxid)
                                     }
                                 }
                             }
@@ -481,8 +480,8 @@ Item {
                         }
 
                         Text {
-                            visible: page.core.busy
-                            text: Math.round(page.core.progress * 100) + "%"
+                            visible: page.decryptController.busy
+                            text: Math.round(page.decryptController.progress * 100) + "%"
                             color: Theme.accent
                             font.pixelSize: 11
                         }
@@ -492,12 +491,12 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 30
                         verticalAlignment: Text.AlignTop
-                        text: page.core.busy
-                              ? page.core.stageText
+                        text: page.decryptController.busy
+                              ? page.decryptController.stageText
                               : (page.resultVisible
                                  ? page.resultMessage
                                  : qsTr("Read the key from running WeChat, then decrypt and merge into a viewable database."))
-                        color: page.core.busy
+                        color: page.decryptController.busy
                                ? Theme.textSecondary
                                : (page.resultVisible
                                   ? (page.resultSuccess ? Theme.accent : Theme.danger)
@@ -531,7 +530,8 @@ Item {
                     spacing: 6
 
                     ActionButton {
-                        visible: !page.core.busy
+                        objectName: "startDecryptButton"
+                        visible: !page.decryptController.busy
                         implicitWidth: 136
                         implicitHeight: 34
                         fontSize: 12
@@ -540,17 +540,18 @@ Item {
                     }
 
                     ActionButton {
-                        visible: page.core.busy
+                        objectName: "cancelDecryptButton"
+                        visible: page.decryptController.busy
                         implicitWidth: 136
                         implicitHeight: 34
                         fontSize: 12
                         primary: false
                         label: qsTr("Cancel Decryption")
-                        onClicked: page.core.cancelDecrypt()
+                        onClicked: page.decryptController.cancelDecrypt()
                     }
 
                     Text {
-                        visible: !page.core.busy && !page.hasResult
+                        visible: !page.decryptController.busy && !page.hasResult
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("Keep WeChat signed in")
                         color: Theme.textSecondary
@@ -569,7 +570,7 @@ Item {
                 anchors.rightMargin: 17
                 anchors.bottomMargin: 1
                 height: 3
-                visible: page.core.busy
+                visible: page.decryptController.busy
                 clip: true
 
                 Rectangle {
@@ -579,7 +580,7 @@ Item {
                 }
 
                 Rectangle {
-                    width: parent.width * Math.max(0, Math.min(1, page.core.progress))
+                    width: parent.width * Math.max(0, Math.min(1, page.decryptController.progress))
                     height: parent.height
                     radius: 1.5
                     color: Theme.accent

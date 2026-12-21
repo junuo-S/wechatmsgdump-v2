@@ -12,21 +12,11 @@
 #include <QTemporaryDir>
 
 #include "core_interface.h"
-#include "view_interface.h"
-#include "view_types.h"
+#include "core_interface.h"
+#include "core_types.h"
 #include "viewfixture.h"
 #include "view/analytics/keywordextractor.h"
-
-static IJWeChatDBViewManager *ViewManager()
-{
-	IJCoreEntry *entry = GetCoreEntry();
-	if (entry == nullptr)
-		return nullptr;
-	IJCoreApplication *application = entry->getCoreApplication();
-	if (application == nullptr)
-		return nullptr;
-	return application->getViewManager();
-}
+#include "../support/coreaccess.h"
 
 static std::int64_t TypeCount(const JViewAnalyticsReport &report, JMessageType type)
 {
@@ -152,7 +142,7 @@ TEST(ViewAnalytics, ConversationScopeV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -189,7 +179,7 @@ TEST(ViewAnalytics, GlobalScopeV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -233,7 +223,7 @@ TEST(ViewAnalytics, SelectedTalkersV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -256,7 +246,7 @@ TEST(ViewAnalytics, KeywordsV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -284,7 +274,7 @@ TEST(ViewAnalytics, ConversationScopeV4)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -316,7 +306,7 @@ TEST(ViewAnalytics, EmojisV4)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -373,7 +363,7 @@ TEST(ViewAnalytics, EmojiScanDoesNotApplyKeywordTextFilters)
 		database.close();
 	}
 	QSqlDatabase::removeDatabase(connectionName);
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -449,7 +439,7 @@ TEST(ViewAnalytics, MissingSenderMapMarksSentUnavailable)
 	ASSERT_TRUE(AttachSenderMap(path,
 		{{1, QStringLiteral("alice")}, {4, JViewFixture::SelfUserName()}},
 		FixtureMessageTable(QStringLiteral("alice"))));
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -474,7 +464,7 @@ TEST(ViewAnalytics, GlobalScopeV4SkipsMissingTables)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -502,7 +492,7 @@ TEST(ViewAnalytics, TimeRangeFilterV39)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -529,7 +519,7 @@ TEST(ViewAnalytics, InvalidRequests)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV4Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -553,7 +543,7 @@ TEST(ViewAnalytics, PreCancelledRequestFails)
 	ASSERT_TRUE(directory.isValid());
 	const QString path = JViewFixture::CreateV39Database(directory.path());
 	ASSERT_FALSE(path.isEmpty());
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
@@ -587,7 +577,7 @@ TEST(ViewAnalytics, PartialFailureIsReported)
 	}
 	QSqlDatabase::removeDatabase(connectionName);
 	ASSERT_TRUE(renamed);
-	IJWeChatDBViewManager *manager = ViewManager();
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;

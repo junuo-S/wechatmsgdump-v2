@@ -3,7 +3,7 @@
 #include <QHash>
 #include <QString>
 
-#include "view_types.h"
+#include "core_types.h"
 
 class JNameDirectory
 {

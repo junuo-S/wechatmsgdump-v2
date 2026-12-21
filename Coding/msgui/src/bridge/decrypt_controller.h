@@ -8,7 +8,7 @@
 
 #include "core_interface.h"
 
-class JCoreClient : public QObject, public IJCoreObserver
+class JDecryptController : public QObject, public IJCoreObserver
 {
 	Q_OBJECT
 	Q_PROPERTY(QString version READ version CONSTANT)
@@ -23,8 +23,8 @@ class JCoreClient : public QObject, public IJCoreObserver
 	Q_PROPERTY(QString stageText READ stageText NOTIFY stageChanged)
 
 public:
-	explicit JCoreClient(QObject *parent = nullptr);
-	~JCoreClient() override;
+	explicit JDecryptController(const ComPtr<IJWeChatDBDecryptManager> &manager, const QString &version, QObject *parent = nullptr);
+	~JDecryptController() override;
 
 	QString version() const;
 	QString wxid() const;

@@ -3,7 +3,7 @@
 #include <QList>
 #include <QString>
 
-#include "view_types.h"
+#include "core_types.h"
 
 class JDatabaseParser;
 

@@ -9,7 +9,7 @@
 
 #include "view/analytics/emojiextractor.h"
 #include "view/analytics/keywordextractor.h"
-#include "view_types.h"
+#include "core_types.h"
 
 class JAnalyticsCollector
 {

@@ -14,11 +14,10 @@
 #include <wrl/client.h>
 
 #include "core_interface.h"
-#include "view_interface.h"
 
 class QTimer;
 
-class JViewClient : public QObject
+class JViewerController : public QObject
 {
 	Q_OBJECT
 	Q_PROPERTY(QString state READ state NOTIFY stateChanged)
@@ -51,8 +50,8 @@ class JViewClient : public QObject
 	Q_PROPERTY(QString analyticsError READ analyticsError NOTIFY analyticsChanged)
 
 public:
-	explicit JViewClient(QObject *parent = nullptr);
-	~JViewClient() override;
+	explicit JViewerController(const ComPtr<IJWeChatDBViewManager> &manager, const ComPtr<IJViewPresenter> &presenter, QObject *parent = nullptr);
+	~JViewerController() override;
 
 	QString state() const;
 	bool detected() const;
@@ -134,6 +133,7 @@ private:
 	QVariantMap conversationFor(const QString &talker) const;
 
 	Microsoft::WRL::ComPtr<IJWeChatDBViewManager> m_manager;
+	Microsoft::WRL::ComPtr<IJViewPresenter> m_presenter;
 	QThread m_taskThread;
 	QObject *m_taskHost = nullptr;
 	QString m_state;

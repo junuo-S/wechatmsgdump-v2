@@ -1,4 +1,4 @@
-﻿#include "core/core_entry.h"
+#include "core/core_entry.h"
 
 #include "core/core_application.h"
 

@@ -12,7 +12,8 @@
 
 #include "core_interface.h"
 #include "view/parser/chatroomroster.h"
-#include "view_interface.h"
+#include "core_interface.h"
+#include "../support/coreaccess.h"
 
 namespace
 {
@@ -52,11 +53,7 @@ TEST(ViewIntegrationTest, ReadsRealGroupMembers)
 	QString path;
 	if (!RealDatabaseAccessible(&path))
 		GTEST_SKIP() << "需要 run_viewer_integration.flag 与 WECHATMSGDUMP_VIEW_DB";
-	ComPtr<IJCoreEntry> entry(GetCoreEntry());
-	ASSERT_NE(entry, nullptr);
-	const ComPtr<IJCoreApplication> application(entry->getCoreApplication());
-	ASSERT_NE(application, nullptr);
-	ComPtr<IJWeChatDBViewManager> manager(application->getViewManager());
+	const ComPtr<IJWeChatDBViewManager> manager = JTestCore::ViewManager();
 	ASSERT_NE(manager, nullptr);
 	JViewDatabaseInfo info;
 	QString errorMessage;
