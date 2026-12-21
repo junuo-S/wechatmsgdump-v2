@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../../msgui/qml/pages"
+import "../../../msgui/resource/qml/pages"
 
 TestCase {
     id: testCase

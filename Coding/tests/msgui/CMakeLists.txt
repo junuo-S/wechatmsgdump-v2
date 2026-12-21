@@ -14,6 +14,7 @@ set(MSGUI_QML_TEST_FILES
     qml/test_analytics.qml
     qml/test_contactprofile.qml
     qml/test_detailspanel.qml
+    qml/test_emojitext.qml
     qml/test_personcard.qml
 )
 foreach(qml_test_file IN LISTS MSGUI_QML_TEST_FILES)
@@ -57,9 +58,22 @@ junuo_include_directories(../../msgui/src)
 junuo_use_packages(Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6Test)
 junuo_target_warnings()
 target_compile_definitions(msgui_report_image_tests PRIVATE
-    MSGUI_QML_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../msgui/qml")
+    MSGUI_QML_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../msgui/resource/qml")
 add_test(NAME msgui_report_image_tests COMMAND msgui_report_image_tests)
 junuo_test_environment(msgui_report_image_tests OFFSCREEN)
+
+junuo_package(msgui_emoji_tests CONSOLE)
+junuo_sources(
+    emoji/emoji_text_test.cpp
+    ../../msgui/src/emoji/emoji_text.cpp
+    ../../msgui/src/emoji/emoji_text.h
+)
+junuo_include_directories(../../msgui/src)
+junuo_use_packages(Qt6Core Qt6Test)
+junuo_depends_on(msgcore)
+junuo_target_warnings()
+add_test(NAME msgui_emoji_tests COMMAND msgui_emoji_tests)
+junuo_test_environment(msgui_emoji_tests OFFSCREEN)
 
 # Real window-manager coverage for the window-state round trip (maximize ->
 # minimize -> taskbar restore). It runs on the Windows platform plugin instead

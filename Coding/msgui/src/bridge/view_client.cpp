@@ -1,6 +1,7 @@
 #include "view_client.h"
 
 #include "view_grouping.h"
+#include "emoji/emoji_text.h"
 
 #include "avatar_image_provider.h"
 
@@ -28,10 +29,35 @@ static QString singleLine(const QString &text)
 	return result;
 }
 
+static QVariantList emojiSegmentsToVariant(const QString &text)
+{
+	QVariantList result;
+	const QList<JEmojiSegment> segments = JEmojiText::split(text);
+	result.reserve(segments.size());
+	for (const JEmojiSegment &segment : segments)
+	{
+		QVariantMap item;
+		if (segment.isEmoji())
+		{
+			item.insert(QStringLiteral("kind"), QStringLiteral("emoji"));
+			item.insert(QStringLiteral("id"), segment.id);
+			item.insert(QStringLiteral("asset"), segment.asset);
+		}
+		else
+		{
+			item.insert(QStringLiteral("kind"), QStringLiteral("text"));
+		}
+		item.insert(QStringLiteral("text"), segment.text);
+		result.append(item);
+	}
+	return result;
+}
+
 static QVariantMap contentToVariant(const JViewContent &content)
 {
 	QVariantMap map;
 	map.insert(QStringLiteral("text"), content.text);
+	map.insert(QStringLiteral("textSegments"), emojiSegmentsToVariant(content.text));
 	map.insert(QStringLiteral("title"), content.title);
 	map.insert(QStringLiteral("description"), content.description);
 	map.insert(QStringLiteral("url"), content.url);
@@ -40,6 +66,7 @@ static QVariantMap contentToVariant(const JViewContent &content)
 	map.insert(QStringLiteral("fileExt"), content.fileExt);
 	map.insert(QStringLiteral("quoteSender"), content.quoteSender);
 	map.insert(QStringLiteral("quoteText"), content.quoteText);
+	map.insert(QStringLiteral("quoteSegments"), emojiSegmentsToVariant(content.quoteText));
 	map.insert(QStringLiteral("summary"), content.summary);
 	map.insert(QStringLiteral("amount"), content.amount);
 	map.insert(QStringLiteral("note"), content.note);

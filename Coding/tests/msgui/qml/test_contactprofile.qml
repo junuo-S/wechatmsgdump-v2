@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import "../../../msgui/qml/components"
-import "../../../msgui/qml/theme"
+import "../../../msgui/resource/qml/components"
+import "../../../msgui/resource/qml/theme"
 
 // Presentation-level tests for the contact details pane. Like the person card,
 // the pane is data-driven: the page passes the resolved person map and owns

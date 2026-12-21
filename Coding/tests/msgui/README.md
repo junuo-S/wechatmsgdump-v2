@@ -4,7 +4,7 @@
 
 1. `smoke.cpp` —— 极薄的启动器：加载 `msgui.dll` 并调用导出的 `MsgMainExec`，
    参数由 `Coding/msgui/src/main.cpp` 解析；CTest 里以 `--self-test` 离屏渲染。
-2. `qml/` —— Qt Quick Test 用例，直接 import 生产 QML（`../../../msgui/qml/...`），
+2. `qml/` —— Qt Quick Test 用例，直接 import 生产 QML（`../../../msgui/resource/qml/...`），
    验证通用人员卡片与联系人详情面板的字段拼装、按钮门控和对外信号。
 3. `window/` —— Windows 平台的真实窗口测试（非离屏），覆盖最大化 → 最小化 →
    任务栏恢复的窗口状态往返，以及 `JWindowController` 的空窗口、窗口替换与销毁隔离。

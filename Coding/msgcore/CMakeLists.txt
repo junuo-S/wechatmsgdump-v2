@@ -8,6 +8,7 @@ junuo_sources(
     ../include/view_grouping.h
     ../include/view_personinfo.h
     ../include/view_types.h
+    resource/resource.qrc
     ../include/hook_ipc.cpp
     src/base/com_base.h
     src/base/sql_identifier.h
@@ -111,7 +112,6 @@ junuo_target_warnings()
 junuo_package(msgcore SHARED)
 junuo_sources(
     def/msgcore.def
-    resource/configs/configs.qrc
 )
 junuo_include_directories(. ./src ../include)
 junuo_use_packages(Qt6Core)

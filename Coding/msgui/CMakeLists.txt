@@ -2,13 +2,15 @@ junuo_package(msgui SHARED)
 junuo_sources(
     def/msgui.def
     i18n/msgui_zh_CN.ts
-    qml/qml.qrc
+    resource/resource.qrc
     src/bridge/avatar_image_provider.cpp
     src/bridge/avatar_image_provider.h
     src/bridge/core_client.cpp
     src/bridge/core_client.h
     src/bridge/view_client.cpp
     src/bridge/view_client.h
+    src/emoji/emoji_text.cpp
+    src/emoji/emoji_text.h
     src/export/imageclipboard.cpp
     src/export/imageclipboard.h
     src/export/imageexport.cpp
@@ -28,5 +30,5 @@ junuo_link_packages(msgcore junuolog junuobase)
 junuo_target_warnings()
 junuo_add_lupdate(msgui
     TS_FILES i18n/msgui_zh_CN.ts
-    SOURCES qml src
+    SOURCES resource/qml src
 )

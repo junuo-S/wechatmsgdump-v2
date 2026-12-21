@@ -1,0 +1,53 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/">
+        <!-- qml -->
+        <file>qml/components/ActionButton.qml</file>
+        <file>qml/components/AnalyticsReportContent.qml</file>
+        <file>qml/components/AnalyticsShareDialog.qml</file>
+        <file>qml/components/Avatar.qml</file>
+        <file>qml/components/Card.qml</file>
+        <file>qml/components/ClickArea.qml</file>
+        <file>qml/components/ContactProfile.qml</file>
+        <file>qml/components/DetailsPanel.qml</file>
+        <file>qml/components/EmojiRichText.qml</file>
+        <file>qml/components/EmojiTextEdit.qml</file>
+        <file>qml/components/IconButton.qml</file>
+        <file>qml/components/ImageViewer.qml</file>
+        <file>qml/components/MessageBubble.qml</file>
+        <file>qml/components/PersonCard.qml</file>
+        <file>qml/components/PersonInfoFields.qml</file>
+        <file>qml/components/RailBar.qml</file>
+        <file>qml/components/SearchComposer.qml</file>
+        <file>qml/components/SearchResultsPanel.qml</file>
+        <file>qml/components/WindowButton.qml</file>
+        <file>qml/js/analyticsformat.js</file>
+        <file>qml/js/emoji.js</file>
+        <file>qml/js/imageviewermath.js</file>
+        <file>qml/Main.qml</file>
+        <file>qml/pages/AnalyticsPage.qml</file>
+        <file>qml/pages/DecryptPage.qml</file>
+        <file>qml/pages/ViewerPage.qml</file>
+        <file>qml/theme/qmldir</file>
+        <file>qml/theme/Theme.qml</file>
+        <!-- icons -->
+        <file>icons/ic_analytics_gray.svg</file>
+        <file>icons/ic_analytics_green.svg</file>
+        <file>icons/ic_chat_gray.svg</file>
+        <file>icons/ic_chat_green.svg</file>
+        <file>icons/ic_close.svg</file>
+        <file>icons/ic_contacts_gray.svg</file>
+        <file>icons/ic_contacts_green.svg</file>
+        <file>icons/ic_folder.svg</file>
+        <file>icons/ic_logo.svg</file>
+        <file>icons/ic_maximize.svg</file>
+        <file>icons/ic_more.svg</file>
+        <file>icons/ic_plus.svg</file>
+        <file>icons/ic_refresh.svg</file>
+        <file>icons/ic_restore.svg</file>
+        <file>icons/ic_search_muted.svg</file>
+        <file>icons/ic_search_regular.svg</file>
+        <file>icons/ic_share.svg</file>
+        <file>icons/wechat.png</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,3210 @@
+{
+  "schemaVersion": 1,
+  "lookup": "ascii-case-insensitive",
+  "source": {
+    "application": "WeChat",
+    "version": "4.2.1.11",
+    "platform": "Windows",
+    "binary": "Weixin.dll",
+    "sha256": "e1d01a986b4f23288847b684e9fceb3e1bda873231ae856bb365db5d0bd02bd5",
+    "resourceVersion": 3,
+    "resourceNodeCount": 154,
+    "emojis": 150
+  },
+  "emojis": [
+    {
+      "id": "wechat.classic.001",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/001.png",
+      "sourceName": "expression_1.png",
+      "aliases": {
+        "zh_cn": [
+          "[微笑]"
+        ],
+        "zh_tw": [
+          "[微笑]"
+        ],
+        "en": [
+          "[Smile]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.002",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/002.png",
+      "sourceName": "expression_2.png",
+      "aliases": {
+        "zh_cn": [
+          "[撇嘴]"
+        ],
+        "zh_tw": [
+          "[撇嘴]"
+        ],
+        "en": [
+          "[Grimace]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.003",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/003.png",
+      "sourceName": "expression_3.png",
+      "aliases": {
+        "zh_cn": [
+          "[色]"
+        ],
+        "zh_tw": [
+          "[色]"
+        ],
+        "en": [
+          "[Drool]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.004",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/004.png",
+      "sourceName": "expression_4.png",
+      "aliases": {
+        "zh_cn": [
+          "[发呆]"
+        ],
+        "zh_tw": [
+          "[發呆]"
+        ],
+        "en": [
+          "[Scowl]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.005",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/005.png",
+      "sourceName": "expression_5.png",
+      "aliases": {
+        "zh_cn": [
+          "[得意]"
+        ],
+        "zh_tw": [
+          "[得意]"
+        ],
+        "en": [
+          "[CoolGuy]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.006",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/006.png",
+      "sourceName": "expression_6.png",
+      "aliases": {
+        "zh_cn": [
+          "[流泪]"
+        ],
+        "zh_tw": [
+          "[流淚]"
+        ],
+        "en": [
+          "[Sob]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.007",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/007.png",
+      "sourceName": "expression_7.png",
+      "aliases": {
+        "zh_cn": [
+          "[害羞]"
+        ],
+        "zh_tw": [
+          "[害羞]"
+        ],
+        "en": [
+          "[Shy]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.008",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/008.png",
+      "sourceName": "expression_8.png",
+      "aliases": {
+        "zh_cn": [
+          "[闭嘴]"
+        ],
+        "zh_tw": [
+          "[閉嘴]"
+        ],
+        "en": [
+          "[Silent]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.009",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/009.png",
+      "sourceName": "expression_9.png",
+      "aliases": {
+        "zh_cn": [
+          "[睡]"
+        ],
+        "zh_tw": [
+          "[睡]"
+        ],
+        "en": [
+          "[Sleep]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.010",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/010.png",
+      "sourceName": "expression_10.png",
+      "aliases": {
+        "zh_cn": [
+          "[大哭]"
+        ],
+        "zh_tw": [
+          "[大哭]"
+        ],
+        "en": [
+          "[Cry]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.011",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/011.png",
+      "sourceName": "expression_11.png",
+      "aliases": {
+        "zh_cn": [
+          "[尴尬]"
+        ],
+        "zh_tw": [
+          "[尷尬]"
+        ],
+        "en": [
+          "[Awkward]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.012",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/012.png",
+      "sourceName": "expression_12.png",
+      "aliases": {
+        "zh_cn": [
+          "[发怒]"
+        ],
+        "zh_tw": [
+          "[發怒]"
+        ],
+        "en": [
+          "[Angry]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.013",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/013.png",
+      "sourceName": "expression_13.png",
+      "aliases": {
+        "zh_cn": [
+          "[调皮]"
+        ],
+        "zh_tw": [
+          "[調皮]"
+        ],
+        "en": [
+          "[Tongue]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.014",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/014.png",
+      "sourceName": "expression_14.png",
+      "aliases": {
+        "zh_cn": [
+          "[呲牙]"
+        ],
+        "zh_tw": [
+          "[呲牙]"
+        ],
+        "en": [
+          "[Grin]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.015",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/015.png",
+      "sourceName": "expression_15.png",
+      "aliases": {
+        "zh_cn": [
+          "[惊讶]"
+        ],
+        "zh_tw": [
+          "[驚訝]"
+        ],
+        "en": [
+          "[Surprise]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.016",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/016.png",
+      "sourceName": "expression_16.png",
+      "aliases": {
+        "zh_cn": [
+          "[难过]"
+        ],
+        "zh_tw": [
+          "[難過]"
+        ],
+        "en": [
+          "[Frown]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.017",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/017.png",
+      "sourceName": "expression_17.png",
+      "aliases": {
+        "zh_cn": [
+          "[酷]"
+        ],
+        "zh_tw": [
+          "[酷]"
+        ],
+        "en": [
+          "[Ruthless]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.018",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/018.png",
+      "sourceName": "expression_18.png",
+      "aliases": {
+        "zh_cn": [
+          "[冷汗]"
+        ],
+        "zh_tw": [
+          "[冷汗]"
+        ],
+        "en": [
+          "[Blush]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.019",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/019.png",
+      "sourceName": "expression_19.png",
+      "aliases": {
+        "zh_cn": [
+          "[抓狂]"
+        ],
+        "zh_tw": [
+          "[抓狂]"
+        ],
+        "en": [
+          "[Scream]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.020",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/020.png",
+      "sourceName": "expression_20.png",
+      "aliases": {
+        "zh_cn": [
+          "[吐]"
+        ],
+        "zh_tw": [
+          "[吐]"
+        ],
+        "en": [
+          "[Puke]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.021",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/021.png",
+      "sourceName": "expression_21.png",
+      "aliases": {
+        "zh_cn": [
+          "[偷笑]"
+        ],
+        "zh_tw": [
+          "[偷笑]"
+        ],
+        "en": [
+          "[Chuckle]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.022",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/022.png",
+      "sourceName": "expression_22.png",
+      "aliases": {
+        "zh_cn": [
+          "[愉快]"
+        ],
+        "zh_tw": [
+          "[愉快]"
+        ],
+        "en": [
+          "[Joyful]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.023",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/023.png",
+      "sourceName": "expression_23.png",
+      "aliases": {
+        "zh_cn": [
+          "[白眼]"
+        ],
+        "zh_tw": [
+          "[白眼]"
+        ],
+        "en": [
+          "[Slight]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.024",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/024.png",
+      "sourceName": "expression_24.png",
+      "aliases": {
+        "zh_cn": [
+          "[傲慢]"
+        ],
+        "zh_tw": [
+          "[傲慢]"
+        ],
+        "en": [
+          "[Smug]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.025",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/025.png",
+      "sourceName": "expression_25.png",
+      "aliases": {
+        "zh_cn": [
+          "[饥饿]"
+        ],
+        "zh_tw": [
+          "[饑餓]"
+        ],
+        "en": [
+          "[Hungry]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.026",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/026.png",
+      "sourceName": "expression_26.png",
+      "aliases": {
+        "zh_cn": [
+          "[困]"
+        ],
+        "zh_tw": [
+          "[累]"
+        ],
+        "en": [
+          "[Drowsy]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.027",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/027.png",
+      "sourceName": "expression_27.png",
+      "aliases": {
+        "zh_cn": [
+          "[惊恐]"
+        ],
+        "zh_tw": [
+          "[驚恐]"
+        ],
+        "en": [
+          "[Panic]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.028",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/028.png",
+      "sourceName": "expression_28.png",
+      "aliases": {
+        "zh_cn": [
+          "[流汗]"
+        ],
+        "zh_tw": [
+          "[流汗]"
+        ],
+        "en": [
+          "[Sweat]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.029",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/029.png",
+      "sourceName": "expression_29.png",
+      "aliases": {
+        "zh_cn": [
+          "[憨笑]"
+        ],
+        "zh_tw": [
+          "[大笑]"
+        ],
+        "en": [
+          "[Laugh]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.030",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/030.png",
+      "sourceName": "expression_30.png",
+      "aliases": {
+        "zh_cn": [
+          "[悠闲]"
+        ],
+        "zh_tw": [
+          "[悠閑]"
+        ],
+        "en": [
+          "[Commando]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.031",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/031.png",
+      "sourceName": "expression_31.png",
+      "aliases": {
+        "zh_cn": [
+          "[奋斗]"
+        ],
+        "zh_tw": [
+          "[奮鬥]"
+        ],
+        "en": [
+          "[Determined]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.032",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/032.png",
+      "sourceName": "expression_32.png",
+      "aliases": {
+        "zh_cn": [
+          "[咒骂]"
+        ],
+        "zh_tw": [
+          "[咒罵]"
+        ],
+        "en": [
+          "[Scold]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.033",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/033.png",
+      "sourceName": "expression_33.png",
+      "aliases": {
+        "zh_cn": [
+          "[疑问]"
+        ],
+        "zh_tw": [
+          "[疑問]"
+        ],
+        "en": [
+          "[Shocked]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.034",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/034.png",
+      "sourceName": "expression_34.png",
+      "aliases": {
+        "zh_cn": [
+          "[嘘]"
+        ],
+        "zh_tw": [
+          "[噓]"
+        ],
+        "en": [
+          "[Shhh]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.035",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/035.png",
+      "sourceName": "expression_35.png",
+      "aliases": {
+        "zh_cn": [
+          "[晕]"
+        ],
+        "zh_tw": [
+          "[暈]"
+        ],
+        "en": [
+          "[Dizzy]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.036",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/036.png",
+      "sourceName": "expression_36.png",
+      "aliases": {
+        "zh_cn": [
+          "[疯了]"
+        ],
+        "zh_tw": [
+          "[瘋了]"
+        ],
+        "en": [
+          "[Tormented]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.037",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/037.png",
+      "sourceName": "expression_37.png",
+      "aliases": {
+        "zh_cn": [
+          "[衰]"
+        ],
+        "zh_tw": [
+          "[衰]"
+        ],
+        "en": [
+          "[Toasted]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.038",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/038.png",
+      "sourceName": "expression_38.png",
+      "aliases": {
+        "zh_cn": [
+          "[骷髅]"
+        ],
+        "zh_tw": [
+          "[骷髏頭]"
+        ],
+        "en": [
+          "[Skull]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.039",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/039.png",
+      "sourceName": "expression_39.png",
+      "aliases": {
+        "zh_cn": [
+          "[敲打]"
+        ],
+        "zh_tw": [
+          "[敲打]"
+        ],
+        "en": [
+          "[Hammer]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.040",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/040.png",
+      "sourceName": "expression_40.png",
+      "aliases": {
+        "zh_cn": [
+          "[再见]"
+        ],
+        "zh_tw": [
+          "[再見]"
+        ],
+        "en": [
+          "[Wave]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.041",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/041.png",
+      "sourceName": "expression_41.png",
+      "aliases": {
+        "zh_cn": [
+          "[擦汗]"
+        ],
+        "zh_tw": [
+          "[擦汗]"
+        ],
+        "en": [
+          "[Speechless]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.042",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/042.png",
+      "sourceName": "expression_42.png",
+      "aliases": {
+        "zh_cn": [
+          "[抠鼻]"
+        ],
+        "zh_tw": [
+          "[摳鼻]"
+        ],
+        "en": [
+          "[NosePick]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.043",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/043.png",
+      "sourceName": "expression_43.png",
+      "aliases": {
+        "zh_cn": [
+          "[鼓掌]"
+        ],
+        "zh_tw": [
+          "[鼓掌]"
+        ],
+        "en": [
+          "[Clap]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.044",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/044.png",
+      "sourceName": "expression_44.png",
+      "aliases": {
+        "zh_cn": [
+          "[糗大了]"
+        ],
+        "zh_tw": [
+          "[羞辱]"
+        ],
+        "en": [
+          "[Shame]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.045",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/045.png",
+      "sourceName": "expression_45.png",
+      "aliases": {
+        "zh_cn": [
+          "[坏笑]"
+        ],
+        "zh_tw": [
+          "[壞笑]"
+        ],
+        "en": [
+          "[Trick]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.046",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/046.png",
+      "sourceName": "expression_46.png",
+      "aliases": {
+        "zh_cn": [
+          "[左哼哼]"
+        ],
+        "zh_tw": [
+          "[左哼哼]"
+        ],
+        "en": [
+          "[Bah！L]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.047",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/047.png",
+      "sourceName": "expression_47.png",
+      "aliases": {
+        "zh_cn": [
+          "[右哼哼]"
+        ],
+        "zh_tw": [
+          "[右哼哼]"
+        ],
+        "en": [
+          "[Bah！R]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.048",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/048.png",
+      "sourceName": "expression_48.png",
+      "aliases": {
+        "zh_cn": [
+          "[哈欠]"
+        ],
+        "zh_tw": [
+          "[哈欠]"
+        ],
+        "en": [
+          "[Yawn]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.049",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/049.png",
+      "sourceName": "expression_49.png",
+      "aliases": {
+        "zh_cn": [
+          "[鄙视]"
+        ],
+        "zh_tw": [
+          "[鄙視]"
+        ],
+        "en": [
+          "[Pooh-pooh]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.050",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/050.png",
+      "sourceName": "expression_50.png",
+      "aliases": {
+        "zh_cn": [
+          "[委屈]"
+        ],
+        "zh_tw": [
+          "[委屈]"
+        ],
+        "en": [
+          "[Shrunken]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.051",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/051.png",
+      "sourceName": "expression_51.png",
+      "aliases": {
+        "zh_cn": [
+          "[快哭了]"
+        ],
+        "zh_tw": [
+          "[快哭了]"
+        ],
+        "en": [
+          "[TearingUp]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.052",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/052.png",
+      "sourceName": "expression_52.png",
+      "aliases": {
+        "zh_cn": [
+          "[阴险]"
+        ],
+        "zh_tw": [
+          "[陰險]"
+        ],
+        "en": [
+          "[Sly]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.053",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/053.png",
+      "sourceName": "expression_53.png",
+      "aliases": {
+        "zh_cn": [
+          "[亲亲]"
+        ],
+        "zh_tw": [
+          "[親親]"
+        ],
+        "en": [
+          "[Kiss]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.054",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/054.png",
+      "sourceName": "expression_54.png",
+      "aliases": {
+        "zh_cn": [
+          "[吓]"
+        ],
+        "zh_tw": [
+          "[嚇]"
+        ],
+        "en": [
+          "[Wrath]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.055",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/055.png",
+      "sourceName": "expression_55.png",
+      "aliases": {
+        "zh_cn": [
+          "[可怜]"
+        ],
+        "zh_tw": [
+          "[可憐]"
+        ],
+        "en": [
+          "[Whimper]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.056",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/056.png",
+      "sourceName": "expression_56.png",
+      "aliases": {
+        "zh_cn": [
+          "[菜刀]"
+        ],
+        "zh_tw": [
+          "[菜刀]"
+        ],
+        "en": [
+          "[Cleaver]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.057",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/057.png",
+      "sourceName": "expression_57.png",
+      "aliases": {
+        "zh_cn": [
+          "[西瓜]"
+        ],
+        "zh_tw": [
+          "[西瓜]"
+        ],
+        "en": [
+          "[Watermelon]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.058",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/058.png",
+      "sourceName": "expression_58.png",
+      "aliases": {
+        "zh_cn": [
+          "[啤酒]"
+        ],
+        "zh_tw": [
+          "[啤酒]"
+        ],
+        "en": [
+          "[Beer]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.059",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/059.png",
+      "sourceName": "expression_59.png",
+      "aliases": {
+        "zh_cn": [
+          "[篮球]"
+        ],
+        "zh_tw": [
+          "[籃球]"
+        ],
+        "en": [
+          "[Basketball]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.060",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/060.png",
+      "sourceName": "expression_60.png",
+      "aliases": {
+        "zh_cn": [
+          "[乒乓]"
+        ],
+        "zh_tw": [
+          "[乒乓]"
+        ],
+        "en": [
+          "[PingPong]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.061",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/061.png",
+      "sourceName": "expression_61.png",
+      "aliases": {
+        "zh_cn": [
+          "[咖啡]"
+        ],
+        "zh_tw": [
+          "[咖啡]"
+        ],
+        "en": [
+          "[Coffee]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.062",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/062.png",
+      "sourceName": "expression_62.png",
+      "aliases": {
+        "zh_cn": [
+          "[饭]"
+        ],
+        "zh_tw": [
+          "[飯]"
+        ],
+        "en": [
+          "[Rice]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.063",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/063.png",
+      "sourceName": "expression_63.png",
+      "aliases": {
+        "zh_cn": [
+          "[猪头]"
+        ],
+        "zh_tw": [
+          "[豬頭]"
+        ],
+        "en": [
+          "[Pig]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.064",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/064.png",
+      "sourceName": "expression_64.png",
+      "aliases": {
+        "zh_cn": [
+          "[玫瑰]"
+        ],
+        "zh_tw": [
+          "[玫瑰]"
+        ],
+        "en": [
+          "[Rose]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.065",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/065.png",
+      "sourceName": "expression_65.png",
+      "aliases": {
+        "zh_cn": [
+          "[凋谢]"
+        ],
+        "zh_tw": [
+          "[枯萎]"
+        ],
+        "en": [
+          "[Wilt]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.066",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/066.png",
+      "sourceName": "expression_66.png",
+      "aliases": {
+        "zh_cn": [
+          "[嘴唇]"
+        ],
+        "zh_tw": [
+          "[嘴唇]"
+        ],
+        "en": [
+          "[Lips]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.067",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/067.png",
+      "sourceName": "expression_67.png",
+      "aliases": {
+        "zh_cn": [
+          "[爱心]"
+        ],
+        "zh_tw": [
+          "[愛心]"
+        ],
+        "en": [
+          "[Heart]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.068",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/068.png",
+      "sourceName": "expression_68.png",
+      "aliases": {
+        "zh_cn": [
+          "[心碎]"
+        ],
+        "zh_tw": [
+          "[心碎]"
+        ],
+        "en": [
+          "[BrokenHeart]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.069",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/069.png",
+      "sourceName": "expression_69.png",
+      "aliases": {
+        "zh_cn": [
+          "[蛋糕]"
+        ],
+        "zh_tw": [
+          "[蛋糕]"
+        ],
+        "en": [
+          "[Cake]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.070",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/070.png",
+      "sourceName": "expression_70.png",
+      "aliases": {
+        "zh_cn": [
+          "[闪电]"
+        ],
+        "zh_tw": [
+          "[閃電]"
+        ],
+        "en": [
+          "[Lightning]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.071",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/071.png",
+      "sourceName": "expression_71.png",
+      "aliases": {
+        "zh_cn": [
+          "[炸弹]"
+        ],
+        "zh_tw": [
+          "[炸彈]"
+        ],
+        "en": [
+          "[Bomb]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.072",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/072.png",
+      "sourceName": "expression_72.png",
+      "aliases": {
+        "zh_cn": [
+          "[刀]"
+        ],
+        "zh_tw": [
+          "[刀]"
+        ],
+        "en": [
+          "[Dagger]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.073",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/073.png",
+      "sourceName": "expression_73.png",
+      "aliases": {
+        "zh_cn": [
+          "[足球]"
+        ],
+        "zh_tw": [
+          "[足球]"
+        ],
+        "en": [
+          "[Soccer]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.074",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/074.png",
+      "sourceName": "expression_74.png",
+      "aliases": {
+        "zh_cn": [
+          "[瓢虫]"
+        ],
+        "zh_tw": [
+          "[甲蟲]"
+        ],
+        "en": [
+          "[Ladybug]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.075",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/075.png",
+      "sourceName": "expression_75.png",
+      "aliases": {
+        "zh_cn": [
+          "[便便]"
+        ],
+        "zh_tw": [
+          "[便便]"
+        ],
+        "en": [
+          "[Poop]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.076",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/076.png",
+      "sourceName": "expression_76.png",
+      "aliases": {
+        "zh_cn": [
+          "[月亮]"
+        ],
+        "zh_tw": [
+          "[月亮]"
+        ],
+        "en": [
+          "[Moon]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.077",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/077.png",
+      "sourceName": "expression_77.png",
+      "aliases": {
+        "zh_cn": [
+          "[太阳]"
+        ],
+        "zh_tw": [
+          "[太陽]"
+        ],
+        "en": [
+          "[Sun]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.078",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/078.png",
+      "sourceName": "expression_78.png",
+      "aliases": {
+        "zh_cn": [
+          "[礼物]"
+        ],
+        "zh_tw": [
+          "[禮物]"
+        ],
+        "en": [
+          "[Gift]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.079",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/079.png",
+      "sourceName": "expression_79.png",
+      "aliases": {
+        "zh_cn": [
+          "[拥抱]"
+        ],
+        "zh_tw": [
+          "[擁抱]"
+        ],
+        "en": [
+          "[Hug]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.080",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/080.png",
+      "sourceName": "expression_80.png",
+      "aliases": {
+        "zh_cn": [
+          "[强]"
+        ],
+        "zh_tw": [
+          "[強]"
+        ],
+        "en": [
+          "[ThumbsUp]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.081",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/081.png",
+      "sourceName": "expression_81.png",
+      "aliases": {
+        "zh_cn": [
+          "[弱]"
+        ],
+        "zh_tw": [
+          "[弱]"
+        ],
+        "en": [
+          "[ThumbsDown]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.082",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/082.png",
+      "sourceName": "expression_82.png",
+      "aliases": {
+        "zh_cn": [
+          "[握手]"
+        ],
+        "zh_tw": [
+          "[握手]"
+        ],
+        "en": [
+          "[Shake]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.083",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/083.png",
+      "sourceName": "expression_83.png",
+      "aliases": {
+        "zh_cn": [
+          "[胜利]"
+        ],
+        "zh_tw": [
+          "[勝利]"
+        ],
+        "en": [
+          "[Peace]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.084",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/084.png",
+      "sourceName": "expression_84.png",
+      "aliases": {
+        "zh_cn": [
+          "[抱拳]"
+        ],
+        "zh_tw": [
+          "[抱拳]"
+        ],
+        "en": [
+          "[Fight]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.085",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/085.png",
+      "sourceName": "expression_85.png",
+      "aliases": {
+        "zh_cn": [
+          "[勾引]"
+        ],
+        "zh_tw": [
+          "[勾引]"
+        ],
+        "en": [
+          "[Beckon]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.086",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/086.png",
+      "sourceName": "expression_86.png",
+      "aliases": {
+        "zh_cn": [
+          "[拳头]"
+        ],
+        "zh_tw": [
+          "[拳頭]"
+        ],
+        "en": [
+          "[Fist]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.087",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/087.png",
+      "sourceName": "expression_87.png",
+      "aliases": {
+        "zh_cn": [
+          "[差劲]"
+        ],
+        "zh_tw": [
+          "[差勁]"
+        ],
+        "en": [
+          "[Pinky]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.088",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/088.png",
+      "sourceName": "expression_88.png",
+      "aliases": {
+        "zh_cn": [
+          "[爱你]"
+        ],
+        "zh_tw": [
+          "[愛你]"
+        ],
+        "en": [
+          "[RockOn]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.089",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/089.png",
+      "sourceName": "expression_89.png",
+      "aliases": {
+        "zh_cn": [
+          "[NO]"
+        ],
+        "zh_tw": [
+          "[NO]"
+        ],
+        "en": [
+          "[Nuh-uh]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.090",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/090.png",
+      "sourceName": "expression_90.png",
+      "aliases": {
+        "zh_cn": [
+          "[OK]"
+        ],
+        "zh_tw": [
+          "[OK]"
+        ],
+        "en": [
+          "[OK]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.091",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/091.png",
+      "sourceName": "expression_91.png",
+      "aliases": {
+        "zh_cn": [
+          "[爱情]"
+        ],
+        "zh_tw": [
+          "[愛情]"
+        ],
+        "en": [
+          "[InLove]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.092",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/092.png",
+      "sourceName": "expression_92.png",
+      "aliases": {
+        "zh_cn": [
+          "[飞吻]"
+        ],
+        "zh_tw": [
+          "[飛吻]"
+        ],
+        "en": [
+          "[Blowkiss]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.093",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/093.png",
+      "sourceName": "expression_93.png",
+      "aliases": {
+        "zh_cn": [
+          "[跳跳]"
+        ],
+        "zh_tw": [
+          "[跳跳]"
+        ],
+        "en": [
+          "[Waddle]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.094",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/094.png",
+      "sourceName": "expression_94.png",
+      "aliases": {
+        "zh_cn": [
+          "[发抖]"
+        ],
+        "zh_tw": [
+          "[發抖]"
+        ],
+        "en": [
+          "[Tremble]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.095",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/095.png",
+      "sourceName": "expression_95.png",
+      "aliases": {
+        "zh_cn": [
+          "[怄火]"
+        ],
+        "zh_tw": [
+          "[噴火]"
+        ],
+        "en": [
+          "[Aaagh!]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.096",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/096.png",
+      "sourceName": "expression_96.png",
+      "aliases": {
+        "zh_cn": [
+          "[转圈]"
+        ],
+        "zh_tw": [
+          "[轉圈]"
+        ],
+        "en": [
+          "[Twirl]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.097",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/097.png",
+      "sourceName": "expression_97.png",
+      "aliases": {
+        "zh_cn": [
+          "[磕头]"
+        ],
+        "zh_tw": [
+          "[磕頭]"
+        ],
+        "en": [
+          "[Kotow]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.098",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/098.png",
+      "sourceName": "expression_98.png",
+      "aliases": {
+        "zh_cn": [
+          "[回头]"
+        ],
+        "zh_tw": [
+          "[回頭]"
+        ],
+        "en": [
+          "[Dramatic]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.099",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/099.png",
+      "sourceName": "expression_99.png",
+      "aliases": {
+        "zh_cn": [
+          "[跳绳]"
+        ],
+        "zh_tw": [
+          "[跳繩]"
+        ],
+        "en": [
+          "[JumpRope]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.100",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/100.png",
+      "sourceName": "expression_100.png",
+      "aliases": {
+        "zh_cn": [
+          "[投降]"
+        ],
+        "zh_tw": [
+          "[投降]"
+        ],
+        "en": [
+          "[Surrender]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.101",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/101.png",
+      "sourceName": "expression_101.png",
+      "aliases": {
+        "zh_cn": [
+          "[激动]"
+        ],
+        "zh_tw": [
+          "[激動]"
+        ],
+        "en": [
+          "[Hooray]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.102",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/102.png",
+      "sourceName": "expression_102.png",
+      "aliases": {
+        "zh_cn": [
+          "[乱舞]"
+        ],
+        "zh_tw": [
+          "[亂舞]"
+        ],
+        "en": [
+          "[Meditate]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.103",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/103.png",
+      "sourceName": "expression_103.png",
+      "aliases": {
+        "zh_cn": [
+          "[献吻]"
+        ],
+        "zh_tw": [
+          "[獻吻]"
+        ],
+        "en": [
+          "[Smooch]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.104",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/104.png",
+      "sourceName": "expression_104.png",
+      "aliases": {
+        "zh_cn": [
+          "[左太极]"
+        ],
+        "zh_tw": [
+          "[左太極]"
+        ],
+        "en": [
+          "[TaiChi L]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.classic.105",
+      "kind": "classic",
+      "priority": 100,
+      "image": "wechat/classic/105.png",
+      "sourceName": "expression_105.png",
+      "aliases": {
+        "zh_cn": [
+          "[右太极]"
+        ],
+        "zh_tw": [
+          "[右太極]"
+        ],
+        "en": [
+          "[TaiChi R]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2002",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2002.png",
+      "sourceName": "2_02.png",
+      "eggIndex": 2002,
+      "aliases": {
+        "zh_cn": [
+          "[奸笑]"
+        ],
+        "qq": [
+          "[奸笑]"
+        ],
+        "zh_tw": [
+          "[奸笑]"
+        ],
+        "en": [
+          "[Smirk]"
+        ],
+        "th": [
+          "[Smirk]"
+        ],
+        "key": [
+          "[Smirk]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2004",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2004.png",
+      "sourceName": "2_04.png",
+      "eggIndex": 2004,
+      "aliases": {
+        "zh_cn": [
+          "[嘿哈]"
+        ],
+        "qq": [
+          "[嘿哈]"
+        ],
+        "zh_tw": [
+          "[吼嘿]"
+        ],
+        "en": [
+          "[Hey]"
+        ],
+        "th": [
+          "[Hey]"
+        ],
+        "key": [
+          "[Hey]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2005",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2005.png",
+      "sourceName": "2_05.png",
+      "eggIndex": 2005,
+      "aliases": {
+        "zh_cn": [
+          "[捂脸]"
+        ],
+        "qq": [
+          "[捂脸]"
+        ],
+        "zh_tw": [
+          "[掩面]"
+        ],
+        "en": [
+          "[Facepalm]"
+        ],
+        "th": [
+          "[Facepalm]"
+        ],
+        "key": [
+          "[Facepalm]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2006",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2006.png",
+      "sourceName": "2_06.png",
+      "eggIndex": 2006,
+      "aliases": {
+        "zh_cn": [
+          "[机智]"
+        ],
+        "qq": [
+          "[机智]"
+        ],
+        "zh_tw": [
+          "[機智]"
+        ],
+        "en": [
+          "[Smart]"
+        ],
+        "th": [
+          "[Smart]"
+        ],
+        "key": [
+          "[Smart]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2007",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2007.png",
+      "sourceName": "2_07.png",
+      "eggIndex": 2007,
+      "aliases": {
+        "zh_cn": [
+          "[茶]"
+        ],
+        "qq": [
+          "[茶]"
+        ],
+        "zh_tw": [
+          "[茶]"
+        ],
+        "en": [
+          "[Tea]"
+        ],
+        "th": [
+          "[Tea]"
+        ],
+        "key": [
+          "[Tea]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2009",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2009.png",
+      "sourceName": "2_09.png",
+      "eggIndex": 2009,
+      "aliases": {
+        "zh_cn": [
+          "[红包]"
+        ],
+        "qq": [
+          "[红包]"
+        ],
+        "zh_tw": [
+          "[Packet]"
+        ],
+        "en": [
+          "[Packet]"
+        ],
+        "th": [
+          "[Packet]"
+        ],
+        "key": [
+          "[Packet]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2010",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2010.png",
+      "sourceName": "2_10.png",
+      "eggIndex": 2010,
+      "aliases": {
+        "zh_cn": [
+          "[蜡烛]"
+        ],
+        "qq": [
+          "[蜡烛]"
+        ],
+        "zh_tw": [
+          "[蠟燭]"
+        ],
+        "en": [
+          "[Candle]"
+        ],
+        "th": [
+          "[Candle]"
+        ],
+        "key": [
+          "[Candle]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2011",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2011.png",
+      "sourceName": "2_11.png",
+      "eggIndex": 2011,
+      "aliases": {
+        "zh_cn": [
+          "[耶]"
+        ],
+        "qq": [
+          "[耶]"
+        ],
+        "zh_tw": [
+          "[歐耶]"
+        ],
+        "en": [
+          "[Yeah!]"
+        ],
+        "th": [
+          "[Yeah!]"
+        ],
+        "key": [
+          "[Yeah!]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2018",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2018.png",
+      "sourceName": "2_12.png",
+      "eggIndex": 2018,
+      "aliases": {
+        "zh_cn": [
+          "[皱眉]"
+        ],
+        "qq": [
+          "[皱眉]"
+        ],
+        "zh_tw": [
+          "[皺眉]"
+        ],
+        "en": [
+          "[Concerned]"
+        ],
+        "th": [
+          "[Concerned]"
+        ],
+        "key": [
+          "[Concerned]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2013",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2013.png",
+      "sourceName": "smiley_17b.png",
+      "eggIndex": 2013,
+      "aliases": {
+        "zh_cn": [
+          "[囧]"
+        ],
+        "qq": [
+          "[囧]"
+        ],
+        "zh_tw": [
+          "[囧]"
+        ],
+        "en": [
+          "[Blush]"
+        ],
+        "th": [
+          "[Blush]"
+        ],
+        "key": [
+          "[Blush]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2014",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2014.png",
+      "sourceName": "smiley_83b.png",
+      "eggIndex": 2014,
+      "aliases": {
+        "zh_cn": [
+          "[抱拳]"
+        ],
+        "qq": [
+          "[抱拳]"
+        ],
+        "zh_tw": [
+          "[抱拳]"
+        ],
+        "en": [
+          "[Salute]"
+        ],
+        "th": [
+          "[Salute]"
+        ],
+        "key": [
+          "[Salute]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2015",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2015.png",
+      "sourceName": "2_14.png",
+      "eggIndex": 2015,
+      "aliases": {
+        "zh_cn": [
+          "[鸡]"
+        ],
+        "qq": [
+          "[鸡]"
+        ],
+        "zh_tw": [
+          "[小雞]"
+        ],
+        "en": [
+          "[Chick]"
+        ],
+        "th": [
+          "[Chick]"
+        ],
+        "key": [
+          "[Chick]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2016",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2016.png",
+      "sourceName": "2_15.png",
+      "eggIndex": 2016,
+      "aliases": {
+        "zh_cn": [
+          "[福]"
+        ],
+        "qq": [
+          "[福]"
+        ],
+        "zh_tw": [
+          "[福]"
+        ],
+        "en": [
+          "[Blessing]"
+        ],
+        "th": [
+          "[Blessing]"
+        ],
+        "key": [
+          "[Blessing]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2017",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2017.png",
+      "sourceName": "smiley_39b.png",
+      "eggIndex": 2017,
+      "aliases": {
+        "zh_cn": [
+          "[再见]"
+        ],
+        "qq": [
+          "[再见]"
+        ],
+        "zh_tw": [
+          "[再見]"
+        ],
+        "en": [
+          "[Bye]"
+        ],
+        "th": [
+          "[Bye]"
+        ],
+        "key": [
+          "[Bye]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2019",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2019.png",
+      "sourceName": "2_16.png",
+      "eggIndex": 2019,
+      "aliases": {
+        "zh_cn": [
+          "[發]"
+        ],
+        "qq": [
+          "[發]"
+        ],
+        "zh_tw": [
+          "[發]"
+        ],
+        "en": [
+          "[Rich]"
+        ],
+        "th": [
+          "[Rich]"
+        ],
+        "key": [
+          "[Rich]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2020",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2020.png",
+      "sourceName": "2_17.png",
+      "eggIndex": 2020,
+      "aliases": {
+        "zh_cn": [
+          "[小狗]"
+        ],
+        "qq": [
+          "[小狗]"
+        ],
+        "zh_tw": [
+          "[小狗]"
+        ],
+        "en": [
+          "[Pup]"
+        ],
+        "th": [
+          "[Pup]"
+        ],
+        "key": [
+          "[Pup]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2021",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2021.png",
+      "sourceName": "Watermelon.png",
+      "eggIndex": 2021,
+      "aliases": {
+        "zh_cn": [
+          "[吃瓜]"
+        ],
+        "qq": [
+          "[吃瓜]"
+        ],
+        "zh_tw": [
+          "[吃西瓜]"
+        ],
+        "en": [
+          "[Onlooker]"
+        ],
+        "th": [
+          "[Onlooker]"
+        ],
+        "key": [
+          "[Onlooker]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2022",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2022.png",
+      "sourceName": "Addoil.png",
+      "eggIndex": 2022,
+      "aliases": {
+        "zh_cn": [
+          "[加油]"
+        ],
+        "qq": [
+          "[加油]"
+        ],
+        "zh_tw": [
+          "[加油]"
+        ],
+        "en": [
+          "[GoForIt]"
+        ],
+        "th": [
+          "[GoForIt]"
+        ],
+        "key": [
+          "[GoForIt]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2023",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2023.png",
+      "sourceName": "Sweat.png",
+      "eggIndex": 2023,
+      "aliases": {
+        "zh_cn": [
+          "[汗]"
+        ],
+        "qq": [
+          "[汗]"
+        ],
+        "zh_tw": [
+          "[汗]"
+        ],
+        "en": [
+          "[Sweats]"
+        ],
+        "th": [
+          "[Sweats]"
+        ],
+        "key": [
+          "[Sweats]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2025",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2025.png",
+      "sourceName": "Shocked!.png",
+      "eggIndex": 2025,
+      "aliases": {
+        "zh_cn": [
+          "[天啊]"
+        ],
+        "qq": [
+          "[天啊]"
+        ],
+        "zh_tw": [
+          "[天啊]"
+        ],
+        "en": [
+          "[OMG]"
+        ],
+        "th": [
+          "[OMG]"
+        ],
+        "key": [
+          "[OMG]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2027",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2027.png",
+      "sourceName": "Cold.png",
+      "eggIndex": 2027,
+      "aliases": {
+        "zh_cn": [
+          "[Emm]"
+        ],
+        "qq": [
+          "[Emm]"
+        ],
+        "zh_tw": [
+          "[一言難盡]"
+        ],
+        "en": [
+          "[Emm]"
+        ],
+        "th": [
+          "[Emm]"
+        ],
+        "key": [
+          "[Emm]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2028",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2028.png",
+      "sourceName": "Social.png",
+      "eggIndex": 2028,
+      "aliases": {
+        "zh_cn": [
+          "[社会社会]"
+        ],
+        "qq": [
+          "[社会社会]"
+        ],
+        "zh_tw": [
+          "[失敬失敬]"
+        ],
+        "en": [
+          "[Respect]"
+        ],
+        "th": [
+          "[Respect]"
+        ],
+        "key": [
+          "[Respect]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2030",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2030.png",
+      "sourceName": "Yellowdog.png",
+      "eggIndex": 2030,
+      "aliases": {
+        "zh_cn": [
+          "[旺柴]"
+        ],
+        "qq": [
+          "[旺柴]"
+        ],
+        "zh_tw": [
+          "[旺柴]"
+        ],
+        "en": [
+          "[Doge]"
+        ],
+        "th": [
+          "[Doge]"
+        ],
+        "key": [
+          "[Doge]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2034",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2034.png",
+      "sourceName": "NoProb.png",
+      "eggIndex": 2034,
+      "aliases": {
+        "zh_cn": [
+          "[好的]"
+        ],
+        "qq": [
+          "[好的]"
+        ],
+        "zh_tw": [
+          "[好的]"
+        ],
+        "en": [
+          "[NoProb]"
+        ],
+        "th": [
+          "[NoProb]"
+        ],
+        "key": [
+          "[NoProb]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2036",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2036.png",
+      "sourceName": "Slap.png",
+      "eggIndex": 2036,
+      "aliases": {
+        "zh_cn": [
+          "[打脸]"
+        ],
+        "qq": [
+          "[打脸]"
+        ],
+        "zh_tw": [
+          "[打臉]"
+        ],
+        "en": [
+          "[MyBad]"
+        ],
+        "th": [
+          "[MyBad]"
+        ],
+        "key": [
+          "[MyBad]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2037",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2037.png",
+      "sourceName": "Wow!.png",
+      "eggIndex": 2037,
+      "aliases": {
+        "zh_cn": [
+          "[哇]"
+        ],
+        "qq": [
+          "[哇]"
+        ],
+        "zh_tw": [
+          "[哇]"
+        ],
+        "en": [
+          "[Wow]"
+        ],
+        "th": [
+          "[Wow]"
+        ],
+        "key": [
+          "[Wow]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2038",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2038.png",
+      "sourceName": "KeepFighting.png",
+      "eggIndex": 2038,
+      "aliases": {
+        "zh_cn": [
+          "[加油加油]"
+        ],
+        "qq": [
+          "[加油加油]"
+        ],
+        "zh_tw": [
+          "[加油！]"
+        ],
+        "en": [
+          "[KeepFighting]"
+        ],
+        "th": [
+          "[KeepFighting]"
+        ],
+        "key": [
+          "[KeepFighting]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2043",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2043.png",
+      "sourceName": "Boring.png",
+      "eggIndex": 2043,
+      "aliases": {
+        "zh_cn": [
+          "[翻白眼]"
+        ],
+        "qq": [
+          "[翻白眼]"
+        ],
+        "zh_tw": [
+          "[翻白眼]"
+        ],
+        "en": [
+          "[Boring]"
+        ],
+        "th": [
+          "[Boring]"
+        ],
+        "key": [
+          "[Boring]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2044",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2044.png",
+      "sourceName": "666.png",
+      "eggIndex": 2044,
+      "aliases": {
+        "zh_cn": [
+          "[666]"
+        ],
+        "qq": [
+          "[666]"
+        ],
+        "zh_tw": [
+          "[666]"
+        ],
+        "en": [
+          "[Awesome]"
+        ],
+        "th": [
+          "[Awesome]"
+        ],
+        "key": [
+          "[666]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2045",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2045.png",
+      "sourceName": "LetMeSee.png",
+      "eggIndex": 2045,
+      "aliases": {
+        "zh_cn": [
+          "[让我看看]"
+        ],
+        "qq": [
+          "[让我看看]"
+        ],
+        "zh_tw": [
+          "[讓我看看]"
+        ],
+        "en": [
+          "[LetMeSee]"
+        ],
+        "th": [
+          "[LetMeSee]"
+        ],
+        "key": [
+          "[LetMeSee]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2046",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2046.png",
+      "sourceName": "Sigh.png",
+      "eggIndex": 2046,
+      "aliases": {
+        "zh_cn": [
+          "[叹气]"
+        ],
+        "qq": [
+          "[叹气]"
+        ],
+        "zh_tw": [
+          "[嘆息]"
+        ],
+        "en": [
+          "[Sigh]"
+        ],
+        "th": [
+          "[Sigh]"
+        ],
+        "key": [
+          "[Sigh]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2047",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2047.png",
+      "sourceName": "Hurt.png",
+      "eggIndex": 2047,
+      "aliases": {
+        "zh_cn": [
+          "[苦涩]"
+        ],
+        "qq": [
+          "[苦涩]"
+        ],
+        "zh_tw": [
+          "[難受]"
+        ],
+        "en": [
+          "[Hurt]"
+        ],
+        "th": [
+          "[Hurt]"
+        ],
+        "key": [
+          "[Hurt]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2048",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2048.png",
+      "sourceName": "Broken.png",
+      "eggIndex": 2048,
+      "aliases": {
+        "zh_cn": [
+          "[裂开]"
+        ],
+        "qq": [
+          "[裂开]"
+        ],
+        "zh_tw": [
+          "[崩潰]"
+        ],
+        "en": [
+          "[Broken]"
+        ],
+        "th": [
+          "[Broken]"
+        ],
+        "key": [
+          "[Broken]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2049",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2049.png",
+      "sourceName": "Flushed.png",
+      "eggIndex": 2049,
+      "aliases": {
+        "zh_cn": [
+          "[脸红]"
+        ],
+        "qq": [
+          "[脸红]"
+        ],
+        "zh_tw": [
+          "[臉紅]"
+        ],
+        "en": [
+          "[Flushed]"
+        ],
+        "th": [
+          "[Flushed]"
+        ],
+        "key": [
+          "[Flushed]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2050",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2050.png",
+      "sourceName": "Happy.png",
+      "eggIndex": 2050,
+      "aliases": {
+        "zh_cn": [
+          "[笑脸]"
+        ],
+        "qq": [
+          "[笑脸]"
+        ],
+        "zh_tw": [
+          "[笑臉]"
+        ],
+        "en": [
+          "[Happy]"
+        ],
+        "th": [
+          "[Happy]"
+        ],
+        "key": [
+          "[Happy]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2051",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2051.png",
+      "sourceName": "Lol.png",
+      "eggIndex": 2051,
+      "aliases": {
+        "zh_cn": [
+          "[破涕为笑]"
+        ],
+        "qq": [
+          "[破涕为笑]"
+        ],
+        "zh_tw": [
+          "[破涕為笑]"
+        ],
+        "en": [
+          "[Lol]"
+        ],
+        "th": [
+          "[Lol]"
+        ],
+        "key": [
+          "[Lol]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2052",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2052.png",
+      "sourceName": "Fireworks.png",
+      "eggIndex": 2052,
+      "aliases": {
+        "zh_cn": [
+          "[烟花]"
+        ],
+        "qq": [
+          "[烟花]"
+        ],
+        "zh_tw": [
+          "[煙花]"
+        ],
+        "en": [
+          "[Fireworks]"
+        ],
+        "th": [
+          "[Fireworks]"
+        ],
+        "key": [
+          "[Fireworks]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2053",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2053.png",
+      "sourceName": "Gift.png",
+      "eggIndex": 2053,
+      "aliases": {
+        "zh_cn": [
+          "[礼物]"
+        ],
+        "qq": [
+          "[礼物]"
+        ],
+        "zh_tw": [
+          "[禮物]"
+        ],
+        "en": [
+          "[Gift]"
+        ],
+        "th": [
+          "[Gift]"
+        ],
+        "key": [
+          "[gift]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2054",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2054.png",
+      "sourceName": "Party.png",
+      "eggIndex": 2054,
+      "aliases": {
+        "zh_cn": [
+          "[庆祝]"
+        ],
+        "qq": [
+          "[庆祝]"
+        ],
+        "zh_tw": [
+          "[慶祝]"
+        ],
+        "en": [
+          "[Party]"
+        ],
+        "th": [
+          "[Party]"
+        ],
+        "key": [
+          "[Party]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2055",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2055.png",
+      "sourceName": "Terror.png",
+      "eggIndex": 2055,
+      "aliases": {
+        "zh_cn": [
+          "[恐惧]"
+        ],
+        "qq": [
+          "[恐惧]"
+        ],
+        "zh_tw": [
+          "[恐懼]"
+        ],
+        "en": [
+          "[Terror]"
+        ],
+        "th": [
+          "[Terror]"
+        ],
+        "key": [
+          "[Terror]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2056",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2056.png",
+      "sourceName": "Duh.png",
+      "eggIndex": 2056,
+      "aliases": {
+        "zh_cn": [
+          "[无语]"
+        ],
+        "qq": [
+          "[无语]"
+        ],
+        "zh_tw": [
+          "[無語]"
+        ],
+        "en": [
+          "[Duh]"
+        ],
+        "th": [
+          "[Duh]"
+        ],
+        "key": [
+          "[Duh]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2057",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2057.png",
+      "sourceName": "Let Down.png",
+      "eggIndex": 2057,
+      "aliases": {
+        "zh_cn": [
+          "[失望]"
+        ],
+        "qq": [
+          "[失望]"
+        ],
+        "zh_tw": [
+          "[失望]"
+        ],
+        "en": [
+          "[Let Down]"
+        ],
+        "th": [
+          "[Let Down]"
+        ],
+        "key": [
+          "[LetDown]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2058",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2058.png",
+      "sourceName": "Sick.png",
+      "eggIndex": 2058,
+      "aliases": {
+        "zh_cn": [
+          "[生病]"
+        ],
+        "qq": [
+          "[生病]"
+        ],
+        "zh_tw": [
+          "[生病]"
+        ],
+        "en": [
+          "[Sick]"
+        ],
+        "th": [
+          "[Sick]"
+        ],
+        "key": [
+          "[Sick]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2059",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2059.png",
+      "sourceName": "Worship.png",
+      "eggIndex": 2059,
+      "aliases": {
+        "zh_cn": [
+          "[合十]"
+        ],
+        "qq": [
+          "[合十]"
+        ],
+        "zh_tw": [
+          "[合十]"
+        ],
+        "en": [
+          "[Worship]"
+        ],
+        "th": [
+          "[Worship]"
+        ],
+        "key": [
+          "[Worship]"
+        ]
+      }
+    },
+    {
+      "id": "wechat.modern.2060",
+      "kind": "modern",
+      "priority": 200,
+      "image": "wechat/modern/2060.png",
+      "sourceName": "Firecracker.png",
+      "eggIndex": 2060,
+      "aliases": {
+        "zh_cn": [
+          "[爆竹]"
+        ],
+        "qq": [
+          "[爆竹]"
+        ],
+        "zh_tw": [
+          "[爆竹]"
+        ],
+        "en": [
+          "[Firecracker]"
+        ],
+        "th": [
+          "[Firecracker]"
+        ],
+        "key": [
+          "[Firecracker]"
+        ]
+      }
+    }
+  ],
+  "crossGroupCollisions": [
+    {
+      "alias": "[Blush]",
+      "earlier": "wechat.classic.018",
+      "later": "wechat.modern.2013",
+      "winner": "wechat.modern.2013"
+    },
+    {
+      "alias": "[抱拳]",
+      "earlier": "wechat.classic.084",
+      "later": "wechat.modern.2014",
+      "winner": "wechat.modern.2014"
+    },
+    {
+      "alias": "[再見]",
+      "earlier": "wechat.classic.040",
+      "later": "wechat.modern.2017",
+      "winner": "wechat.modern.2017"
+    },
+    {
+      "alias": "[再见]",
+      "earlier": "wechat.classic.040",
+      "later": "wechat.modern.2017",
+      "winner": "wechat.modern.2017"
+    },
+    {
+      "alias": "[Gift]",
+      "earlier": "wechat.classic.078",
+      "later": "wechat.modern.2053",
+      "winner": "wechat.modern.2053"
+    },
+    {
+      "alias": "[礼物]",
+      "earlier": "wechat.classic.078",
+      "later": "wechat.modern.2053",
+      "winner": "wechat.modern.2053"
+    },
+    {
+      "alias": "[禮物]",
+      "earlier": "wechat.classic.078",
+      "later": "wechat.modern.2053",
+      "winner": "wechat.modern.2053"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import "../../../msgui/qml/components"
-import "../../../msgui/qml/theme"
+import "../../../msgui/resource/qml/components"
+import "../../../msgui/resource/qml/theme"
 
 // Presentation-level regression tests for the conversation info drawer. The
 // panel is data-driven through the view object, so a stub view keeps these

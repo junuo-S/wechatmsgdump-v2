@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import "../../../msgui/qml/components"
-import "../../../msgui/qml/theme"
+import "../../../msgui/resource/qml/components"
+import "../../../msgui/resource/qml/theme"
 
 // Presentation-level tests for the shared person card. The card owns no data:
 // the page resolves view.personInfo() and passes a plain map in, so these tests
