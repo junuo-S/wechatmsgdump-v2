@@ -37,7 +37,7 @@ TestCase {
                 id: controllerStub
                 property string version: "0.2.0"
                 property string versionText: "WeChat 4.0"
-                property string wxid: "wxid_fixture"
+                property string wxid: "fixture-account"
                 property string installPath: "D:/fixture/WeChat"
                 property string dataPath: "D:/fixture/WeChat/data"
                 property bool busy: false
